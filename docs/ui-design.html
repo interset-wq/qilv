@@ -563,7 +563,7 @@
       .global-search > button { width: 44px; height: 44px; }
       .global-search input, .global-search span { display: none; }
       .topbar.search-open { gap: 6px; }
-      .topbar.search-open .crumb, .topbar.search-open .top-actions > :not(.global-search) { display: none; }
+      .topbar.search-open .crumb, .topbar.search-open .top-actions > :not(.global-search), .topbar.search-open .mobile-context-tabs, .topbar.search-open .library-filters { display: none; }
       .topbar.search-open .mobile-back { display: none; }
       .topbar.search-open .top-actions, .topbar.search-open .global-search { width: 100%; }
       .topbar.search-open .global-search { justify-content: flex-start; padding: 0 11px; border: 1px solid #dfe8e4; background: white; }
@@ -575,26 +575,27 @@
       .icon-button { width: 34px; height: 34px; border: 0; }
       .profile { width: 30px; height: 30px; }
       body.online-context .topbar .global-search { display: none; }
+      body.online-context .crumb, body.library-context .crumb { display: none; }
       .mobile-context-tabs, .library-filters {
-        position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 4;
-        height: 48px; align-items: stretch; background: var(--canvas);
-        border-bottom: 1px solid #e7ece9; -webkit-overflow-scrolling: touch;
+        display: none;
+        min-width: 0; flex: 1 1 auto; align-self: stretch; align-items: flex-end; gap: 18px; overflow-x: auto;
+        margin: 0; padding: 0; background: transparent; border-bottom: 0; scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
       }
-      body.online-context .mobile-context-tabs { display: flex; gap: 22px; overflow-x: auto; padding: 0 18px; scrollbar-width: none; }
-      body.online-context .mobile-context-tabs::-webkit-scrollbar { display: none; }
+      .mobile-context-tabs::-webkit-scrollbar, .library-filters::-webkit-scrollbar { display: none; }
+      body.online-context .mobile-context-tabs { display: flex; }
+      body.library-context .library-filters { display: flex; }
       .mobile-context-tab, .library-filter {
-        position: relative; min-width: 44px; min-height: 48px; flex: 0 0 auto; display: inline-flex; align-items: center;
-        justify-content: center; padding: 0 3px; border: 0; border-radius: 0;
-        background: transparent; color: #788580; font-size: 13px; font-weight: 560; white-space: nowrap;
+        position: relative; min-width: 44px; min-height: 48px; flex: 0 0 auto; display: inline-flex; align-items: flex-end;
+        justify-content: center; padding: 0 2px 14px; border: 0; border-radius: 0;
+        background: transparent; color: #788580; font-size: 15px; font-weight: 560; white-space: nowrap;
       }
       .mobile-context-tab.active, .library-filter.active { color: var(--jade-dark); font-weight: 700; }
       .mobile-context-tab.active::after, .library-filter.active::after {
-        position: absolute; right: 3px; bottom: -1px; left: 3px; height: 2px;
+        position: absolute; right: 2px; bottom: -1px; left: 2px; height: 2px;
         border-radius: 2px 2px 0 0; background: var(--jade); content: "";
       }
-      body.library-context .library-filters { display: flex; gap: 24px; overflow-x: auto; padding: 0 18px; scrollbar-width: none; }
-      body.library-context .library-filters::-webkit-scrollbar { display: none; }
-      .library-filter span { margin-left: 5px; color: #9aa6a1; font-size: 10px; font-variant-numeric: tabular-nums; }
+      .library-filter span { margin-left: 4px; color: #9aa6a1; font-size: 10px; font-variant-numeric: tabular-nums; }
       .library-filter.active span { color: var(--jade-dark); }
       main { overflow-x: clip; padding: 19px 16px calc(140px + env(safe-area-inset-bottom)); }
       .button { min-height: 44px; }
@@ -896,24 +897,23 @@
       <header class="topbar" id="topbar">
         <button class="mobile-back" id="mobileBack" aria-label="返回上一页"><svg class="icon"><use href="#i-chevron-left"/></svg></button>
         <div class="crumb"><span>栖律</span><span>/</span><span class="current" id="crumbTitle">曲库</span></div>
+        <nav class="mobile-context-tabs" aria-label="在线音乐分类">
+          <button class="mobile-context-tab" data-screen="discover">推荐</button>
+          <button class="mobile-context-tab" data-screen="rankings">榜单</button>
+          <button class="mobile-context-tab" data-screen="collections">歌单</button>
+          <button class="mobile-context-tab" data-screen="sources">音源</button>
+        </nav>
+        <nav class="library-filters" role="group" aria-label="曲库分类">
+          <button class="library-filter active" data-library-filter="recent" aria-pressed="true" aria-controls="libraryTracks">最近</button>
+          <button class="library-filter" data-library-filter="all" aria-pressed="false" aria-controls="libraryTracks">全部歌曲 <span>128</span></button>
+          <button class="library-filter" data-library-filter="favorites" aria-pressed="false" aria-controls="libraryTracks">收藏 <span>24</span></button>
+        </nav>
         <div class="top-actions">
           <div class="global-search"><button id="searchToggle" aria-label="搜索本地曲库" aria-expanded="false"><svg class="icon"><use href="#i-search"/></svg></button><input id="quickSearch" type="search" placeholder="搜本地曲库"><span style="font-size:10px">⌘ K</span></div>
           <button class="icon-button" aria-label="更多选项"><svg class="icon"><use href="#i-more"/></svg></button>
           <div class="profile" aria-label="本地用户">栖</div>
         </div>
       </header>
-
-      <nav class="mobile-context-tabs" aria-label="在线音乐分类">
-        <button class="mobile-context-tab" data-screen="discover">推荐</button>
-        <button class="mobile-context-tab" data-screen="rankings">榜单</button>
-        <button class="mobile-context-tab" data-screen="collections">歌单</button>
-        <button class="mobile-context-tab" data-screen="sources">音源</button>
-      </nav>
-      <nav class="library-filters" role="group" aria-label="曲库分类">
-        <button class="library-filter active" data-library-filter="recent" aria-pressed="true" aria-controls="libraryTracks">最近</button>
-        <button class="library-filter" data-library-filter="all" aria-pressed="false" aria-controls="libraryTracks">全部歌曲 <span>128</span></button>
-        <button class="library-filter" data-library-filter="favorites" aria-pressed="false" aria-controls="libraryTracks">收藏 <span>24</span></button>
-      </nav>
 
       <main>
         <section class="screen active" id="screen-library" aria-labelledby="library-title">
