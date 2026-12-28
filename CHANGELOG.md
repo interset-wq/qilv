@@ -2,6 +2,14 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v1.3.0 — iOS local-first client
+
+- Added `scripts/build-ios.sh` to build the Go core as `QilvCore.xcframework` with gomobile on macOS.
+- Added an iOS `qilv/ios` method channel in `AppDelegate.swift` that starts/stops the token-protected Go core and returns the ephemeral loopback port.
+- Added `AppleLibraryBridge`: the iOS document picker imports audio files into an app-managed `Documents/qilv-import` folder that the shared Go scanner indexes; rescan reuses the stored root.
+- Linked `QilvCore.xcframework` in the Xcode project, configured `UIBackgroundModes: audio`, local networking, and file sharing keys for iOS.
+- Note: the iOS target requires macOS and Xcode; it could not be compiled or device-tested on the Windows development host.
+
 ## v1.2.0 — Local library and playback
 
 - Android background playback through `audio_service` with a media notification, lock-screen controls, audio focus, and persisted foreground service while the app is backgrounded.

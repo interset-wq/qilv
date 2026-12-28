@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'apple_library_bridge.dart';
+
 /// Connection details for the local Go core, resolved before the UI starts.
 class BootstrapConfig {
   const BootstrapConfig({required this.baseUrl, required this.token});
@@ -46,6 +48,11 @@ Future<BootstrapConfig> bootstrapApp() async {
     if (port == null || port <= 0) {
       throw StateError('Android did not return a local core port');
     }
+    return BootstrapConfig(baseUrl: 'http://127.0.0.1:$port', token: token);
+  }
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+    final token = await loadOrCreateCoreToken();
+    final port = await const AppleLibraryBridge().startCore(token);
     return BootstrapConfig(baseUrl: 'http://127.0.0.1:$port', token: token);
   }
   return const BootstrapConfig(

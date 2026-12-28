@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/android_library_bridge.dart';
+import '../../core/apple_library_bridge.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/api_client.dart';
@@ -396,6 +397,17 @@ class _LibraryPageState extends State<LibraryPage> {
         if (context.mounted) {
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text('已索引 $count 首曲目')));
+        }
+        return;
+      }
+      const appleBridge = AppleLibraryBridge();
+      if (appleBridge.isIOS) {
+        final directory = await appleBridge.importAudioFiles();
+        if (directory == null || !context.mounted) return;
+        final count = await library.scan(directory);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('已导入并索引 $count 首曲目')));
         }
         return;
       }
