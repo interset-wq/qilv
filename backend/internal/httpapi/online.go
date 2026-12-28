@@ -224,6 +224,29 @@ func (s *Server) sourceTopLists(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"source": request.Source, "items": items})
 }
 
+func (s *Server) sourceHotSongs(w http.ResponseWriter, r *http.Request) {
+	if err := s.requireOnline(r.Context()); err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	var request struct {
+		Source string `json:"source"`
+		Cookie string `json:"cookie"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	songs, err := s.sources.HotSongs(ctx, request.Source, strings.TrimSpace(request.Cookie))
+	if err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"source": request.Source, "songs": songs})
+}
+
 func (s *Server) sourceTopListSongs(w http.ResponseWriter, r *http.Request) {
 	if err := s.requireOnline(r.Context()); err != nil {
 		writeSourceError(w, err)

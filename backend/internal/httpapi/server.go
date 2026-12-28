@@ -76,6 +76,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/sources/stream", s.sourceStream)
 	mux.HandleFunc("POST /api/v1/sources/lyrics", s.sourceLyrics)
 	mux.HandleFunc("POST /api/v1/sources/toplists", s.sourceTopLists)
+	mux.HandleFunc("POST /api/v1/sources/hot-songs", s.sourceHotSongs)
 	mux.HandleFunc("POST /api/v1/sources/toplist-songs", s.sourceTopListSongs)
 	mux.HandleFunc("POST /api/v1/sources/playlist-songs", s.sourcePlaylistSongs)
 	mux.HandleFunc("POST /api/v1/sources/album-songs", s.sourceAlbumSongs)

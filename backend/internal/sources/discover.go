@@ -84,6 +84,18 @@ func (s *Service) TopLists(ctx context.Context, sourceID, cookie string) ([]mode
 	return items, nil
 }
 
+func (s *Service) HotSongs(ctx context.Context, sourceID, cookie string) ([]model.Song, error) {
+	lists, err := s.TopLists(ctx, sourceID, cookie)
+	if err != nil {
+		return nil, err
+	}
+	if len(lists) == 0 {
+		return []model.Song{}, nil
+	}
+	// Use the first chart as "hot songs" default.
+	return s.TopListSongs(ctx, sourceID, lists[0].ID, cookie)
+}
+
 func (s *Service) TopListSongs(ctx context.Context, sourceID, topListID, cookie string) ([]model.Song, error) {
 	source, ok := s.findSource(sourceID)
 	if !ok {

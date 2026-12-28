@@ -19,12 +19,44 @@ class _DiscoverPageState extends State<DiscoverPage> {
   final _link = TextEditingController();
   bool _importingLink = false;
   String? _linkError;
+  bool _loadingHot = false;
+  String? _hotError;
+  List<RemoteTrack> _hotSongs = const [];
+  String? _hotSource;
 
   @override
   void dispose() {
     _query.dispose();
     _link.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadHotSongs({String? source}) async {
+    final discovery = context.read<DiscoveryController>();
+    final online = context.read<OnlineController>();
+    final picked =
+        source ??
+        (discovery.selectedSourceIds.isNotEmpty
+            ? discovery.selectedSourceIds.first
+            : (discovery.sources.isNotEmpty
+                  ? discovery.sources.first.id
+                  : null));
+    if (picked == null || _loadingHot) return;
+    setState(() {
+      _loadingHot = true;
+      _hotError = null;
+      _hotSource = picked;
+    });
+    try {
+      final songs = await online.api.sourceHotSongs(picked);
+      if (!mounted) return;
+      setState(() => _hotSongs = songs);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _hotError = e.toString());
+    } finally {
+      if (mounted) setState(() => _loadingHot = false);
+    }
   }
 
   Future<void> _importLink() async {
@@ -311,18 +343,80 @@ class _DiscoverPageState extends State<DiscoverPage> {
     );
   }
 
+  Widget _browseSection(BuildContext context, DiscoveryController discovery) {
+    final theme = Theme.of(context);
+    final sourceName =
+        _hotSource ??
+        (discovery.selectedSourceIds.isNotEmpty
+            ? discovery.selectedSourceIds.first
+            : null);
+    return ListView(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Hot songs / charts',
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: _loadingHot ? null : () => _loadHotSongs(),
+              icon: _loadingHot
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(_hotSongs.isEmpty ? 'Load' : 'Refresh'),
+            ),
+          ],
+        ),
+        if (sourceName != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Source: $sourceName',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        if (_hotError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              _hotError!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+        if (!_loadingHot && _hotSongs.isEmpty && _hotError == null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: Text(
+                'Load hot songs from the selected source, or search above.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        for (final track in _hotSongs) _remoteTrack(context, track),
+      ],
+    );
+  }
+
   Widget _results(BuildContext context, DiscoveryController discovery) {
     if (discovery.searching && discovery.groups.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
     if (discovery.groups.isEmpty) {
-      return Center(
-        child: Text(
-          '搜索结果会按音源分组显示。',
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-        ),
-      );
+      return _browseSection(context, discovery);
     }
     return ListView(
       children: [

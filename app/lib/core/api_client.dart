@@ -248,6 +248,29 @@ class ApiClient {
         .toList();
   }
 
+  Future<List<RemoteTrack>> sourceHotSongs(
+    String source, {
+    String cookie = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/hot-songs',
+      body: {'source': source, if (cookie.trim().isNotEmpty) 'cookie': cookie},
+      timeout: const Duration(seconds: 40),
+    );
+    final raw = data['songs'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map(
+          (item) => RemoteTrack.fromJson(
+            Map<String, dynamic>.from(item),
+            fallbackSource: source,
+          ),
+        )
+        .toList();
+  }
+
   Future<List<RemoteTrack>> sourceTopListSongs(
     String source,
     String id, {
