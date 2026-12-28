@@ -158,6 +158,9 @@
     .library-play-all { min-height: 40px; }
     .library-shuffle { width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 1px solid #dbe8e3; border-radius: 50%; background: #fff; color: var(--jade-dark); cursor: pointer; }
     .library-shuffle .icon { width: 18px; height: 18px; }
+    .mobile-page-intro { display: none; }
+    .chat-head-copy { min-width: 0; flex: 1; }
+    .chat-settings-toggle { display: none; }
     .stat { display: flex; align-items: center; gap: 12px; padding: 14px 15px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.72); }
     .stat-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: #f0f5f3; color: #55887d; }
     .stat-icon .icon { width: 17px; height: 17px; }
@@ -628,6 +631,35 @@
       .library-play-all { min-height: 44px; padding: 0 16px; border-radius: 22px; box-shadow: 0 8px 18px rgba(66,184,167,.18); }
       .library-shuffle { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--jade-wash); color: var(--jade-dark); }
       .library-shuffle .icon { width: 19px; height: 19px; }
+      #screen-toolbox .page-heading, #screen-assistant .page-heading { display: none; }
+      .mobile-page-intro { display: block; margin: 2px 0 16px; }
+      .mobile-page-kicker { margin: 0 0 6px; color: var(--jade-dark); font-size: 11px; font-weight: 650; letter-spacing: .02em; }
+      .mobile-page-intro h2 { margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -.03em; }
+      .mobile-page-intro p:last-child { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+      #screen-toolbox .tool-card { grid-template-columns: 44px minmax(0,1fr); gap: 12px; padding: 16px; border-radius: 18px; }
+      #screen-toolbox .tool-icon { width: 44px; height: 44px; border-radius: 14px; }
+      #screen-toolbox .tool-card h2 { font-size: 15px; }
+      #screen-toolbox .tool-card p { font-size: 12px; line-height: 1.65; }
+      #screen-toolbox .tool-card > .button { grid-column: 1 / -1; justify-self: stretch; min-height: 44px; margin-top: 2px; }
+      #screen-toolbox .duplicate-list { margin: 14px 0; gap: 10px; }
+      #screen-toolbox .duplicate-card { padding: 14px 0; border: 0; border-bottom: 1px solid #e8ecea; border-radius: 0; background: transparent; }
+      #screen-toolbox .duplicate-head { margin-bottom: 10px; gap: 10px; }
+      #screen-toolbox .duplicate-head b { font-size: 14px; }
+      #screen-toolbox .file-line { padding: 8px 0; font-size: 11px; }
+      #screen-assistant .assistant-layout { gap: 12px; }
+      #screen-assistant .chat-panel { min-height: calc(100dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border: 0; background: transparent; }
+      #screen-assistant .chat-head { padding: 0 2px 14px; margin-bottom: 2px; }
+      #screen-assistant .assistant-avatar { width: 40px; height: 40px; }
+      #screen-assistant .chat-history { padding: 0 0 12px; gap: 14px; }
+      #screen-assistant .bubble { max-width: 100%; font-size: 13px; line-height: 1.8; }
+      #screen-assistant .message.user .bubble { max-width: 88%; }
+      #screen-assistant .suggestions { gap: 8px; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+      #screen-assistant .suggestions::-webkit-scrollbar { display: none; }
+      #screen-assistant .suggestions button { flex: 0 0 auto; min-height: 38px; padding: 0 12px; border-radius: 19px; font-size: 11px; white-space: nowrap; }
+      #screen-assistant .composer { position: sticky; bottom: 0; margin: 0; padding: 10px 10px 10px 14px; border-radius: 18px; background: rgba(252,253,252,.96); box-shadow: 0 -8px 18px rgba(247,249,248,.9); }
+      .chat-settings-toggle { width: 44px; height: 44px; display: grid; place-items: center; margin-left: auto; padding: 0; border: 0; border-radius: 10px; background: transparent; color: #6a7b7a; }
+      #screen-assistant .settings-card { display: none; padding: 16px; border-radius: 18px; }
+      #screen-assistant .settings-card.open { display: block; }
       .track-table { overflow: visible; border: 0; border-radius: 0; background: transparent; }
       .track-head { display: none; }
       .track-row { grid-template-columns: minmax(0,1fr) 43px 44px; min-height: 72px; gap: 8px; padding: 0 2px; }
@@ -1170,6 +1202,11 @@
             <div><div class="eyebrow">让整理变得安心</div><h1 id="toolbox-title">音乐工具箱</h1><p>先看清楚，再决定怎么处理。栖律不会未经确认删除或覆盖你的音乐文件。</p></div>
             <button class="button" id="rescanButton"><svg class="icon"><use href="#i-refresh"/></svg>重新检查</button>
           </div>
+          <div class="mobile-page-intro">
+            <p class="mobile-page-kicker">本地整理</p>
+            <h2>让曲库保持整洁</h2>
+            <p>检查结果只做提醒，不会自动删除或覆盖文件。</p>
+          </div>
           <div class="tool-card">
             <div class="tool-icon"><svg class="icon"><use href="#i-copy"/></svg></div>
             <div><h2>疑似重复曲目</h2><p>根据曲名、艺人和文件信息找出相似候选，供你逐项核对。</p><span class="safe-label"><svg class="icon"><use href="#i-shield"/></svg>只标记候选，不会自动删除</span></div>
@@ -1201,7 +1238,11 @@
           </div>
           <div class="assistant-layout">
             <section class="chat-panel">
-              <div class="chat-head"><div class="assistant-avatar"><svg class="icon"><use href="#i-spark"/></svg></div><div><b>栖律助手</b><span>连接你配置的 OpenAI 兼容服务</span></div></div>
+              <div class="chat-head">
+                <div class="assistant-avatar"><svg class="icon"><use href="#i-spark"/></svg></div>
+                <div class="chat-head-copy"><b>栖律助手</b><span>连接你配置的 OpenAI 兼容服务</span></div>
+                <button class="chat-settings-toggle" id="chatSettingsToggle" aria-expanded="false" aria-controls="assistantSettings" aria-label="助手设置"><svg class="icon"><use href="#i-more"/></svg></button>
+              </div>
               <div class="chat-history" id="chatHistory">
                 <span class="date-line">今天 · 对话保存在本机</span>
                 <div class="message"><div class="message-face">栖</div><div class="bubble">下午好。你最近常听《潮汐之间》和《雨停以后》。想从一首歌开始，还是想找一种新的心情？</div></div>
@@ -1211,7 +1252,7 @@
               </div>
               <form class="composer" id="chatForm"><input id="chatInput" placeholder="说说你现在想听什么…" aria-label="输入消息"><button class="send-button" aria-label="发送消息"><svg class="icon"><use href="#i-send"/></svg></button></form>
             </section>
-            <aside class="settings-card">
+            <aside class="settings-card" id="assistantSettings">
               <h3>助手连接</h3><p>使用你选择的 OpenAI 兼容服务。密钥保存在设备的安全存储中。</p>
               <label class="field-label" for="endpoint">API 地址</label><input class="settings-input" id="endpoint" value="https://api.openai.com/v1">
               <label class="field-label" for="model">模型名称</label><input class="settings-input" id="model" value="尚未配置">
@@ -1562,6 +1603,14 @@
         if (event.key === "Enter") document.getElementById("remoteSearchButton").click();
       });
       document.getElementById("rescanButton").addEventListener("click", () => notify("曲库检查已完成"));
+
+      const chatSettingsToggle = document.getElementById("chatSettingsToggle");
+      const assistantSettings = document.getElementById("assistantSettings");
+      chatSettingsToggle.addEventListener("click", () => {
+        const open = assistantSettings.classList.toggle("open");
+        chatSettingsToggle.setAttribute("aria-expanded", String(open));
+        if (open) assistantSettings.scrollIntoView({ behavior: mobileLayout.matches ? "smooth" : "auto", block: "nearest" });
+      });
 
       const chatForm = document.getElementById("chatForm");
       const chatInput = document.getElementById("chatInput");
