@@ -132,6 +132,46 @@ class _DiscoverPageState extends State<DiscoverPage> {
     }
   }
 
+  Future<void> _saveRemotePlaylist(
+    RemotePlaylist playlist,
+    List<RemoteTrack> tracks,
+  ) async {
+    final online = context.read<OnlineController>();
+    final messenger = ScaffoldMessenger.of(context);
+    final name = playlist.name.trim().isEmpty
+        ? 'Imported playlist'
+        : playlist.name.trim();
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Save playlist'),
+        content: Text(
+          'Create local playlist "$name"? (${tracks.length} tracks will be queued for download)',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Save & download'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    try {
+      await online.api.createPlaylist(name);
+      await _downloadTracks(tracks);
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text('Playlist "$name" saved')));
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
   Future<void> _downloadTracks(List<RemoteTrack> tracks) async {
     final online = context.read<OnlineController>();
     final messenger = ScaffoldMessenger.of(context);
@@ -202,13 +242,20 @@ class _DiscoverPageState extends State<DiscoverPage> {
                             style: Theme.of(sheetContext).textTheme.titleMedium,
                           ),
                         ),
+                        TextButton(
+                          onPressed: () async {
+                            Navigator.of(sheetContext).pop();
+                            await _saveRemotePlaylist(playlist, songs);
+                          },
+                          child: const Text('Save'),
+                        ),
                         TextButton.icon(
                           onPressed: () async {
                             Navigator.of(sheetContext).pop();
                             await _downloadTracks(songs);
                           },
                           icon: const Icon(Icons.download_rounded, size: 18),
-                          label: const Text('Download all'),
+                          label: const Text('Download'),
                         ),
                         const SizedBox(width: 4),
                         Text(
