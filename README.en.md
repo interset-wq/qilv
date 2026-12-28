@@ -45,6 +45,7 @@ Supported architectures are `x86_64`, `arm64-v8a`, and `armeabi-v7a`; modes are 
 - Platform support matrix: [`docs/platform-support.md`](docs/platform-support.md)
 - Known issues and limitations: [`docs/known-issues.md`](docs/known-issues.md)
 - Provider capability/authorization matrix: [`docs/provider-capabilities.md`](docs/provider-capabilities.md)
+- `music-lib` capability inventory and integration opportunities: [`docs/music-lib-capabilities.md`](docs/music-lib-capabilities.md)
 - Security, privacy, and license review: [`docs/security-privacy.md`](docs/security-privacy.md)
 - Release process and signing inputs: [`docs/release-process.md`](docs/release-process.md)
 - Performance budgets: [`docs/performance-budgets.md`](docs/performance-budgets.md)

@@ -45,6 +45,7 @@ Android 构建按单一 ABI 进行：脚本会用同一个架构分别构建 Flu
 - 平台支持矩阵：[`docs/platform-support.md`](docs/platform-support.md)
 - 已知问题与限制：[`docs/known-issues.md`](docs/known-issues.md)
 - 在线音源能力/授权矩阵：[`docs/provider-capabilities.md`](docs/provider-capabilities.md)
+- `music-lib` 能力盘点与接入机会：[`docs/music-lib-capabilities.md`](docs/music-lib-capabilities.md)
 - 安全、隐私与许可证审查：[`docs/security-privacy.md`](docs/security-privacy.md)
 - 发布流程与签名输入：[`docs/release-process.md`](docs/release-process.md)
 - 性能预算：[`docs/performance-budgets.md`](docs/performance-budgets.md)
