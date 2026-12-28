@@ -97,6 +97,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/downloads/{id}/resume", s.resumeDownload)
 	mux.HandleFunc("DELETE /api/v1/downloads/{id}", s.deleteDownload)
 	mux.HandleFunc("POST /api/v1/assistant/chat", s.chat)
+	mux.HandleFunc("POST /api/v1/assistant/test", s.assistantTest)
 	mux.HandleFunc("POST /api/v1/assistant/chat/stream", s.chatStream)
 	return s.securityHeaders(s.authenticate(mux))
 }

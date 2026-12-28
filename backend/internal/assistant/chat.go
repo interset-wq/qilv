@@ -49,6 +49,10 @@ func NewService(tracks TrackFinder) *Service {
 	}
 }
 
+func (s *Service) TestConnection(ctx context.Context, config Config) (string, error) {
+	return s.Chat(ctx, config, []Message{{Role: "user", Content: "Reply with OK only."}})
+}
+
 func (s *Service) Chat(ctx context.Context, config Config, messages []Message) (string, error) {
 	endpoint, err := chatEndpoint(config.BaseURL)
 	if err != nil {

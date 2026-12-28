@@ -74,6 +74,24 @@ func (s *Server) chatStream(w http.ResponseWriter, r *http.Request) {
 	_ = writeEvent("done", map[string]bool{"done": true})
 }
 
+func (s *Server) assistantTest(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Config assistant.Config `json:"config"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+	defer cancel()
+	answer, err := s.assistant.TestConnection(ctx, request.Config)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "assistant_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"ok": "true", "answer": answer})
+}
+
 func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Config   assistant.Config    `json:"config"`

@@ -174,6 +174,19 @@ class _AssistantPageState extends State<AssistantPage> {
                   ),
                 ),
                 const SizedBox(width: 10),
+                OutlinedButton(
+                  onPressed: assistant.testing
+                      ? null
+                      : () => _testConnection(context, assistant),
+                  child: assistant.testing
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('测试连接'),
+                ),
+                const SizedBox(width: 8),
                 FilledButton.tonal(
                   onPressed: () => _saveSettings(context, assistant),
                   child: const Text('保存'),
@@ -190,6 +203,18 @@ class _AssistantPageState extends State<AssistantPage> {
                 ),
               ),
             ),
+            if (assistant.testStatus != null) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  assistant.testStatus!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.green.shade700,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 4),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -301,6 +326,27 @@ class _AssistantPageState extends State<AssistantPage> {
       ),
       child: Text(error),
     );
+  }
+
+  Future<void> _testConnection(
+    BuildContext context,
+    AssistantController assistant,
+  ) async {
+    await assistant.saveConfig(
+      baseUrl: _baseUrl.text,
+      model: _model.text,
+      apiKey: _apiKey.text,
+    );
+    final ok = await assistant.testConnection(
+      baseUrl: _baseUrl.text,
+      model: _model.text,
+      apiKey: _apiKey.text,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(ok ? '连接测试成功' : (assistant.error ?? '连接测试失败'))),
+      );
+    }
   }
 
   Future<void> _saveSettings(

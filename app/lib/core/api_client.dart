@@ -588,6 +588,22 @@ class ApiClient {
     timeout: const Duration(seconds: 25),
   );
 
+  Future<String> testAssistant({
+    required String baseUrl,
+    required String model,
+    required String apiKey,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/assistant/test',
+      body: {
+        'config': {'baseUrl': baseUrl, 'model': model, 'apiKey': apiKey},
+      },
+      timeout: const Duration(seconds: 50),
+    );
+    return '${data['answer'] ?? ''}';
+  }
+
   Future<String> chat({
     required String baseUrl,
     required String model,

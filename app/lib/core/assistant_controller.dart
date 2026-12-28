@@ -19,6 +19,8 @@ class AssistantController extends ChangeNotifier {
   bool includeLibrary = false;
   String? error;
   bool sending = false;
+  bool testing = false;
+  String? testStatus;
   StreamSubscription<String>? _streamSubscription;
   Completer<void>? _streamDone;
   bool _cancelled = false;
@@ -63,6 +65,38 @@ class AssistantController extends ChangeNotifier {
     await _secureStorage.write(key: 'ai.model', value: this.model);
     await _secureStorage.write(key: 'ai.apiKey', value: this.apiKey);
     notifyListeners();
+  }
+
+  Future<bool> testConnection({
+    required String baseUrl,
+    required String model,
+    required String apiKey,
+  }) async {
+    if (testing) return false;
+    testing = true;
+    testStatus = null;
+    error = null;
+    notifyListeners();
+    try {
+      final answer = await _api.testAssistant(
+        baseUrl: baseUrl.trim(),
+        model: model.trim(),
+        apiKey: apiKey.trim(),
+      );
+      testStatus = answer.trim().isEmpty
+          ? '连接成功，但返回为空。'
+          : '连接成功：${answer.trim()}';
+      notifyListeners();
+      return true;
+    } catch (exception) {
+      error = exception is ApiException ? exception.message : '$exception';
+      testStatus = null;
+      notifyListeners();
+      return false;
+    } finally {
+      testing = false;
+      notifyListeners();
+    }
   }
 
   Future<void> setIncludeLibrary(bool value) async {
