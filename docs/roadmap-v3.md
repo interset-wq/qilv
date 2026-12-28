@@ -41,13 +41,13 @@ Exit criteria: eight providers are selectable and truthfully advertise their cap
 
 Goal: make online discovery useful without requiring a search keyword.
 
-- [ ] Add Go use cases and API endpoints for provider rankings/top lists, top-list songs, hot songs, albums, playlists, recommended playlists, playlist categories/category playlists, and link parsing.
-- [ ] Implement source detection and validation for shared song/playlist/album links, preserving provider metadata and returning clear unsupported/invalid-link errors.
-- [ ] Add short-lived caching for Discover data and clear loading/empty/offline/error states per section.
-- [ ] Redesign Discover in Flutter with charts/hot songs, playlists/categories, album/playlist detail views, search history/filters, and a "paste link" import entry.
-- [ ] Support playing/downloading a remote collection with explicit user action, queueing behavior, and duplicate/quality handling.
-- [ ] Allow importing a remote playlist into a local QILV playlist with duplicate-safe merging and confirmation.
-- [ ] Add tests for endpoints, link parsing, caching, and Flutter models/widgets; update docs.
+- [x] Add Go use cases and API endpoints for provider rankings/top lists, top-list songs, hot songs, albums, playlists, recommended playlists, playlist categories/category playlists, and link parsing.
+- [x] Implement source detection and validation for shared song/playlist/album links, preserving provider metadata and returning clear unsupported/invalid-link errors.
+- [x] Add short-lived caching for Discover data and clear loading/empty/offline/error states per section.
+- [x] Redesign Discover in Flutter with charts/hot songs, playlists/categories, album/playlist detail views, search history/filters, and a "paste link" import entry.
+- [x] Support playing/downloading a remote collection with explicit user action, queueing behavior, and duplicate/quality handling.
+- [x] Allow importing a remote playlist into a local QILV playlist with duplicate-safe merging and confirmation.
+- [x] Add tests for endpoints, link parsing, caching, and Flutter models/widgets; update docs.
 
 Exit criteria: users can browse charts/playlists/albums, open shared links, and play/download/import with clear attribution and no hidden network calls.
 

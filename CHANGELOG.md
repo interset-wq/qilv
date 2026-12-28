@@ -2,6 +2,13 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v2.3.0 - Discover hub and link import
+
+- Added discover backend endpoints for top lists, hot songs, playlist categories/category playlists, recommended playlists, album/playlist songs, link detection, and link parsing with short-lived caching.
+- Added source-aware shared-link detection/validation and clearer unsupported/invalid-link errors.
+- Updated Flutter discover with link import, search history, hot-song loading, category/playlist browsing, playlist detail sheet, and explicit download/save actions for remote collections.
+- Added backend discover smoke tests and kept full checks green.
+
 ## v2.2.0 - Provider expansion wave 1
 
 - Added migu, qianqian, jamendo, ivesing, and ilibili source adapters behind the shared provider contract with truthful capability entries.
