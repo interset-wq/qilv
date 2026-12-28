@@ -13,6 +13,7 @@ import (
 	"github.com/interset-wq/qilv/backend/internal/library"
 	"github.com/interset-wq/qilv/backend/internal/sources"
 	"github.com/interset-wq/qilv/backend/internal/storage"
+	"github.com/interset-wq/qilv/backend/internal/version"
 )
 
 type Server struct {
@@ -90,7 +91,8 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"status": "ok", "name": "qilv-core", "time": time.Now().UTC(),
+		"status": "ok", "name": "qilv-core", "version": version.Version,
+		"time": time.Now().UTC(),
 	})
 }
 

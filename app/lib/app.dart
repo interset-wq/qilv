@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'core/api_client.dart';
+import 'core/app_bootstrap.dart';
 import 'core/assistant_controller.dart';
 import 'core/discovery_controller.dart';
 import 'core/library_controller.dart';
@@ -10,11 +11,13 @@ import 'features/shell/app_shell.dart';
 import 'theme/app_theme.dart';
 
 class QilvApp extends StatelessWidget {
-  const QilvApp({super.key});
+  const QilvApp({super.key, required this.config});
+
+  final BootstrapConfig config;
 
   @override
   Widget build(BuildContext context) {
-    final api = ApiClient();
+    final api = ApiClient(baseUrl: config.baseUrl, token: config.token);
     return MultiProvider(
       providers: [
         Provider<ApiClient>.value(value: api),

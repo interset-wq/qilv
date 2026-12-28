@@ -34,13 +34,14 @@ func TestStartServesHealthAndStops(t *testing.T) {
 		t.Fatalf("health status = %d, want %d", response.StatusCode, http.StatusOK)
 	}
 	var body struct {
-		Status string `json:"status"`
+		Status  string `json:"status"`
+		Version string `json:"version"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Status != "ok" {
-		t.Fatalf("health status = %q, want ok", body.Status)
+	if body.Status != "ok" || body.Version == "" {
+		t.Fatalf("health body = %+v, want ok status and version", body)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)

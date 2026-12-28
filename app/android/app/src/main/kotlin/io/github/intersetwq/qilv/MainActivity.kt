@@ -25,20 +25,16 @@ import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val worker = Executors.newSingleThreadExecutor()
+
+    @Volatile
     private var coreStarted = false
+
+    @Volatile
+    private var corePort = 0
     private var pendingDirectoryResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        try {
-            Qilvcore.start(
-                filesDir.resolve("qilv").absolutePath,
-                "qilv-local-dev",
-            )
-            coreStarted = true
-        } catch (error: Exception) {
-            Log.e("QILV", "Unable to start the local Go core", error)
-        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "qilv/android",
@@ -47,6 +43,30 @@ class MainActivity : FlutterActivity() {
 
     private fun handlePlatformCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "startCore" -> {
+                val token = call.argument<String>("token")
+                when {
+                    token.isNullOrBlank() -> result.error(
+                        "invalid_token",
+                        "A local API token is required",
+                        null,
+                    )
+                    coreStarted -> result.success(corePort)
+                    else -> runInBackground(result) {
+                        val port = Qilvcore.start(
+                            filesDir.resolve("qilv").absolutePath,
+                            token,
+                        ).toInt()
+                        if (port <= 0) {
+                            throw IOException("The local core did not bind a loopback port")
+                        }
+                        corePort = port
+                        coreStarted = true
+                        Log.i("QILV", "Local core listening on 127.0.0.1:$port")
+                        port
+                    }
+                }
+            }
             "pickAndScanMusicDirectory" -> {
                 if (pendingDirectoryResult != null) {
                     result.error("picker_busy", "A directory picker is already open", null)
@@ -305,7 +325,7 @@ class MainActivity : FlutterActivity() {
         path: String,
         payload: JSONObject? = null,
     ): JSONObject {
-        val connection = URL("http://127.0.0.1:43821$path")
+        val connection = URL("http://127.0.0.1:$corePort$path")
             .openConnection() as HttpURLConnection
         connection.requestMethod = method
         connection.connectTimeout = 10_000
@@ -368,6 +388,7 @@ class MainActivity : FlutterActivity() {
                 Log.e("QILV", "Unable to stop the local Go core", error)
             }
             coreStarted = false
+            corePort = 0
         }
         worker.shutdown()
         super.onDestroy()

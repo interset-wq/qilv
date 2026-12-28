@@ -10,11 +10,11 @@ Goal: make the current Windows + Android MVP safe and repeatable to build, test,
 
 - [ ] Verify an `arm64-v8a` build on a physical Android device: install, cold start, SAF picker, scan, rescan after restart, persisted permission, and cached playback.
 - [ ] Verify Android lifecycle transitions (background/return, rotation, task removal) and idempotent core start/stop behavior.
-- [ ] Replace the development API token with a per-install random token stored in platform secure storage; pass it to the embedded core without logging it.
-- [ ] Avoid fixed-port conflicts by choosing a free loopback port (or equivalent) and returning the active port to Flutter.
-- [ ] Expose the application/core version consistently in `pubspec.yaml`, the Go core, and `/api/v1/health`.
-- [ ] Add one local check command and CI workflow covering `gofmt`, `go vet`, Go tests, `dart format`, `flutter analyze`, Flutter tests, and a single-ABI Android build smoke check.
-- [ ] Document single-ABI build matrix, signing inputs, version bump/changelog process, and third-party license notices (AGPL-3.0-only, SQLite drivers, media_kit, music-lib).
+- [x] Replace the development API token with a per-install random token stored in platform secure storage; pass it to the embedded core without logging it.
+- [x] Avoid fixed-port conflicts by choosing a free loopback port (or equivalent) and returning the active port to Flutter.
+- [x] Expose the application/core version consistently in `pubspec.yaml`, the Go core, and `/api/v1/health`.
+- [x] Add one local check command and CI workflow covering `gofmt`, `go vet`, Go tests, `dart format`, `flutter analyze`, Flutter tests, and a single-ABI Android build smoke check.
+- [x] Document single-ABI build matrix, signing inputs, version bump/changelog process, and third-party license notices (AGPL-3.0-only, SQLite drivers, media_kit, music-lib).
 - [ ] Keep `docs/ui-design.html` and `reference/` out of release commits.
 
 Exit criteria: CI is green; Windows and a physical Android device pass the smoke checklist; no open P0/P1 issues.

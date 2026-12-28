@@ -32,6 +32,16 @@ func TestHealthRequiresLocalToken(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("health status = %d: %s", response.Code, response.Body)
 	}
+	var health struct {
+		Status  string `json:"status"`
+		Version string `json:"version"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&health); err != nil {
+		t.Fatal(err)
+	}
+	if health.Status != "ok" || health.Version == "" {
+		t.Fatalf("health = %+v, want ok status and version", health)
+	}
 }
 
 func TestImportIndexesAndroidContentURIs(t *testing.T) {

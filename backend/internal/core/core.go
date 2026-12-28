@@ -74,6 +74,15 @@ func (c *Core) Address() string {
 	return c.listener.Addr().String()
 }
 
+// Port returns the bound loopback port, which may be assigned by the OS when
+// the core is started with 127.0.0.1:0.
+func (c *Core) Port() int {
+	if address, ok := c.listener.Addr().(*net.TCPAddr); ok {
+		return address.Port
+	}
+	return 0
+}
+
 func (c *Core) Done() <-chan struct{} {
 	return c.serveDone
 }

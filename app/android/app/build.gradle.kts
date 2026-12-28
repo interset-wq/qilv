@@ -30,10 +30,15 @@ val generateGoCore by tasks.registering(Exec::class) {
     })
     outputs.file(aarFile)
     workingDir(backendDirectory)
-    environment("ANDROID_HOME", android.sdkDirectory.absolutePath)
+    environment(
+        "ANDROID_HOME",
+        System.getenv("ANDROID_HOME")?.takeIf { it.isNotBlank() }
+            ?: android.sdkDirectory.absolutePath,
+    )
     environment(
         "ANDROID_NDK_HOME",
-        file("${android.sdkDirectory}/ndk/${android.ndkVersion}").absolutePath,
+        System.getenv("ANDROID_NDK_HOME")?.takeIf { it.isNotBlank() }
+            ?: file("${android.sdkDirectory}/ndk/${android.ndkVersion}").absolutePath,
     )
     doFirst {
         aarFile.parentFile.mkdirs()
