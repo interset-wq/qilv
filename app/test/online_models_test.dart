@@ -124,4 +124,77 @@ void main() {
     expect(onlineErrorText('quality_unavailable'), contains('音质'));
     expect(const ApiException('raw error').friendlyMessage, 'raw error');
   });
+
+  test('qr login, account status, playlist models parse server payloads', () {
+    final session = QRLoginSession.fromJson({
+      'source': 'netease',
+      'key': 'qr-key',
+      'url': 'https://example.com/qr',
+      'image_url': 'https://example.com/qr.png',
+      'expires_at': 123,
+    });
+    expect(session.key, 'qr-key');
+    expect(session.imageUrl, 'https://example.com/qr.png');
+    expect(session.expiresAt, 123);
+
+    final scanned = QRLoginResult.fromJson({
+      'source': 'netease',
+      'key': 'qr-key',
+      'status': 'scanned',
+      'message': 'waiting',
+    });
+    expect(scanned.isSuccess, isFalse);
+    expect(scanned.isTerminal, isFalse);
+    expect(scanned.cookie, isEmpty);
+
+    final success = QRLoginResult.fromJson({
+      'source': 'netease',
+      'key': 'qr-key',
+      'status': 'success',
+      'cookie': 'MUSIC_U=abc',
+    });
+    expect(success.isSuccess, isTrue);
+    expect(success.cookie, 'MUSIC_U=abc');
+
+    final account = AccountStatus.fromJson({
+      'source': 'kugou',
+      'hasCookie': true,
+      'vip': true,
+      'checked': true,
+    });
+    expect(account.hasCookie, isTrue);
+    expect(account.vip, isTrue);
+    expect(account.checked, isTrue);
+
+    final playlists = [
+      RemotePlaylist.fromJson({
+        'id': 'p1',
+        'name': 'Mine',
+        'source': 'kugou',
+        'track_count': 12,
+        'creator': 'me',
+      }),
+    ];
+    expect(playlists.first.id, 'p1');
+    expect(playlists.first.trackCount, 12);
+  });
+
+  test('source capability parses login-related flags', () {
+    final capability = SourceCapability.fromJson(
+      {
+        'id': 'qq',
+        'name': 'QQ',
+        'search': true,
+        'userPlaylist': true,
+        'qrLogin': true,
+        'accountStatus': true,
+      },
+      fallbackId: 'qq',
+      fallbackName: 'QQ',
+      fallbackSearch: true,
+    );
+    expect(capability.userPlaylist, isTrue);
+    expect(capability.qrLogin, isTrue);
+    expect(capability.accountStatus, isTrue);
+  });
 }

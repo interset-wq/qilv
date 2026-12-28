@@ -2,6 +2,14 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v2.4.0 - Account, QR login, and personal playlists
+
+- Added QR login create/check endpoints for netease, qq (QQ/WeChat), kugou, and bilibili with expiry/polling/cancel/error handling and no cookie logging.
+- Added provider account status endpoint and connection test in source settings.
+- Added secure-storage cookie handoff, logout/clear flow, and user playlist browsing/import (create local playlist and queue downloads) in Flutter.
+- Added backend mock-provider tests covering QR handoff sanitization, user playlist cookie requirements, account status, and no cookie leakage in responses.
+- Updated provider capability matrix and docs for login-related flags and credential policy.
+
 ## v2.3.0 - Discover hub and link import
 
 - Added discover backend endpoints for top lists, hot songs, playlist categories/category playlists, recommended playlists, album/playlist songs, link detection, and link parsing with short-lived caching.

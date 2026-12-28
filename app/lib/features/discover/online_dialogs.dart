@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import 'qr_login_dialog.dart';
+import 'user_playlists_sheet.dart';
 
 const _fallbackNotice =
     '在线搜索使用 music-lib 与第三方音源接口。请仅播放和下载你有权访问的内容，'
@@ -89,6 +91,26 @@ class SourceSettingsSheet extends StatefulWidget {
 
 class _SourceSettingsSheetState extends State<SourceSettingsSheet> {
   final Map<String, TextEditingController> _controllers = {};
+  final Map<String, AccountStatus> _accountStatuses = {};
+  final Set<String> _checkingAccount = {};
+
+  Future<void> _checkAccount(
+    OnlineController online,
+    MusicSource source,
+  ) async {
+    if (_checkingAccount.contains(source.id)) return;
+    setState(() => _checkingAccount.add(source.id));
+    try {
+      final status = await online.accountStatus(source.id);
+      if (!mounted) return;
+      setState(() => _accountStatuses[source.id] = status);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _checkingAccount.remove(source.id));
+    }
+  }
 
   @override
   void dispose() {
@@ -374,6 +396,83 @@ class _SourceSettingsSheetState extends State<SourceSettingsSheet> {
                     ),
                   ),
                 ),
+              if (capability.qrLogin ||
+                  capability.accountStatus ||
+                  capability.userPlaylist) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (capability.qrLogin)
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await showQRLoginDialog(
+                            context,
+                            source.id,
+                            sourceName: source.name,
+                          );
+                          if (mounted) {
+                            controller.text = online.cookieFor(source.id);
+                          }
+                        },
+                        icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                        label: const Text('扫码登录'),
+                      ),
+                    if (capability.accountStatus)
+                      OutlinedButton.icon(
+                        onPressed: _checkingAccount.contains(source.id)
+                            ? null
+                            : () => _checkAccount(online, source),
+                        icon: _checkingAccount.contains(source.id)
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.verified_user_outlined,
+                                size: 18,
+                              ),
+                        label: const Text('检测连接'),
+                      ),
+                    if (capability.userPlaylist)
+                      OutlinedButton.icon(
+                        onPressed: hasCookie
+                            ? () => showUserPlaylistsSheet(
+                                context,
+                                source.id,
+                                sourceName: source.name,
+                              )
+                            : null,
+                        icon: const Icon(
+                          Icons.library_music_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('我的歌单'),
+                      ),
+                  ],
+                ),
+                if (_accountStatuses[source.id] case final account?) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    !account.hasCookie
+                        ? '未填写 Cookie'
+                        : !account.checked
+                        ? '已填写 Cookie（该源不支持会员状态检测）'
+                        : account.vip
+                        ? '连接正常 · 会员账号'
+                        : '连接正常 · 非会员账号',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: account.checked && account.vip
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
             ],
             const SizedBox(height: 12),
             Row(

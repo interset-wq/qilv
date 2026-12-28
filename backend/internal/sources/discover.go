@@ -340,6 +340,66 @@ func (s *Service) CategoryPlaylists(ctx context.Context, sourceID, categoryID st
 	return items, nil
 }
 
+type userPlaylistClient interface {
+	GetUserPlaylists(page, limit int) ([]model.Playlist, error)
+}
+
+// UserPlaylists lists playlists owned by the authenticated account.
+// It requires a provider cookie and is never cached.
+func (s *Service) UserPlaylists(ctx context.Context, sourceID string, page, limit int, cookie string) ([]model.Playlist, error) {
+	if page <= 0 {
+		page = 1
+	}
+	if limit <= 0 {
+		limit = 30
+	}
+	source, ok := s.findSource(sourceID)
+	if !ok {
+		return nil, osErrSourceNotFound(sourceID)
+	}
+	capability := s.capabilityFor(source)
+	if !capability.UserPlaylist {
+		return nil, ErrUnsupported
+	}
+	if strings.TrimSpace(cookie) == "" {
+		return nil, ErrLoginRequired
+	}
+	rt, err := s.beginSourceCall(ctx, source.ID)
+	if err != nil {
+		return nil, err
+	}
+	var items []model.Playlist
+	if provider, ok := source.Provider.(UserPlaylistProvider); ok {
+		items, err = runWithContext(ctx, func() ([]model.Playlist, error) {
+			return provider.UserPlaylists(cookie)
+		})
+	} else {
+		client, cok := s.nativeClient(source, cookie)
+		if !cok {
+			rt.end()
+			return nil, ErrUnsupported
+		}
+		uc, cok := client.(userPlaylistClient)
+		if !cok {
+			rt.end()
+			return nil, ErrUnsupported
+		}
+		items, err = runWithContext(ctx, func() ([]model.Playlist, error) {
+			return uc.GetUserPlaylists(page, limit)
+		})
+	}
+	rt.end()
+	s.noteSourceOutcome(source.ID, err)
+	s.recordStatus(source.ID, err)
+	if err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []model.Playlist{}
+	}
+	return items, nil
+}
+
 func (s *Service) RecommendedPlaylists(ctx context.Context, sourceID string, limit int, cookie string) ([]model.Playlist, error) {
 	if limit <= 0 {
 		limit = 20

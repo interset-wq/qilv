@@ -268,13 +268,12 @@ func TestCatalogExposesExtendedCapabilityFields(t *testing.T) {
 	for _, info := range catalog {
 		byID[info.ID] = info
 		c := info.Capabilities
-		// These are not wired by QILV adapters yet.
-		if c.ParseLink || c.Category || c.UserPlaylist || c.QRLogin || c.AccountStatus || c.PreviewOnly {
-			t.Fatalf("source %s unexpectedly advertises unimplemented capability: %#v", info.ID, c)
-		}
 		// Ranking/playlist are wired for all current providers.
 		if !c.Ranking || !c.Playlist {
 			t.Fatalf("source %s should advertise ranking/playlist: %#v", info.ID, c)
+		}
+		if c.PreviewOnly {
+			t.Fatalf("source %s should not be previewOnly: %#v", info.ID, c)
 		}
 	}
 	// Album support depends on provider.

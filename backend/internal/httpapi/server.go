@@ -88,6 +88,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/sources/qr-login/create", s.sourceQRLoginCreate)
 	mux.HandleFunc("POST /api/v1/sources/qr-login/check", s.sourceQRLoginCheck)
 	mux.HandleFunc("POST /api/v1/sources/account-status", s.sourceAccountStatus)
+	mux.HandleFunc("POST /api/v1/sources/user-playlists", s.sourceUserPlaylists)
 	mux.HandleFunc("POST /api/v1/search", s.search)
 	mux.HandleFunc("GET /api/v1/downloads", s.listDownloads)
 	mux.HandleFunc("POST /api/v1/downloads", s.createDownload)

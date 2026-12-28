@@ -18,7 +18,19 @@ QILV wraps `music-lib` behind source adapters in `backend/internal/sources`. The
 
 Provider data is preserved end to end: `model.Song` fields (including provider-specific `extra` metadata, `album_id`, `cover`, `link`, and `is_vip`) are returned by search, kept in the Flutter `RemoteTrack.raw` map, and sent back unchanged when resolving a stream, download, or lyrics request.
 
-The runtime capability matrix also exposes forward-compatible flags for upcoming `music-lib` features (`parseLink`, `album`, `playlist`, `ranking`, `category`, `userPlaylist`, `qrLogin`, `accountStatus`, `previewOnly`). Providers report these as `false` until the corresponding adapter and UI flows are implemented and verified.
+The runtime capability matrix exposes the implemented feature flags `parseLink`, `album`, `playlist`, `ranking`, `category`, `userPlaylist`, `qrLogin`, `accountStatus`, and `previewOnly`. QILV only sets flags that are backed by an adapter and UI flow:
+
+- `netease`, `qq`, `kugou`, `bilibili`: QR login, account/VIP status, and user playlist browsing.
+- `netease`, `qq`, `kugou`, `kuwo`, `migu`, `qianqian`, `bilibili`: user playlist browsing when a valid Cookie is supplied.
+- `kuwo`, `migu`, `qianqian`: browser Cookie entry only (no QR login or VIP probe).
+- `previewOnly` remains `false` for all wired providers.
+
+### QR login and credentials
+
+- `POST /api/v1/sources/qr-login/create` creates a short-lived QR session (`source`, optional `loginType=wx` for QQ WeChat login).
+- `POST /api/v1/sources/qr-login/check` polls `{source, key}`. The response carries only `status`/`message`; the confirmed Cookie is returned once as a secure-storage handoff and never logged or persisted by the Go core.
+- `POST /api/v1/sources/account-status` checks Cookie presence and VIP status with `IsVipAccount`.
+- The Flutter source settings sheet stores returned Cookies only in `flutter_secure_storage`, supports clearing/logout, connection tests, and importing provider user playlists into local QILV playlists.
 
 ## Consent and gating
 

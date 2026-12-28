@@ -28,6 +28,9 @@ func (s *Service) CreateQRLogin(ctx context.Context, sourceID, loginType string)
 		return nil, err
 	}
 	session, err := runWithContext(ctx, func() (*model.QRLoginSession, error) {
+		if provider, ok := source.Provider.(QRLoginProvider); ok {
+			return provider.CreateQRLogin()
+		}
 		switch source.ID {
 		case "netease":
 			return netease.CreateQRLogin()
@@ -68,6 +71,9 @@ func (s *Service) CheckQRLogin(ctx context.Context, sourceID, key, loginType str
 		return nil, err
 	}
 	result, err := runWithContext(ctx, func() (*model.QRLoginResult, error) {
+		if provider, ok := source.Provider.(QRLoginProvider); ok {
+			return provider.CheckQRLogin(key)
+		}
 		switch source.ID {
 		case "netease":
 			return netease.CheckQRLogin(key)
@@ -103,6 +109,22 @@ func (s *Service) AccountStatus(ctx context.Context, sourceID, cookie string) (m
 		"checked":   false,
 	}
 	if cookie == "" {
+		return status, nil
+	}
+	if provider, ok := source.Provider.(AccountStatusProvider); ok {
+		rt, err := s.beginSourceCall(ctx, source.ID)
+		if err != nil {
+			return nil, err
+		}
+		vip, err := runWithContext(ctx, func() (bool, error) { return provider.IsVIP(cookie) })
+		rt.end()
+		s.noteSourceOutcome(source.ID, err)
+		s.recordStatus(source.ID, err)
+		if err != nil {
+			return nil, err
+		}
+		status["vip"] = vip
+		status["checked"] = true
 		return status, nil
 	}
 	client, ok := s.nativeClient(source, cookie)

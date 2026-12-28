@@ -464,6 +464,78 @@ class ApiClient {
         .toList();
   }
 
+  Future<QRLoginSession> createQRLogin(
+    String source, {
+    String loginType = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/qr-login/create',
+      body: {
+        'source': source,
+        if (loginType.trim().isNotEmpty) 'loginType': loginType,
+      },
+      timeout: const Duration(seconds: 35),
+    );
+    return QRLoginSession.fromJson(data);
+  }
+
+  Future<QRLoginResult> checkQRLogin(
+    String source,
+    String key, {
+    String loginType = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/qr-login/check',
+      body: {
+        'source': source,
+        'key': key,
+        if (loginType.trim().isNotEmpty) 'loginType': loginType,
+      },
+      timeout: const Duration(seconds: 35),
+    );
+    return QRLoginResult.fromJson(data);
+  }
+
+  Future<AccountStatus> sourceAccountStatus(
+    String source, {
+    String cookie = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/account-status',
+      body: {'source': source, if (cookie.trim().isNotEmpty) 'cookie': cookie},
+      timeout: const Duration(seconds: 25),
+    );
+    return AccountStatus.fromJson(data);
+  }
+
+  Future<List<RemotePlaylist>> sourceUserPlaylists(
+    String source, {
+    int page = 1,
+    int limit = 30,
+    String cookie = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/user-playlists',
+      body: {
+        'source': source,
+        'page': page,
+        'limit': limit,
+        if (cookie.trim().isNotEmpty) 'cookie': cookie,
+      },
+      timeout: const Duration(seconds: 40),
+    );
+    final raw = data['playlists'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((item) => RemotePlaylist.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
   Future<List<DownloadJob>> downloads() async {
     final data = await _request('GET', '/api/v1/downloads');
     return _list(data, 'downloads').map(DownloadJob.fromJson).toList();

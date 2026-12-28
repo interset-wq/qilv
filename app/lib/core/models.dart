@@ -378,6 +378,81 @@ class PlaylistCategory {
   final bool hot;
 }
 
+class QRLoginSession {
+  const QRLoginSession({
+    required this.source,
+    required this.key,
+    required this.url,
+    this.imageUrl = '',
+    this.state = '',
+    this.expiresAt = 0,
+  });
+
+  factory QRLoginSession.fromJson(Map<String, dynamic> json) => QRLoginSession(
+    source: '${json['source'] ?? ''}',
+    key: '${json['key'] ?? ''}',
+    url: '${json['url'] ?? ''}',
+    imageUrl: '${json['image_url'] ?? ''}',
+    state: '${json['state'] ?? ''}',
+    expiresAt: (json['expires_at'] as num?)?.toInt() ?? 0,
+  );
+
+  final String source;
+  final String key;
+  final String url;
+  final String imageUrl;
+  final String state;
+  final int expiresAt;
+}
+
+class QRLoginResult {
+  const QRLoginResult({
+    required this.source,
+    required this.key,
+    required this.status,
+    this.message = '',
+    this.cookie = '',
+  });
+
+  factory QRLoginResult.fromJson(Map<String, dynamic> json) => QRLoginResult(
+    source: '${json['source'] ?? ''}',
+    key: '${json['key'] ?? ''}',
+    status: '${json['status'] ?? ''}',
+    message: '${json['message'] ?? ''}',
+    cookie: '${json['cookie'] ?? ''}',
+  );
+
+  final String source;
+  final String key;
+  final String status;
+  final String message;
+  final String cookie;
+
+  bool get isSuccess => status == 'success';
+  bool get isTerminal => status == 'expired' || status == 'failed';
+}
+
+class AccountStatus {
+  const AccountStatus({
+    required this.source,
+    required this.hasCookie,
+    required this.vip,
+    required this.checked,
+  });
+
+  factory AccountStatus.fromJson(Map<String, dynamic> json) => AccountStatus(
+    source: '${json['source'] ?? ''}',
+    hasCookie: json['hasCookie'] == true,
+    vip: json['vip'] == true,
+    checked: json['checked'] == true,
+  );
+
+  final String source;
+  final bool hasCookie;
+  final bool vip;
+  final bool checked;
+}
+
 class QualityOption {
   const QualityOption({
     required this.value,

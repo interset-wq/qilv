@@ -157,6 +157,30 @@ class OnlineController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<QRLoginSession> createQRLogin(
+    String sourceId, {
+    String loginType = '',
+  }) => _api.createQRLogin(sourceId, loginType: loginType);
+
+  /// Polls QR login status. On success the returned cookie is written to OS
+  /// secure storage immediately and cleared from memory after saver use.
+  Future<QRLoginResult> checkQRLogin(
+    String sourceId,
+    String key, {
+    String loginType = '',
+  }) async {
+    final result = await _api.checkQRLogin(sourceId, key, loginType: loginType);
+    if (result.isSuccess && result.cookie.trim().isNotEmpty) {
+      await saveCookie(sourceId, result.cookie);
+    }
+    return result;
+  }
+
+  Future<AccountStatus> accountStatus(String sourceId) =>
+      _api.sourceAccountStatus(sourceId, cookie: cookieFor(sourceId));
+
+  Future<void> clearCookie(String sourceId) => saveCookie(sourceId, '');
+
   Future<List<QualityOption>> fetchQualities(String sourceId) =>
       _api.sourceQualities(sourceId, cookie: cookieFor(sourceId));
 

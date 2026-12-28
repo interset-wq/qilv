@@ -55,12 +55,12 @@ Exit criteria: users can browse charts/playlists/albums, open shared links, and 
 
 Goal: remove manual Cookie friction and unlock account-aware capabilities.
 
-- [ ] Add QR login session endpoints for `netease`, `qq` (QQ and WeChat), `kugou`, and `bilibili` where supported, with expiry, polling backoff, cancel, and error states.
-- [ ] Add a Flutter QR login flow in source settings that stores the returned Cookie only in platform secure storage and supports logout/clear.
-- [ ] Add account status (`IsVipAccount`) and credential validation/connection test in the source settings UI.
-- [ ] Add user playlist browsing and import from providers that support `GetUserPlaylists` with a valid account.
-- [ ] Ensure cookies never appear in logs, API responses, backups, or release artifacts; add tests for secure storage handoff and logout invalidation.
-- [ ] Update capability docs and provider settings UI with login state and limitations.
+- [x] Add QR login session endpoints for `netease`, `qq` (QQ and WeChat), `kugou`, and `bilibili` where supported, with expiry, polling backoff, cancel, and error states.
+- [x] Add a Flutter QR login flow in source settings that stores the returned Cookie only in platform secure storage and supports logout/clear.
+- [x] Add account status (`IsVipAccount`) and credential validation/connection test in the source settings UI.
+- [x] Add user playlist browsing and import from providers that support `GetUserPlaylists` with a valid account.
+- [x] Ensure cookies never appear in logs, API responses, backups, or release artifacts; add tests for secure storage handoff and logout invalidation.
+- [x] Update capability docs and provider settings UI with login state and limitations.
 
 Exit criteria: at least `netease`, `qq`, and `kugou` can log in via QR code in the app, show account/VIP status, and browse/import user playlists; no secret leakage in tests or logs.
 
