@@ -15,6 +15,7 @@ var (
 	ErrLoginRequired    = errors.New("provider login cookie is required")
 	ErrInvalidQuality   = errors.New("unsupported audio quality")
 	ErrEmptyStream      = errors.New("provider returned an empty stream URL")
+	ErrPreviewOnly      = errors.New("provider only allows authorized preview playback")
 )
 
 // StreamResult is a resolved, provider-authorized stream URL.
@@ -84,11 +85,23 @@ func (s *Service) Stream(ctx context.Context, sourceID string, song model.Song, 
 	if strings.TrimSpace(quality) == "" {
 		quality = "auto"
 	}
+	if capability.PreviewOnly && quality != "auto" && quality != "preview" {
+		return StreamResult{}, ErrPreviewOnly
+	}
 	normalized, ok := model.NormalizeAudioQuality(quality)
 	if !ok {
-		return StreamResult{}, ErrInvalidQuality
+		if capability.PreviewOnly && quality == "preview" {
+			// allow preview literal for preview-only sources
+		} else {
+			return StreamResult{}, ErrInvalidQuality
+		}
 	}
-	quality = string(normalized)
+	if ok {
+		quality = string(normalized)
+	}
+	if capability.PreviewOnly {
+		quality = "preview"
+	}
 	rt, err := s.beginSourceCall(ctx, source.ID)
 	if err != nil {
 		return StreamResult{}, err
@@ -182,6 +195,8 @@ func ClassifyError(err error) (code, message string) {
 		return "invalid_quality", "The requested audio quality is not supported by this source."
 	case errors.Is(err, ErrEmptyStream):
 		return "provider_unavailable", "The provider returned no stream URL."
+	case errors.Is(err, ErrPreviewOnly):
+		return "preview_only", "This provider is preview-only in QILV. Only authorized preview playback is allowed; full-quality stream/download and DRM bypass are not supported."
 	case errors.Is(err, ErrSourceCooldown):
 		return "provider_cooldown", "This source is cooling down after recent failures. Try again shortly."
 	}

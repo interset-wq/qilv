@@ -179,7 +179,7 @@ func writeSourceError(w http.ResponseWriter, err error) {
 	code, message := sources.ClassifyError(err)
 	status := http.StatusBadGateway
 	switch code {
-	case "online_not_enabled", "login_required", "vip_required", "provider_restricted":
+	case "online_not_enabled", "login_required", "vip_required", "provider_restricted", "preview_only":
 		status = http.StatusForbidden
 	case "terms_not_accepted", "capability_unsupported", "invalid_quality", "quality_unavailable":
 		status = http.StatusUnprocessableEntity

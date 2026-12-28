@@ -58,6 +58,8 @@ func NewService() *Service {
 		{ID: "jamendo", Name: "Jamendo", SearchEnabled: true, Provider: &jamendoAdapter{}},
 		{ID: "fivesing", Name: "5sing", SearchEnabled: true, Provider: &fivesingAdapter{}},
 		{ID: "bilibili", Name: "Bilibili", SearchEnabled: true, Provider: &bilibiliAdapter{}},
+		{ID: "apple", Name: "Apple Music", SearchEnabled: true, Provider: &appleAdapter{}},
+		{ID: "spotify", Name: "Spotify", SearchEnabled: true, Provider: &spotifyAdapter{}},
 	})
 }
 

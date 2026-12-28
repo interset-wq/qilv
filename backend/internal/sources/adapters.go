@@ -4,6 +4,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/guohuiyuan/music-lib/apple"
 	"github.com/guohuiyuan/music-lib/bilibili"
 	"github.com/guohuiyuan/music-lib/fivesing"
 	"github.com/guohuiyuan/music-lib/jamendo"
@@ -14,6 +15,7 @@ import (
 	"github.com/guohuiyuan/music-lib/netease"
 	"github.com/guohuiyuan/music-lib/qianqian"
 	"github.com/guohuiyuan/music-lib/qq"
+	"github.com/guohuiyuan/music-lib/spotify"
 )
 
 // Provider hides every music-lib package behind one adapter contract. Each
@@ -380,3 +382,69 @@ func (a *bilibiliAdapter) Lyrics(song *model.Song, cookie string) (string, error
 }
 
 func (a *bilibiliAdapter) nativeClient(cookie string) any { return a.client(cookie) }
+
+type appleAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*apple.Apple
+}
+
+func (a *appleAdapter) client(cookie string) *apple.Apple {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*apple.Apple{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := apple.New(cookie)
+	a.clients[key] = client
+	return client
+}
+func (a *appleAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
+}
+func (a *appleAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	return a.client(cookie).AvailableQualityOptions()
+}
+func (a *appleAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	return a.client(cookie).GetDownloadURL(song)
+}
+func (a *appleAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
+}
+func (a *appleAdapter) nativeClient(cookie string) any { return a.client(cookie) }
+
+type spotifyAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*spotify.Spotify
+}
+
+func (a *spotifyAdapter) client(cookie string) *spotify.Spotify {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*spotify.Spotify{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := spotify.New(cookie)
+	a.clients[key] = client
+	return client
+}
+func (a *spotifyAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
+}
+func (a *spotifyAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	return a.client(cookie).AvailableQualityOptions()
+}
+func (a *spotifyAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	return a.client(cookie).GetDownloadURL(song)
+}
+func (a *spotifyAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
+}
+func (a *spotifyAdapter) nativeClient(cookie string) any { return a.client(cookie) }

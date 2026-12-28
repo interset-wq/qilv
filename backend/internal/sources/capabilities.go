@@ -180,6 +180,34 @@ func defaultCapabilities() map[string]Capability {
 				"Some content may require login, membership, or be region-restricted; QILV reports provider errors explicitly.",
 			},
 		},
+		"apple": {
+			ID: "apple", Name: "Apple Music",
+			Search: true, Metadata: true, Stream: true, Download: false, Lyrics: true,
+			Ranking: true, Playlist: true, Album: true, ParseLink: true, Category: true,
+			PreviewOnly:   true,
+			Login:         "cookie-optional",
+			Region:        "Catalog/preview availability depends on Apple storefront and region.",
+			RateLimit:     rateLimitNote,
+			Authorization: authorizationNote,
+			Notes: []string{
+				"Preview-only: QILV exposes metadata/search/rankings/playlists/albums/lyrics and authorized 30-90s preview playback only.",
+				"Full-quality streams/downloads and DRM bypass are intentionally not supported.",
+			},
+		},
+		"spotify": {
+			ID: "spotify", Name: "Spotify",
+			Search: true, Metadata: true, Stream: true, Download: false, Lyrics: true,
+			Ranking: true, Playlist: true, Album: true, ParseLink: true, Category: true, UserPlaylist: true,
+			PreviewOnly:   true,
+			Login:         "cookie-optional",
+			Region:        "Catalog/preview availability depends on Spotify market and account region.",
+			RateLimit:     rateLimitNote,
+			Authorization: authorizationNote,
+			Notes: []string{
+				"Preview-only: QILV exposes metadata/search/rankings/playlists/albums/lyrics and authorized preview playback only.",
+				"Full-quality streams/downloads and DRM bypass are intentionally not supported. Configure Spotify credentials/token in source settings when required by music-lib.",
+			},
+		},
 	}
 }
 

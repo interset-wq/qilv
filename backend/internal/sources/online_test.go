@@ -54,17 +54,25 @@ func fullCapability(id, name string) *Capability {
 
 func TestCapabilityMatrixListsTruthfulProviderRequirements(t *testing.T) {
 	catalog := NewService().Catalog()
-	if len(catalog) != 9 {
-		t.Fatalf("catalog length = %d, want 9", len(catalog))
+	if len(catalog) != 11 {
+		t.Fatalf("catalog length = %d, want 11", len(catalog))
 	}
 	byID := map[string]SourceInfo{}
 	for _, info := range catalog {
 		byID[info.ID] = info
-		if !info.Capabilities.Search || !info.Capabilities.Stream || !info.Capabilities.Download || !info.Capabilities.Lyrics {
-			t.Fatalf("source %s is missing expected capabilities: %#v", info.ID, info.Capabilities)
+		c := info.Capabilities
+		if !c.Search || !c.Stream || !c.Lyrics {
+			t.Fatalf("source %s is missing expected capabilities: %#v", info.ID, c)
 		}
-		if info.Capabilities.Authorization == "" || info.Capabilities.Login == "" || info.Capabilities.Region == "" {
-			t.Fatalf("source %s is missing authorization notes: %#v", info.ID, info.Capabilities)
+		if c.PreviewOnly {
+			if c.Download {
+				t.Fatalf("preview-only source %s must not advertise download: %#v", info.ID, c)
+			}
+		} else if !c.Download {
+			t.Fatalf("non-preview source %s should support download: %#v", info.ID, c)
+		}
+		if c.Authorization == "" || c.Login == "" || c.Region == "" {
+			t.Fatalf("source %s is missing authorization notes: %#v", info.ID, c)
 		}
 		if info.Status.State != "unknown" {
 			t.Fatalf("source %s initial status = %q", info.ID, info.Status.State)
@@ -76,9 +84,14 @@ func TestCapabilityMatrixListsTruthfulProviderRequirements(t *testing.T) {
 	if byID["jamendo"].Capabilities.Login != "none" {
 		t.Fatalf("jamendo login requirement = %q", byID["jamendo"].Capabilities.Login)
 	}
-	for _, id := range []string{"migu", "qianqian", "jamendo", "fivesing", "bilibili"} {
+	for _, id := range []string{"migu", "qianqian", "jamendo", "fivesing", "bilibili", "apple", "spotify"} {
 		if _, ok := byID[id]; !ok {
 			t.Fatalf("missing provider %s", id)
+		}
+	}
+	for _, id := range []string{"apple", "spotify"} {
+		if !byID[id].Capabilities.PreviewOnly {
+			t.Fatalf("%s must be previewOnly", id)
 		}
 	}
 	if !strings.Contains(OnlineNotice, "DRM") {
@@ -273,7 +286,10 @@ func TestCatalogExposesExtendedCapabilityFields(t *testing.T) {
 			t.Fatalf("source %s should advertise ranking/playlist: %#v", info.ID, c)
 		}
 		if c.PreviewOnly {
-			t.Fatalf("source %s should not be previewOnly: %#v", info.ID, c)
+			if c.Download {
+				t.Fatalf("preview-only source %s must not advertise download: %#v", info.ID, c)
+			}
+			continue
 		}
 	}
 	// Album support depends on provider.
