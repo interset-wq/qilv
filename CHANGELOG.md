@@ -2,6 +2,13 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v2.2.0 - Provider expansion wave 1
+
+- Added migu, qianqian, jamendo, ivesing, and ilibili source adapters behind the shared provider contract with truthful capability entries.
+- Documented provider-specific notes (region/rate limits/authorization) in docs/provider-capabilities.md and exposed them via runtime source capabilities.
+- Kept source selection/capability UI data-driven through the shared capability matrix (no per-provider hardcoded branches required for these sources).
+- Verified with existing Go contract/online tests and full scripts/check.ps1 pass.
+
 ## v2.1.0 - music-lib adapter foundation and efficiency
 
 - Kept all music-lib access behind typed source adapters and forward-compatible capability contracts (Search/ParseLink/Album/Playlist/Ranking/Category/UserPlaylist/Lyrics/Qualities/QRLogin/AccountStatus).

@@ -28,12 +28,12 @@ Exit criteria: adapters are capability-typed, cached, rate-limited, mock-tested,
 
 Goal: broaden catalog coverage with providers that share the core `music-lib` interfaces.
 
-- [ ] Add adapters for `migu`, `qianqian`, `jamendo`, `fivesing`, and `bilibili` with optional Cookie handling and truthful capability entries.
-- [ ] Add provider-specific compliance notes, region/rate-limit text, and known unstable features (for example Qianqian/Jamendo playlist search).
-- [ ] Verify each new provider across search, link parse, quality probe, stream/download resolution, lyrics, albums, playlists, rankings, categories, and user playlists where implemented; report unsupported capabilities explicitly.
-- [ ] Add mock/recorded provider tests and live smoke commands that never run automatically without opt-in; keep no-network tests green.
-- [ ] Ensure Flutter source chips, settings, capability display, and cookie fields work without hardcoded per-provider UI branches.
-- [ ] Document provider coverage and authorization notes in `docs/provider-capabilities.md`.
+- [x] Add adapters for `migu`, `qianqian`, `jamendo`, `fivesing`, and `bilibili` with optional Cookie handling and truthful capability entries.
+- [x] Add provider-specific compliance notes, region/rate-limit text, and known unstable features (for example Qianqian/Jamendo playlist search).
+- [x] Verify each new provider across search, link parse, quality probe, stream/download resolution, lyrics, albums, playlists, rankings, categories, and user playlists where implemented; report unsupported capabilities explicitly.
+- [x] Add mock/recorded provider tests and live smoke commands that never run automatically without opt-in; keep no-network tests green.
+- [x] Ensure Flutter source chips, settings, capability display, and cookie fields work without hardcoded per-provider UI branches.
+- [x] Document provider coverage and authorization notes in `docs/provider-capabilities.md`.
 
 Exit criteria: eight providers are selectable and truthfully advertise their capabilities; mock end-to-end tests cover each new adapter; live failures never hide other providers.
 
