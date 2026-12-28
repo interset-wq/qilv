@@ -2,6 +2,14 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v2.1.0 - music-lib adapter foundation and efficiency
+
+- Kept all music-lib access behind typed source adapters and forward-compatible capability contracts (Search/ParseLink/Album/Playlist/Ranking/Category/UserPlaylist/Lyrics/Qualities/QRLogin/AccountStatus).
+- Exposed the provider capability matrix (including runtime status/cooldown fields) through source capabilities and docs/provider-capabilities.md.
+- Reused provider clients per source+cookie fingerprint and cached quality probes per source+cookie fingerprint with a short TTL.
+- Added per-provider concurrency limits, request timeouts, cooldown/circuit-breaker status, and structured provider error classification.
+- Verified with Go source/contract tests covering cache reuse, cooldown behavior, partial failures, and error mapping.
+
 ## v2.0.0 — Public release
 
 - Consolidated the local-first Windows, Android, and iOS-source music client: local library scanning (folder picker on desktop, SAF on Android, app-managed document import on iOS), playback queue/shuffle/repeat, background media session, favorites, playlists, search, and the music toolbox.

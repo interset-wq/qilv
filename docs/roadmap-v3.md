@@ -13,14 +13,14 @@ Guiding principles:
 
 Goal: make provider integration a solid, reusable platform before adding many features.
 
-- [ ] Define capability interface contracts for `Search`, `ParseLink`, `Album`, `Playlist`, `Ranking`, `Category`, `UserPlaylist`, `Lyrics`, `Qualities`, `Login/QR`, and account status; keep provider-specific details behind adapters.
-- [ ] Extend the capability matrix (`docs/provider-capabilities.md`, `GET /api/v1/sources`, Flutter models/UI) with the new capability flags, login requirements, and `previewOnly` state.
-- [ ] Cache provider client instances keyed by `source + cookie fingerprint` so quality probes, tokens, and provider caches are reused; invalidate on cookie change/logout and test cache reuse.
-- [ ] Add quality-probe caching with TTL, separately expose nominal versus currently available tiers, and avoid re-probing on every track action.
-- [ ] Add per-provider concurrency limits, request timeouts, backoff, and a short cooldown/circuit-breaker in provider status so one slow source cannot stall Discover or downloads.
-- [ ] Expand structured error classification for all provider error strings (`cookie/paid/copyright/region/quality/provider unavailable/empty stream`).
-- [ ] Add contract tests with mock providers and recorded/local HTTP fixtures covering every advertised capability; keep provider payload metadata (`extra`, `is_vip`, `cover`, `link`, `size`, `bitrate`) intact.
-- [ ] Document the capability matrix, adapter interfaces, and test strategy; pass all checks and release with Actions.
+- [x] Define capability interface contracts for `Search`, `ParseLink`, `Album`, `Playlist`, `Ranking`, `Category`, `UserPlaylist`, `Lyrics`, `Qualities`, `Login/QR`, and account status; keep provider-specific details behind adapters.
+- [x] Extend the capability matrix (`docs/provider-capabilities.md`, `GET /api/v1/sources`, Flutter models/UI) with the new capability flags, login requirements, and `previewOnly` state.
+- [x] Cache provider client instances keyed by `source + cookie fingerprint` so quality probes, tokens, and provider caches are reused; invalidate on cookie change/logout and test cache reuse.
+- [x] Add quality-probe caching with TTL, separately expose nominal versus currently available tiers, and avoid re-probing on every track action.
+- [x] Add per-provider concurrency limits, request timeouts, backoff, and a short cooldown/circuit-breaker in provider status so one slow source cannot stall Discover or downloads.
+- [x] Expand structured error classification for all provider error strings (`cookie/paid/copyright/region/quality/provider unavailable/empty stream`).
+- [x] Add contract tests with mock providers and recorded/local HTTP fixtures covering every advertised capability; keep provider payload metadata (`extra`, `is_vip`, `cover`, `link`, `size`, `bitrate`) intact.
+- [x] Document the capability matrix, adapter interfaces, and test strategy; pass all checks and release with Actions.
 
 Exit criteria: adapters are capability-typed, cached, rate-limited, mock-tested, and documented; existing four providers pass end-to-end search/stream/lyrics/download tests with no regression.
 
