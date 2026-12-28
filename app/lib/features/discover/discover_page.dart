@@ -817,15 +817,27 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final theme = Theme.of(context);
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-      leading: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: theme.colorScheme.secondaryContainer,
-          borderRadius: BorderRadius.circular(11),
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(11),
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: track.cover.isNotEmpty
+              ? Image.network(
+                  track.cover,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    color: theme.colorScheme.secondaryContainer,
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.music_note_rounded, size: 19),
+                  ),
+                )
+              : Container(
+                  color: theme.colorScheme.secondaryContainer,
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.music_note_rounded, size: 19),
+                ),
         ),
-        child: const Icon(Icons.music_note_rounded, size: 19),
       ),
       title: Text(track.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
