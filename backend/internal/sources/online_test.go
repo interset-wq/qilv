@@ -340,3 +340,23 @@ func TestQualitiesCacheNotStoredOnErrorAndCanBeInvalidated(t *testing.T) {
 		t.Fatalf("calls after invalidate=%d want 3", calls)
 	}
 }
+
+func TestPreviewOnlySourceRejectsFullQuality(t *testing.T) {
+	service := NewWithSources([]Source{{
+		ID: "apple", Name: "Apple Music", Provider: fakeProvider{stream: func(song *model.Song, quality, cookie string) (string, error) {
+			return "https://preview.example/a.m4a", nil
+		}}, Capabilities: &Capability{ID: "apple", Name: "Apple Music", Search: true, Metadata: true, Stream: true, Lyrics: true, PreviewOnly: true, Authorization: "preview only"},
+	}})
+	_, err := service.Stream(context.Background(), "apple", model.Song{ID: "1", Source: "apple"}, "high", "")
+	code, _ := ClassifyError(err)
+	if code != "preview_only" {
+		t.Fatalf("expected preview_only, got %q err=%v", code, err)
+	}
+	res, err := service.Stream(context.Background(), "apple", model.Song{ID: "1", Source: "apple"}, "preview", "")
+	if err != nil {
+		t.Fatalf("preview stream failed: %v", err)
+	}
+	if res.Quality != "preview" || res.URL == "" {
+		t.Fatalf("unexpected preview result: %#v", res)
+	}
+}

@@ -81,12 +81,12 @@ Exit criteria: remote playback handles expiry/failures gracefully, lyrics follow
 
 Goal: add broadly useful international catalogs without overstepping authorization.
 
-- [ ] Add `apple` and `spotify` adapters marked `previewOnly`; expose catalog search/albums/playlists/rankings/lyrics but only `preview` quality streams (and clearly label preview playback/download behavior).
-- [ ] Reject full-quality requests with explicit capability/DRM-policy errors; never integrate external DRM removal tools.
-- [ ] Add Spotify config parsing for `client_id`/`client_secret`/`access_token`/`refresh_token`/`market` and Apple storefront/media-user-token inputs in source settings with validation.
-- [ ] Review `soda` preview-only feasibility and document whether it is deferred; if added, enforce preview fallback and explicitly document signer limitations.
-- [ ] Update capability matrix, FAQ, known issues, and privacy/license docs; add mock tests for preview-only gating.
-- [ ] Record live smoke results without making network tests mandatory.
+- [x] Add `apple` and `spotify` adapters marked `previewOnly`; expose catalog search/albums/playlists/rankings/lyrics but only `preview` quality streams (and clearly label preview playback/download behavior).
+- [x] Reject full-quality requests with explicit capability/DRM-policy errors; never integrate external DRM removal tools.
+- [x] Add Spotify config parsing for `client_id`/`client_secret`/`access_token`/`refresh_token`/`market` and Apple storefront/media-user-token inputs in source settings with validation.
+- [x] Review `soda` preview-only feasibility and document whether it is deferred; if added, enforce preview fallback and explicitly document signer limitations.
+- [x] Update capability matrix, FAQ, known issues, and privacy/license docs; add mock tests for preview-only gating.
+- [x] Record live smoke results without making network tests mandatory.
 
 Exit criteria: Apple/Spotify are usable for metadata, rankings, and labeled previews only; compliance documentation and tests prove full streams cannot be requested or misrepresented.
 

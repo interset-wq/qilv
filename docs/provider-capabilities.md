@@ -75,7 +75,22 @@ The API maps provider failures to stable codes with actionable messages:
 - `backend/internal/sources/contracts.go` defines forward-compatible capability interfaces for Phase 2+ features (`ParseLink`, album/playlist/ranking/category/user playlists, QR login, account status). Adapters implement only the capabilities they truly support.
 - Contract tests use mock providers (no network) to verify capability reporting, credential forwarding, partial failures, status/cooldown transitions, quality-cache reuse/invalidation, and error classification. Live provider smoke checks are opt-in only and never required for CI.
 
+## Preview-only compliance (Phase 6)
+
+- `apple` and `spotify` are marked `previewOnly=true` and `download=false`.
+- QILV rejects non-preview full-quality stream requests with explicit `preview_only` errors. No DRM bypass, no external DRM removal tools, and no full-stream misrepresentation.
+- Spotify may require credentials/tokens (`client_id`/`client_secret`/`access_token`/`refresh_token`/`market`) depending on music-lib behavior; provide them only through source settings/secure storage.
+- Apple may require storefront/media-user-token context for some catalog operations; unavailable/unauthorized data is reported as provider errors.
+- `soda` is **deferred** for now: it is preview-oriented and signer/API limitations make stable full integration risky; if added later it must remain preview-only with explicit signer limitation notes.
+
+## FAQ / known issues
+
+- **Why does a source show preview only?** Licensing/DRM restrictions. QILV only exposes authorized preview playback for those sources.
+- **Why did a download/stream fail?** Common causes: online mode disabled, terms not accepted, missing Cookie/login, region/copyright restriction, provider cooldown/rate limit, or preview-only policy.
+- **Are cookies uploaded?** No. Cookies are sent per request to the selected provider and stored only in OS secure storage on device.
+- **Live smoke tests:** optional/manual only (network/provider dependent). Automated CI uses mock providers/local httptest servers.
+
 ## Verification
 
-- Go tests cover capability reporting, credential forwarding, partial search failure, status transitions, error classification, opt-in gating, stream/lyrics/quality endpoints, pause/resume with HTTP Range, checksum deduplication, quality-probe caching, cooldown behavior, and endpoint download flows using mock providers and local `httptest` servers.
+- Go tests cover capability reporting, credential forwarding, partial search failure, status transitions, error classification, opt-in gating, stream/lyrics/quality endpoints, pause/resume with HTTP Range, checksum deduplication, quality-probe caching, cooldown behavior, preview-only gating, and endpoint download flows using mock providers and local `httptest` servers.
 - Live provider availability depends on the provider's current endpoints, account entitlement, and network region; QILV reports provider errors instead of fabricating results.

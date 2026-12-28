@@ -368,6 +368,24 @@ class _SourceSettingsSheetState extends State<SourceSettingsSheet> {
                   ),
                 ),
               ],
+              if (source.id == 'spotify') ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Spotify 配置：可在 Cookie/Token 字段粘贴 music-lib 支持的凭据字符串（如 client_id/client_secret/access_token/refresh_token/market 组合）；仅用于授权预览/元数据，保存在系统安全存储。',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if (source.id == 'apple') ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Apple Music 配置：可按需填写 storefront/media-user-token 相关 Cookie/Token；QILV 仅提供授权预览与元数据，不支持 DRM 绕过。',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
               if (capability.region.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(

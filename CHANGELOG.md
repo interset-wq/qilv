@@ -2,6 +2,13 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v2.6.0 - Preview-only providers and compliance
+
+- Added `apple` and `spotify` preview-only adapters/capabilities (metadata/search/rankings/playlists/albums/lyrics, preview playback only).
+- Enforced explicit `preview_only` errors for non-preview/full-quality requests; no DRM bypass or full-stream/download claims.
+- Added source-settings guidance for Apple/Spotify credential/token inputs (secure storage) and documented soda as deferred.
+- Updated provider matrix/FAQ/known-issues/compliance notes and added preview-only mock tests.
+
 ## v2.5.0 - Playback, lyrics, and download-to-library polish
 
 - Added timed-lyrics parsing (LRC/enhanced LRC/QRC/KRC-style tags) and synced lyrics view for local and remote playback.
