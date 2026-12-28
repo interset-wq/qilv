@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -74,6 +75,28 @@ func (s *Server) importTracks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]int{"indexed": count})
+}
+
+func (s *Server) pruneTracks(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Root string   `json:"root"`
+		Keep []string `json:"keep"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	root := strings.TrimSpace(request.Root)
+	if root == "" || (!strings.HasPrefix(root, "content://") && !filepath.IsAbs(root)) {
+		writeError(w, http.StatusBadRequest, "invalid_root", "A content URI or absolute library root is required")
+		return
+	}
+	removed, err := s.store.PruneTracks(r.Context(), root, request.Keep)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "prune_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int64{"removed": removed})
 }
 
 func (s *Server) tracks(w http.ResponseWriter, r *http.Request) {

@@ -80,25 +80,36 @@ class _LibraryPageState extends State<LibraryPage> {
           ),
         ),
         const SizedBox(height: 5),
-        Text(
-          library.roots.isEmpty
-              ? '添加一个音乐文件夹，开始建立自己的曲库。'
-              : '${library.roots.length} 个音乐文件夹 · ${library.tracks.length} 首曲目',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        ValueListenableBuilder<int>(
+          valueListenable: AndroidLibraryBridge.scanProgress,
+          builder: (context, found, _) => Text(
+            library.scanning
+                ? '正在扫描音乐文件夹… 已发现 $found 首'
+                : library.roots.isEmpty
+                ? '添加一个音乐文件夹，开始建立自己的曲库。'
+                : '${library.roots.length} 个音乐文件夹 · ${library.tracks.length} 首曲目',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],
     );
+    final canCancel =
+        library.scanning && const AndroidLibraryBridge().isAndroid;
     final scanButton = OutlinedButton.icon(
-      onPressed: library.scanning ? null : () => _scan(context, library),
+      onPressed: library.scanning
+          ? (canCancel ? () => _cancelScan(context, library) : null)
+          : () => _scan(context, library),
       icon: library.scanning
-          ? const SizedBox.square(
-              dimension: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? (canCancel
+                ? const Icon(Icons.stop_circle_outlined, size: 18)
+                : const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ))
           : const Icon(Icons.refresh_rounded, size: 18),
-      label: Text(library.scanning ? '正在扫描' : '重新扫描'),
+      label: Text(library.scanning ? (canCancel ? '取消扫描' : '正在扫描') : '重新扫描'),
     );
     final addFolderButton = FilledButton.icon(
       onPressed: library.scanning ? null : () => _addFolder(context, library),
@@ -404,6 +415,20 @@ class _LibraryPageState extends State<LibraryPage> {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('添加文件夹失败：$error')));
+      }
+    }
+  }
+
+  Future<void> _cancelScan(
+    BuildContext context,
+    LibraryController library,
+  ) async {
+    try {
+      await const AndroidLibraryBridge().cancelScan();
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('取消扫描失败：$error')));
       }
     }
   }

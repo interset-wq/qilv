@@ -1,18 +1,51 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'models.dart';
+
 class AndroidLibraryBridge {
   const AndroidLibraryBridge();
 
   static const _channel = MethodChannel('qilv/android');
 
-  bool get isAndroid => defaultTargetPlatform == TargetPlatform.android;
+  /// Latest number of audio files discovered by a running SAF scan.
+  static final ValueNotifier<int> scanProgress = ValueNotifier<int>(0);
+  static bool _handlerInstalled = false;
 
-  Future<int?> pickAndScanMusicDirectory() =>
-      _channel.invokeMethod<int>('pickAndScanMusicDirectory');
+  static void _installHandler() {
+    if (_handlerInstalled) return;
+    _handlerInstalled = true;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'scanProgress') {
+        final arguments = call.arguments;
+        if (arguments is Map) {
+          scanProgress.value =
+              (arguments['count'] as num?)?.toInt() ?? scanProgress.value;
+        }
+      }
+      return null;
+    });
+  }
 
-  Future<int> scanMusicRoots() async =>
-      await _channel.invokeMethod<int>('scanMusicRoots') ?? 0;
+  bool get isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  Future<int?> pickAndScanMusicDirectory() {
+    _installHandler();
+    scanProgress.value = 0;
+    return _channel.invokeMethod<int>('pickAndScanMusicDirectory');
+  }
+
+  Future<int> scanMusicRoots() async {
+    _installHandler();
+    scanProgress.value = 0;
+    return await _channel.invokeMethod<int>('scanMusicRoots') ?? 0;
+  }
+
+  Future<void> cancelScan() async {
+    if (!isAndroid) return;
+    await _channel.invokeMethod<bool>('cancelScan');
+  }
 
   Future<String> materializeTrack(String uri) async {
     if (!isAndroid || !uri.startsWith('content://')) {
@@ -25,5 +58,17 @@ class AndroidLibraryBridge {
       throw StateError('Android did not provide a playable file path');
     }
     return path;
+  }
+
+  Future<PlaybackCacheInfo> cacheInfo() async {
+    if (!isAndroid) return const PlaybackCacheInfo.empty();
+    final data = await _channel.invokeMapMethod<String, dynamic>('cacheInfo');
+    return PlaybackCacheInfo.fromJson(data ?? const {});
+  }
+
+  Future<PlaybackCacheInfo> clearCache() async {
+    if (!isAndroid) return const PlaybackCacheInfo.empty();
+    final data = await _channel.invokeMapMethod<String, dynamic>('clearCache');
+    return PlaybackCacheInfo.fromJson(data ?? const {});
   }
 }

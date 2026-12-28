@@ -73,6 +73,47 @@ func TestImportIndexesAndroidContentURIs(t *testing.T) {
 	}
 }
 
+func TestPruneRemovesStaleContentTracks(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	handler := NewServer(store, "").Handler()
+	root := "content://com.android.providers.documents/tree/primary%3AMusic"
+	keep := root + "/document/keep.mp3"
+	stale := root + "/document/stale.mp3"
+	importBody := `{"root":"` + root + `","tracks":[` +
+		`{"path":"` + keep + `","title":"Keep","format":"mp3","size":10},` +
+		`{"path":"` + stale + `","title":"Stale","format":"mp3","size":10}]}`
+	importRequest := httptest.NewRequest(http.MethodPost, "/api/v1/library/import", strings.NewReader(importBody))
+	importResponse := httptest.NewRecorder()
+	handler.ServeHTTP(importResponse, importRequest)
+	if importResponse.Code != http.StatusOK {
+		t.Fatalf("import status = %d, body = %s", importResponse.Code, importResponse.Body)
+	}
+	pruneBody := `{"root":"` + root + `","keep":["` + keep + `"]}`
+	pruneRequest := httptest.NewRequest(http.MethodPost, "/api/v1/library/prune", strings.NewReader(pruneBody))
+	pruneResponse := httptest.NewRecorder()
+	handler.ServeHTTP(pruneResponse, pruneRequest)
+	if pruneResponse.Code != http.StatusOK {
+		t.Fatalf("prune status = %d, body = %s", pruneResponse.Code, pruneResponse.Body)
+	}
+	var pruned map[string]int64
+	if err := json.NewDecoder(pruneResponse.Body).Decode(&pruned); err != nil {
+		t.Fatal(err)
+	}
+	if pruned["removed"] != 1 {
+		t.Fatalf("removed = %d, want 1", pruned["removed"])
+	}
+	invalidRequest := httptest.NewRequest(http.MethodPost, "/api/v1/library/prune", strings.NewReader(`{"root":"relative","keep":[]}`))
+	invalidResponse := httptest.NewRecorder()
+	handler.ServeHTTP(invalidResponse, invalidRequest)
+	if invalidResponse.Code != http.StatusBadRequest {
+		t.Fatalf("invalid root status = %d, want 400", invalidResponse.Code)
+	}
+}
+
 func TestJSONEndpointsRejectTrailingValues(t *testing.T) {
 	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
 	if err != nil {

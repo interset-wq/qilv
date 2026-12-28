@@ -37,6 +37,56 @@ func TestFavoritesAndPlaylistsPersist(t *testing.T) {
 	}
 }
 
+func TestPruneTracksRemovesOnlyStaleEntriesUnderRoot(t *testing.T) {
+	ctx := context.Background()
+	store, err := Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	root := "content://provider/tree/primary%3AMusic%2Fqilv"
+	keepPath := root + "/document/song-a.mp3"
+	stalePath := root + "/document/song-b.mp3"
+	otherRootPath := "content://provider/tree/primary%3AMusic%2Fother/document/song-c.mp3"
+	for _, path := range []string{keepPath, stalePath, otherRootPath} {
+		if err := store.UpsertTrack(ctx, Track{
+			Path: path, Title: "Title", Format: "mp3", Size: 10,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	playlist, err := store.CreatePlaylist(ctx, "Mix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddPlaylistTracks(ctx, playlist.ID, []string{stalePath, keepPath}); err != nil {
+		t.Fatal(err)
+	}
+
+	removed, err := store.PruneTracks(ctx, root, []string{keepPath})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removed != 1 {
+		t.Fatalf("removed = %d, want 1", removed)
+	}
+	tracks, err := store.Tracks(ctx, "", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 2 {
+		t.Fatalf("remaining tracks = %d, want 2: %#v", len(tracks), tracks)
+	}
+	playlistTracks, err := store.PlaylistTracks(ctx, playlist.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(playlistTracks) != 1 || playlistTracks[0].Path != keepPath {
+		t.Fatalf("playlist tracks after prune = %#v", playlistTracks)
+	}
+}
+
 func TestTrackSearchAndDuplicateCandidates(t *testing.T) {
 	ctx := context.Background()
 	store, err := Open(filepath.Join(t.TempDir(), "qilv.db"))

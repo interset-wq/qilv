@@ -46,6 +46,17 @@ class LocalTrack {
     duration: (json['duration'] as num?)?.toInt() ?? 0,
     favorite: json['favorite'] == true,
   );
+
+  Map<String, dynamic> toJson() => {
+    'path': path,
+    'title': title,
+    'artist': artist,
+    'album': album,
+    'format': format,
+    'size': size,
+    'duration': duration,
+    'favorite': favorite,
+  };
 }
 
 class LibraryRoot {
@@ -121,6 +132,34 @@ class RemoteTrack {
     source: '${json['source'] ?? fallbackSource}',
     duration: (json['duration'] as num?)?.toInt() ?? 0,
   );
+}
+
+class PlaybackCacheInfo {
+  const PlaybackCacheInfo({
+    required this.bytes,
+    required this.count,
+    required this.limit,
+  });
+
+  const PlaybackCacheInfo.empty() : bytes = 0, count = 0, limit = 0;
+
+  final int bytes;
+  final int count;
+  final int limit;
+
+  String get sizeLabel {
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  String get limitLabel => '${(limit / (1024 * 1024)).toStringAsFixed(0)} MB';
+
+  factory PlaybackCacheInfo.fromJson(Map<String, dynamic> json) =>
+      PlaybackCacheInfo(
+        bytes: (json['bytes'] as num?)?.toInt() ?? 0,
+        count: (json['count'] as num?)?.toInt() ?? 0,
+        limit: (json['limit'] as num?)?.toInt() ?? 0,
+      );
 }
 
 class AssistantMessage {

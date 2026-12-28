@@ -52,6 +52,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/library/roots", s.addRoot)
 	mux.HandleFunc("POST /api/v1/library/scan", s.scan)
 	mux.HandleFunc("POST /api/v1/library/import", s.importTracks)
+	mux.HandleFunc("POST /api/v1/library/prune", s.pruneTracks)
 	mux.HandleFunc("GET /api/v1/tracks", s.tracks)
 	mux.HandleFunc("GET /api/v1/favorites", s.favorites)
 	mux.HandleFunc("POST /api/v1/favorites/toggle", s.toggleFavorite)
@@ -117,7 +118,7 @@ func (s *Server) logRequest(next http.Handler) http.Handler {
 }
 
 func decodeJSON(r *http.Request, target any) error {
-	decoder := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20))
+	decoder := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4<<20))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		return err

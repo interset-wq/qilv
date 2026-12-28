@@ -23,14 +23,14 @@ Exit criteria: CI is green; Windows and a physical Android device pass the smoke
 
 Goal: make local scanning and playback reliable and pleasant on both Android phones/tablets and Windows.
 
-- [ ] Add Android background playback with a foreground service, media notification, lock-screen controls, audio focus, headset/Bluetooth controls, and interruption handling.
-- [ ] Add queue persistence/restore, shuffle/repeat, and a complete mini-player + expandable queue on phones, tablets, and desktop.
-- [ ] Handle playback failures and revoked/missing `content://` permissions with clear UI and recovery actions.
-- [ ] Make SAF scanning incremental and robust: progress reporting, cancel, removed-file cleanup, duplicate handling, revoked-permission handling, and batched background metadata reads.
+- [x] Add Android background playback with a foreground service, media notification, lock-screen controls, audio focus, headset/Bluetooth controls, and interruption handling.
+- [x] Add queue persistence/restore, shuffle/repeat, and a complete mini-player + expandable queue on phones, tablets, and desktop.
+- [x] Handle playback failures and revoked/missing `content://` permissions with clear UI and recovery actions.
+- [x] Make SAF scanning incremental and robust: progress reporting, cancel, removed-file cleanup, duplicate handling, revoked-permission handling, and batched background metadata reads.
 - [ ] Stress-test large libraries (thousands of tracks) for scan time, memory, battery, and UI responsiveness.
-- [ ] Enforce and test the 512 MB cache cap; add cache usage display and a clear-cache action.
-- [ ] Complete responsive and accessibility passes for narrow phones, tablets, and desktop; add semantics labels and keyboard navigation where applicable.
-- [ ] Ensure favorites, playlists, search, and queue operations have the same semantics across platforms.
+- [x] Enforce and test the 512 MB cache cap; add cache usage display and a clear-cache action.
+- [x] Complete responsive and accessibility passes for narrow phones, tablets, and desktop; add semantics labels and keyboard navigation where applicable.
+- [x] Ensure favorites, playlists, search, and queue operations have the same semantics across platforms.
 
 Exit criteria: Android phone/tablet background playback works; a large-library scan completes without ANR; Windows regression passes.
 

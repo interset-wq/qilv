@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'core/api_client.dart';
 import 'core/app_bootstrap.dart';
 import 'core/assistant_controller.dart';
+import 'core/audio_handler.dart';
 import 'core/discovery_controller.dart';
 import 'core/library_controller.dart';
 import 'core/player_controller.dart';
@@ -11,9 +12,10 @@ import 'features/shell/app_shell.dart';
 import 'theme/app_theme.dart';
 
 class QilvApp extends StatelessWidget {
-  const QilvApp({super.key, required this.config});
+  const QilvApp({super.key, required this.config, this.audioHandler});
 
   final BootstrapConfig config;
+  final QilvAudioHandler? audioHandler;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +26,10 @@ class QilvApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => LibraryController(api)..load()),
         ChangeNotifierProvider(create: (_) => DiscoveryController(api)..load()),
         ChangeNotifierProvider(create: (_) => AssistantController(api)..load()),
-        ChangeNotifierProvider(create: (_) => PlayerController()..initialize()),
+        ChangeNotifierProvider(
+          create: (_) =>
+              PlayerController(audioHandler: audioHandler)..initialize(),
+        ),
       ],
       child: MaterialApp(
         title: '栖律 QILV',

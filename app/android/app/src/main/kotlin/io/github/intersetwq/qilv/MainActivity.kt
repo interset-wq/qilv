@@ -1,13 +1,16 @@
 package io.github.intersetwq.qilv
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -23,7 +26,7 @@ import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.Executors
 
-class MainActivity : FlutterActivity() {
+class MainActivity : AudioServiceActivity() {
     private val worker = Executors.newSingleThreadExecutor()
 
     @Volatile
@@ -31,14 +34,30 @@ class MainActivity : FlutterActivity() {
 
     @Volatile
     private var corePort = 0
+
+    @Volatile
+    private var coreToken = ""
+
+    @Volatile
+    private var scanCancelled = false
+    private var platformChannel: MethodChannel? = null
     private var pendingDirectoryResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+        }
+        platformChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "qilv/android",
-        ).setMethodCallHandler(::handlePlatformCall)
+        ).also { channel ->
+            channel.setMethodCallHandler(::handlePlatformCall)
+        }
     }
 
     private fun handlePlatformCall(call: MethodCall, result: MethodChannel.Result) {
@@ -61,6 +80,7 @@ class MainActivity : FlutterActivity() {
                             throw IOException("The local core did not bind a loopback port")
                         }
                         corePort = port
+                        coreToken = token
                         coreStarted = true
                         Log.i("QILV", "Local core listening on 127.0.0.1:$port")
                         port
@@ -82,7 +102,16 @@ class MainActivity : FlutterActivity() {
                     startActivityForResult(intent, REQUEST_PICK_DIRECTORY)
                 }
             }
-            "scanMusicRoots" -> runInBackground(result) { scanMusicRoots() }
+            "scanMusicRoots" -> runInBackground(result) {
+                scanCancelled = false
+                scanMusicRoots()
+            }
+            "cancelScan" -> {
+                scanCancelled = true
+                result.success(true)
+            }
+            "cacheInfo" -> runInBackground(result) { cacheInfo() }
+            "clearCache" -> runInBackground(result) { clearCache() }
             "materializeTrack" -> {
                 val uri = call.argument<String>("uri")
                 if (uri.isNullOrBlank()) {
@@ -122,7 +151,10 @@ class MainActivity : FlutterActivity() {
             result.error("directory_permission_failed", error.message, null)
             return
         }
-        runInBackground(result) { scanMusicTree(uri) }
+        runInBackground(result) {
+            scanCancelled = false
+            scanMusicTree(uri)
+        }
     }
 
     private fun scanMusicRoots(): Int {
@@ -130,6 +162,7 @@ class MainActivity : FlutterActivity() {
             .optJSONArray("roots") ?: return 0
         var total = 0
         for (index in 0 until roots.length()) {
+            if (scanCancelled) throw IOException("扫描已取消")
             val path = roots.optJSONObject(index)?.optString("path").orEmpty()
             val uri = Uri.parse(path)
             if (uri.scheme == "content") {
@@ -142,8 +175,10 @@ class MainActivity : FlutterActivity() {
     private fun scanMusicTree(treeUri: Uri): Int {
         val tracks = mutableListOf<AudioTrack>()
         val visitedDocuments = mutableSetOf<String>()
+        reportScanProgress(0, treeUri)
         val rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri)
         scanDocument(treeUri, rootDocumentId, visitedDocuments, tracks)
+        if (scanCancelled) throw IOException("扫描已取消")
 
         val batches = if (tracks.isEmpty()) {
             listOf(emptyList())
@@ -151,6 +186,7 @@ class MainActivity : FlutterActivity() {
             tracks.chunked(50)
         }
         for (batch in batches) {
+            if (scanCancelled) throw IOException("扫描已取消")
             val jsonTracks = JSONArray()
             batch.forEach { track ->
                 jsonTracks.put(
@@ -170,7 +206,24 @@ class MainActivity : FlutterActivity() {
                 JSONObject().put("root", treeUri.toString()).put("tracks", jsonTracks),
             )
         }
+        val keep = JSONArray()
+        tracks.forEach { keep.put(it.uri) }
+        apiRequest(
+            "POST",
+            "/api/v1/library/prune",
+            JSONObject().put("root", treeUri.toString()).put("keep", keep),
+        )
+        reportScanProgress(tracks.size, treeUri)
         return tracks.size
+    }
+
+    private fun reportScanProgress(count: Int, treeUri: Uri) {
+        runOnUiThread {
+            platformChannel?.invokeMethod(
+                "scanProgress",
+                mapOf("count" to count, "root" to treeUri.toString()),
+            )
+        }
     }
 
     private fun scanDocument(
@@ -179,7 +232,7 @@ class MainActivity : FlutterActivity() {
         visited: MutableSet<String>,
         tracks: MutableList<AudioTrack>,
     ) {
-        if (!visited.add(documentId)) return
+        if (scanCancelled || !visited.add(documentId)) return
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
             treeUri,
             documentId,
@@ -203,7 +256,7 @@ class MainActivity : FlutterActivity() {
             val sizeColumn = cursor.getColumnIndex(
                 DocumentsContract.Document.COLUMN_SIZE,
             )
-            while (cursor.moveToNext()) {
+            while (!scanCancelled && cursor.moveToNext()) {
                 val childId = cursor.getString(idColumn) ?: continue
                 val name = cursor.getString(nameColumn).orEmpty()
                 val mime = cursor.getString(mimeColumn).orEmpty()
@@ -219,6 +272,9 @@ class MainActivity : FlutterActivity() {
                         0L
                     }
                     tracks.add(readMetadata(uri, name, format, size))
+                    if (tracks.size % 25 == 0) {
+                        reportScanProgress(tracks.size, treeUri)
+                    }
                 }
             }
         }
@@ -305,6 +361,22 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun cacheInfo(): Map<String, Any> {
+        val directory = File(cacheDir, "qilv-audio")
+        val files = directory.listFiles()?.filter(File::isFile) ?: emptyList()
+        return mapOf(
+            "bytes" to files.sumOf(File::length),
+            "count" to files.size,
+            "limit" to MAX_AUDIO_CACHE_BYTES,
+        )
+    }
+
+    private fun clearCache(): Map<String, Any> {
+        val directory = File(cacheDir, "qilv-audio")
+        directory.listFiles()?.forEach { it.delete() }
+        return cacheInfo()
+    }
+
     private fun displayName(uri: Uri): String {
         contentResolver.query(
             uri,
@@ -331,7 +403,7 @@ class MainActivity : FlutterActivity() {
         connection.connectTimeout = 10_000
         connection.readTimeout = 60_000
         connection.setRequestProperty("Accept", "application/json")
-        connection.setRequestProperty("X-Qilv-Token", "qilv-local-dev")
+        connection.setRequestProperty("X-Qilv-Token", coreToken)
         if (payload != null) {
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
@@ -370,11 +442,12 @@ class MainActivity : FlutterActivity() {
                 runOnUiThread { result.success(value) }
             } catch (error: Exception) {
                 runOnUiThread {
-                    result.error(
-                        "android_library_error",
-                        error.message ?: error.javaClass.simpleName,
-                        null,
-                    )
+                    val code = if (error is SecurityException) {
+                        "permission_denied"
+                    } else {
+                        "android_library_error"
+                    }
+                    result.error(code, error.message ?: error.javaClass.simpleName, null)
                 }
             }
         }
@@ -389,6 +462,7 @@ class MainActivity : FlutterActivity() {
             }
             coreStarted = false
             corePort = 0
+            coreToken = ""
         }
         worker.shutdown()
         super.onDestroy()
@@ -406,6 +480,7 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val REQUEST_PICK_DIRECTORY = 43822
+        private const val REQUEST_NOTIFICATIONS = 43823
         private const val MAX_AUDIO_CACHE_BYTES = 512L * 1024 * 1024
         private val audioFormats = setOf(
             "aac", "aiff", "flac", "m4a", "mp3", "ogg", "opus", "wav", "wma",

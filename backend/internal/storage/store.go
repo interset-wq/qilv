@@ -242,6 +242,69 @@ WHERE pt.playlist_id = ? ORDER BY pt.position`, id)
 	return scanTracks(rows)
 }
 
+// PruneTracks removes indexed tracks that live under rootPrefix but are no
+// longer present in keep. It is used after a completed Android SAF rescan so
+// deleted or renamed documents disappear from the library.
+func (s *Store) PruneTracks(ctx context.Context, rootPrefix string, keep []string) (int64, error) {
+	rootPrefix = strings.TrimRight(strings.TrimSpace(rootPrefix), "/")
+	if rootPrefix == "" {
+		return 0, errors.New("root prefix is required")
+	}
+	keepSet := make(map[string]struct{}, len(keep))
+	for _, path := range keep {
+		keepSet[strings.TrimSpace(path)] = struct{}{}
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+
+	pattern := escapeLike(rootPrefix) + "/%"
+	rows, err := tx.QueryContext(ctx,
+		`SELECT path FROM tracks WHERE path LIKE ? ESCAPE '\'`, pattern)
+	if err != nil {
+		return 0, err
+	}
+	var stale []string
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if _, ok := keepSet[path]; !ok {
+			stale = append(stale, path)
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return 0, err
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	var removed int64
+	for _, path := range stale {
+		result, err := tx.ExecContext(ctx, `DELETE FROM tracks WHERE path = ?`, path)
+		if err != nil {
+			return 0, err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return 0, err
+		}
+		removed += affected
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return removed, nil
+}
+
+func escapeLike(value string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(value)
+}
+
 func (s *Store) Summary(ctx context.Context) (Summary, error) {
 	var summary Summary
 	err := s.db.QueryRowContext(ctx, `

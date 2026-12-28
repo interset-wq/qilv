@@ -1,16 +1,37 @@
+import 'dart:io';
+
+import 'package:audio_service/audio_service.dart';
+import 'package:audio_session/audio_session.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'app.dart';
 import 'core/app_bootstrap.dart';
+import 'core/audio_handler.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   try {
+    QilvAudioHandler? audioHandler;
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      audioHandler = await AudioService.init(
+        builder: QilvAudioHandler.new,
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'io.github.intersetwq.qilv.audio',
+          androidNotificationChannelName: '栖律播放',
+          androidNotificationChannelDescription: '显示正在播放的曲目并提供播放控制',
+          androidNotificationIcon: 'drawable/ic_stat_qilv',
+          androidStopForegroundOnPause: false,
+        ),
+      );
+      final session = await AudioSession.instance;
+      await session.configure(const AudioSessionConfiguration.music());
+    }
     final config = await bootstrapApp();
-    runApp(QilvApp(config: config));
+    runApp(QilvApp(config: config, audioHandler: audioHandler));
   } catch (error) {
     runApp(BootstrapErrorApp(message: '$error'));
   }
