@@ -12,7 +12,7 @@ Last verified on 2026-12-28 on the Windows 11 development host with an Android 1
 | AI assistant (streaming, opt-in library context) | Verified with mocked provider tests and UI | UI present on emulator; live provider not exercised | Shared code, not compiled | Not verified |
 | Online search | Verified against live providers (partial results/errors shown truthfully) | Verified on emulator (`kuwo` returned results; `netease` 403 and others 0 shown as errors/empty) | Shared code, not compiled | Not verified |
 | Online playback / lyrics / downloads | Endpoint + download manager verified with mock providers and local HTTP server | Consent, source capability/cookie sheet, quality probing, and track action sheet verified on emulator | Shared code, not compiled | Not verified |
-| Signed release artifacts | Portable zip scripted (unsigned; no Authenticode cert available) | Release APK/AAB scripted with env keystore; release task fails without signing inputs | `scripts/release-ios.sh` provided but unverified (no macOS/Xcode) | Not configured |
+| Signed release artifacts | Portable zip scripted (unsigned; no Authenticode cert available) | Release APK scripted with env keystore; release task fails without signing inputs | `scripts/release-ios.sh` provided but unverified (no macOS/Xcode) | Not configured |
 | Physical device verification | N/A | Not performed (no physical device available) | Not performed | N/A |
 
 ## Notes

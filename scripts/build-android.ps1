@@ -6,9 +6,6 @@ param(
     [ValidateSet("debug", "profile", "release")]
     [string]$Mode = "debug",
 
-    [ValidateSet("apk", "aab")]
-    [string]$Format = "apk",
-
     [string]$OutputDirectory = ""
 )
 
@@ -36,20 +33,12 @@ if ($Mode -eq "release") {
 
 Push-Location (Join-Path $repositoryRoot "app")
 try {
-    if ($Format -eq "aab") {
-        & flutter build appbundle "--target-platform=$flutterTargetPlatform" "--$Mode"
-        if ($LASTEXITCODE -ne 0) {
-            throw "Flutter AAB build failed with exit code $LASTEXITCODE."
-        }
-        $artifactPath = Join-Path $repositoryRoot "app\build\app\outputs\bundle\$Mode\app-$Mode.aab"
-    } else {
-        & flutter build apk "--target-platform=$flutterTargetPlatform" "--$Mode"
-        if ($LASTEXITCODE -ne 0) {
-            throw "Flutter APK build failed with exit code $LASTEXITCODE."
-        }
-        $artifactPath = Join-Path $repositoryRoot "app\build\app\outputs\flutter-apk\app-$Mode.apk"
+    & flutter build apk "--target-platform=$flutterTargetPlatform" "--$Mode"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Flutter APK build failed with exit code $LASTEXITCODE."
     }
 
+    $artifactPath = Join-Path $repositoryRoot "app\build\app\outputs\flutter-apk\app-$Mode.apk"
     if (-not (Test-Path $artifactPath)) {
         throw "Build output was not found: $artifactPath"
     }
@@ -59,7 +48,7 @@ try {
         Copy-Item -Force $artifactPath $destination
         $artifactPath = $destination
     }
-    Write-Host "Built $Architecture $Format ($Mode): $artifactPath"
+    Write-Host "Built $Architecture APK ($Mode): $artifactPath"
 }
 finally {
     Pop-Location

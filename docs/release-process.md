@@ -37,18 +37,18 @@ $env:QILV_ANDROID_KEYSTORE_PASSWORD = "..."
 $env:QILV_ANDROID_KEY_ALIAS = "qilv"
 $env:QILV_ANDROID_KEY_PASSWORD = "..."
 
-# Default: Windows portable zip + Android arm64-v8a signed APK and AAB.
+# Default: Windows portable zip + Android arm64-v8a signed APK.
 .\scripts\release.ps1 -Platform all
 
-# Build every single-ABI Android variant (no universal APK by design):
-.\scripts\release.ps1 -Platform android -AndroidArchitectures arm64-v8a,armeabi-v7a,x86_64 -AndroidFormat both
+# Build every single-ABI Android APK variant (no universal APK by design):
+.\scripts\release.ps1 -Platform android -AndroidArchitectures arm64-v8a,armeabi-v7a,x86_64
 ```
 
 ### GitHub Actions release builds
 
 Pushing a `v*` tag also triggers `.github/workflows/release.yml`, which builds release assets on GitHub-hosted runners and publishes them to a GitHub Release:
 
-- `android` matrix builds signed single-ABI APK and AAB files for `arm64-v8a`, `x86_64`, and `armeabi-v7a` using repository secrets (`QILV_ANDROID_KEYSTORE_BASE64`, `QILV_ANDROID_KEYSTORE_PASSWORD`, `QILV_ANDROID_KEY_ALIAS`, `QILV_ANDROID_KEY_PASSWORD`). The stable keystore must be kept outside the repository and backed up securely; replacing it changes the Android signing identity.
+- `android` matrix builds signed single-ABI APK files for `arm64-v8a`, `x86_64`, and `armeabi-v7a` using repository secrets (`QILV_ANDROID_KEYSTORE_BASE64`, `QILV_ANDROID_KEYSTORE_PASSWORD`, `QILV_ANDROID_KEY_ALIAS`, `QILV_ANDROID_KEY_PASSWORD`). The stable keystore must be kept outside the repository and backed up securely; replacing it changes the Android signing identity.
 - `windows` builds the portable zip with `RELEASE_NOTES.md` extracted from `CHANGELOG.md`.
 - `publish` downloads all artifacts, writes `SHA256SUMS.txt`, and creates or updates the GitHub Release for the tag.
 
@@ -59,7 +59,7 @@ All release files follow the naming convention in [`asset-naming.md`](asset-nami
 Outputs from local runs are written to `dist/v<version>/` (ignored by Git):
 
 - `qilv-<version>-windows-x64-portable.zip` — Flutter Windows release bundle plus `LICENSE`, `THIRD_PARTY_NOTICES.md`, and user docs. Windows code signing is not available in the current environment; sign the executable/installer with an Authenticode certificate before public distribution if required.
-- `qilv-<version>-android-<abi>.apk` and `.aab` — single-ABI release artifacts signed with the provided keystore. Builds fail closed when signing variables are missing.
+- `qilv-<version>-android-<abi>.apk` — single-ABI release APKs signed with the provided keystore. Android App Bundles are not produced because QILV is not distributed through app stores. Builds fail closed when signing variables are missing.
 - `RELEASE_NOTES.md` — extracted from `CHANGELOG.md`; also used as the GitHub Release body.
 - `SHA256SUMS.txt` — SHA-256 of every other asset in the folder (including `RELEASE_NOTES.md`), sorted by filename.
 

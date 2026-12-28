@@ -122,7 +122,7 @@ jobs:
             exit 1
           fi
           printf '%s' "${QILV_ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/qilv-release.keystore"
-      - name: Build signed APK and AAB (${{ matrix.arch }})
+      - name: Build signed APK (${{ matrix.arch }})
         working-directory: app
         shell: bash
         env:
@@ -137,11 +137,7 @@ jobs:
             --target-platform=${{ matrix.target }} \
             --build-name=${{ needs.prepare.outputs.version }} \
             --build-number=${{ needs.prepare.outputs.build }}
-          flutter build appbundle --release \
-            --target-platform=${{ matrix.target }} \
-            --build-name=${{ needs.prepare.outputs.version }} \
-            --build-number=${{ needs.prepare.outputs.build }}
-      - name: Verify signature and collect Android artifacts
+      - name: Verify signature and collect Android APK
         shell: bash
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -149,15 +145,12 @@ jobs:
         run: |
           set -euo pipefail
           apk="app/build/app/outputs/flutter-apk/app-release.apk"
-          aab="app/build/app/outputs/bundle/release/app-release.aab"
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           echo "Signing certificate for ${ARCH}:"
           "$apksigner" verify --verbose --print-certs "$apk"
-          jarsigner -verify "$aab" >/dev/null
           out="dist/v${VERSION}"
           mkdir -p "${out}"
           cp "${apk}" "${out}/qilv-${VERSION}-android-${ARCH}.apk"
-          cp "${aab}" "${out}/qilv-${VERSION}-android-${ARCH}.aab"
       - uses: actions/upload-artifact@v4
         with:
           name: android-${{ matrix.arch }}

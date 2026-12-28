@@ -7,9 +7,6 @@ param(
 
     [string[]]$AndroidArchitectures = @("arm64-v8a"),
 
-    [ValidateSet("apk", "aab", "both")]
-    [string]$AndroidFormat = "both",
-
     [switch]$SkipChecks
 )
 
@@ -108,29 +105,18 @@ if ($Platform -eq "all" -or $Platform -eq "android") {
     if ($missing.Count -gt 0) {
         throw "Android release signing environment variables are required: $($missing -join ', ')."
     }
-    $formats = switch ($AndroidFormat) {
-        "apk" { @("apk") }
-        "aab" { @("aab") }
-        "both" { @("apk", "aab") }
-    }
     foreach ($architecture in $AndroidArchitectures) {
-        foreach ($format in $formats) {
-            & (Join-Path $PSScriptRoot "build-android.ps1") -Architecture $architecture -Mode release -Format $format
-            if ($LASTEXITCODE -ne 0) {
-                throw "Android $format build failed for $architecture."
-            }
-            $built = if ($format -eq "aab") {
-                Join-Path $repositoryRoot "app\build\app\outputs\bundle\release\app-release.aab"
-            } else {
-                Join-Path $repositoryRoot "app\build\app\outputs\flutter-apk\app-release.apk"
-            }
-            if (-not (Test-Path $built)) {
-                throw "Android artifact not found: $built"
-            }
-            $destination = Join-Path $outDir "qilv-$Version-android-$architecture.$format"
-            Copy-Item -Force $built $destination
-            Write-Host "Collected $destination"
+        & (Join-Path $PSScriptRoot "build-android.ps1") -Architecture $architecture -Mode release
+        if ($LASTEXITCODE -ne 0) {
+            throw "Android APK build failed for $architecture."
         }
+        $built = Join-Path $repositoryRoot "app\build\app\outputs\flutter-apk\app-release.apk"
+        if (-not (Test-Path $built)) {
+            throw "Android artifact not found: $built"
+        }
+        $destination = Join-Path $outDir "qilv-$Version-android-$architecture.apk"
+        Copy-Item -Force $built $destination
+        Write-Host "Collected $destination"
     }
 }
 
