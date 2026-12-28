@@ -124,3 +124,46 @@ func TestSearchCooldownBlocksAfterRepeatedFailures(t *testing.T) {
 		t.Fatalf("search calls = %d, want %d (last should be blocked by cooldown)", calls, cooldownFailureThreshold)
 	}
 }
+
+type nativeMockClient struct{}
+
+func (nativeMockClient) GetTopLists() ([]model.TopList, error) {
+	return []model.TopList{{ID: "t1", Name: "Top"}}, nil
+}
+func (nativeMockClient) GetTopListSongs(id string) ([]model.Song, error) {
+	return []model.Song{{ID: "s1", Name: "Song", Source: "mock"}}, nil
+}
+func (nativeMockClient) GetPlaylistSongs(id string) ([]model.Song, error) {
+	return []model.Song{{ID: "p1", Name: "P"}}, nil
+}
+func (nativeMockClient) GetAlbumSongs(id string) ([]model.Song, error) {
+	return []model.Song{{ID: "a1", Name: "A"}}, nil
+}
+
+type nativeMockProvider struct{ fakeProvider }
+
+func (nativeMockProvider) nativeClient(cookie string) any { return nativeMockClient{} }
+
+func TestDiscoverServiceUsesNativeClientCapabilities(t *testing.T) {
+	service := NewWithSources([]Source{{
+		ID: "mock", Name: "Mock", Capabilities: fullCapability("mock", "Mock"),
+		Provider: nativeMockProvider{fakeProvider{}},
+	}})
+	ctx := context.Background()
+	lists, err := service.TopLists(ctx, "mock", "")
+	if err != nil || len(lists) != 1 || lists[0].ID != "t1" {
+		t.Fatalf("TopLists=%#v err=%v", lists, err)
+	}
+	songs, err := service.TopListSongs(ctx, "mock", "t1", "")
+	if err != nil || len(songs) != 1 {
+		t.Fatalf("TopListSongs=%#v err=%v", songs, err)
+	}
+	ps, err := service.PlaylistSongs(ctx, "mock", "p1", "")
+	if err != nil || len(ps) != 1 {
+		t.Fatalf("PlaylistSongs=%#v err=%v", ps, err)
+	}
+	as, err := service.AlbumSongs(ctx, "mock", "a1", "")
+	if err != nil || len(as) != 1 {
+		t.Fatalf("AlbumSongs=%#v err=%v", as, err)
+	}
+}

@@ -61,6 +61,7 @@ func defaultCapabilities() map[string]Capability {
 		"netease": {
 			ID: "netease", Name: "网易云音乐",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Ranking: true, Playlist: true, Album: true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
@@ -73,6 +74,7 @@ func defaultCapabilities() map[string]Capability {
 		"qq": {
 			ID: "qq", Name: "QQ 音乐",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Ranking: true, Playlist: true, Album: true,
 			Login:         "cookie-required-for-stream",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
@@ -85,6 +87,7 @@ func defaultCapabilities() map[string]Capability {
 		"kugou": {
 			ID: "kugou", Name: "酷狗音乐",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Ranking: true, Playlist: true, Album: true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
@@ -96,6 +99,7 @@ func defaultCapabilities() map[string]Capability {
 		"kuwo": {
 			ID: "kuwo", Name: "酷我音乐",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Ranking: true, Playlist: true, Album: true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
@@ -107,6 +111,7 @@ func defaultCapabilities() map[string]Capability {
 		"migu": {
 			ID: "migu", Name: "咪咕音乐",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Ranking: true, Playlist: true, Album: true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
@@ -119,6 +124,7 @@ func defaultCapabilities() map[string]Capability {
 		"qianqian": {
 			ID: "qianqian", Name: "千千音乐",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Ranking: true, Playlist: true, Album: true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
@@ -131,6 +137,7 @@ func defaultCapabilities() map[string]Capability {
 		"jamendo": {
 			ID: "jamendo", Name: "Jamendo",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Ranking: true, Playlist: true, Album: true,
 			Login:         "none",
 			Region:        "Availability depends on Jamendo catalog and network access.",
 			RateLimit:     rateLimitNote,
@@ -143,6 +150,7 @@ func defaultCapabilities() map[string]Capability {
 		"fivesing": {
 			ID: "fivesing", Name: "5sing",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Ranking: true, Playlist: true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
@@ -155,6 +163,7 @@ func defaultCapabilities() map[string]Capability {
 		"bilibili": {
 			ID: "bilibili", Name: "Bilibili",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Ranking: true, Playlist: true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,

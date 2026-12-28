@@ -264,10 +264,28 @@ func TestCatalogExposesExtendedCapabilityFields(t *testing.T) {
 	if len(catalog) == 0 {
 		t.Fatal("empty catalog")
 	}
+	byID := map[string]SourceInfo{}
 	for _, info := range catalog {
+		byID[info.ID] = info
 		c := info.Capabilities
-		if c.ParseLink || c.Album || c.Playlist || c.Ranking || c.Category || c.UserPlaylist || c.QRLogin || c.AccountStatus || c.PreviewOnly {
+		// These are not wired by QILV adapters yet.
+		if c.ParseLink || c.Category || c.UserPlaylist || c.QRLogin || c.AccountStatus || c.PreviewOnly {
 			t.Fatalf("source %s unexpectedly advertises unimplemented capability: %#v", info.ID, c)
+		}
+		// Ranking/playlist are wired for all current providers.
+		if !c.Ranking || !c.Playlist {
+			t.Fatalf("source %s should advertise ranking/playlist: %#v", info.ID, c)
+		}
+	}
+	// Album support depends on provider.
+	for _, id := range []string{"netease", "qq", "kugou", "kuwo", "migu", "qianqian", "jamendo"} {
+		if !byID[id].Capabilities.Album {
+			t.Fatalf("source %s should advertise album", id)
+		}
+	}
+	for _, id := range []string{"fivesing", "bilibili"} {
+		if byID[id].Capabilities.Album {
+			t.Fatalf("source %s should not advertise album yet", id)
 		}
 	}
 }

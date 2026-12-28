@@ -25,6 +25,12 @@ type Provider interface {
 	Lyrics(song *model.Song, cookie string) (string, error)
 }
 
+// nativeProvider exposes the underlying music-lib client for optional
+// capability checks. The returned value is a per-cookie cached client.
+type nativeProvider interface {
+	nativeClient(cookie string) any
+}
+
 type neteaseAdapter struct {
 	mu      sync.Mutex
 	clients map[string]*netease.Netease
@@ -60,6 +66,8 @@ func (a *neteaseAdapter) ResolveStream(song *model.Song, quality, cookie string)
 func (a *neteaseAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
 	return a.client(cookie).GetLyrics(song)
 }
+
+func (a *neteaseAdapter) nativeClient(cookie string) any { return a.client(cookie) }
 
 type qqAdapter struct {
 	mu      sync.Mutex
@@ -105,6 +113,8 @@ func (a *qqAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
 	return a.client(cookie).GetLyrics(song)
 }
 
+func (a *qqAdapter) nativeClient(cookie string) any { return a.client(cookie) }
+
 type kugouAdapter struct {
 	mu      sync.Mutex
 	clients map[string]*kugou.Kugou
@@ -140,6 +150,8 @@ func (a *kugouAdapter) ResolveStream(song *model.Song, quality, cookie string) (
 func (a *kugouAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
 	return a.client(cookie).GetLyrics(song)
 }
+
+func (a *kugouAdapter) nativeClient(cookie string) any { return a.client(cookie) }
 
 type kuwoAdapter struct {
 	mu      sync.Mutex
@@ -177,6 +189,8 @@ func (a *kuwoAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
 	return a.client(cookie).GetLyrics(song)
 }
 
+func (a *kuwoAdapter) nativeClient(cookie string) any { return a.client(cookie) }
+
 type miguAdapter struct {
 	mu      sync.Mutex
 	clients map[string]*migu.Migu
@@ -212,6 +226,8 @@ func (a *miguAdapter) ResolveStream(song *model.Song, quality, cookie string) (s
 func (a *miguAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
 	return a.client(cookie).GetLyrics(song)
 }
+
+func (a *miguAdapter) nativeClient(cookie string) any { return a.client(cookie) }
 
 type qianqianAdapter struct {
 	mu      sync.Mutex
@@ -249,6 +265,8 @@ func (a *qianqianAdapter) Lyrics(song *model.Song, cookie string) (string, error
 	return a.client(cookie).GetLyrics(song)
 }
 
+func (a *qianqianAdapter) nativeClient(cookie string) any { return a.client(cookie) }
+
 type jamendoAdapter struct {
 	mu      sync.Mutex
 	clients map[string]*jamendo.Jamendo
@@ -284,6 +302,8 @@ func (a *jamendoAdapter) ResolveStream(song *model.Song, quality, cookie string)
 func (a *jamendoAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
 	return a.client(cookie).GetLyrics(song)
 }
+
+func (a *jamendoAdapter) nativeClient(cookie string) any { return a.client(cookie) }
 
 type fivesingAdapter struct {
 	mu      sync.Mutex
@@ -321,6 +341,8 @@ func (a *fivesingAdapter) Lyrics(song *model.Song, cookie string) (string, error
 	return a.client(cookie).GetLyrics(song)
 }
 
+func (a *fivesingAdapter) nativeClient(cookie string) any { return a.client(cookie) }
+
 type bilibiliAdapter struct {
 	mu      sync.Mutex
 	clients map[string]*bilibili.Bilibili
@@ -356,3 +378,5 @@ func (a *bilibiliAdapter) ResolveStream(song *model.Song, quality, cookie string
 func (a *bilibiliAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
 	return a.client(cookie).GetLyrics(song)
 }
+
+func (a *bilibiliAdapter) nativeClient(cookie string) any { return a.client(cookie) }
