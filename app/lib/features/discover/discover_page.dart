@@ -132,6 +132,33 @@ class _DiscoverPageState extends State<DiscoverPage> {
     }
   }
 
+  Future<void> _downloadTracks(List<RemoteTrack> tracks) async {
+    final online = context.read<OnlineController>();
+    final messenger = ScaffoldMessenger.of(context);
+    int ok = 0;
+    int fail = 0;
+    for (final track in tracks.take(50)) {
+      try {
+        await online.api.createDownload(
+          source: track.source,
+          track: track,
+          quality: 'standard',
+        );
+        ok++;
+      } catch (_) {
+        fail++;
+      }
+    }
+    if (!mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Download queued: $ok${fail > 0 ? ', failed: $fail' : ''}',
+        ),
+      ),
+    );
+  }
+
   Future<void> _openRemotePlaylist(RemotePlaylist playlist) async {
     final online = context.read<OnlineController>();
     final source = playlist.source.isNotEmpty
@@ -175,8 +202,17 @@ class _DiscoverPageState extends State<DiscoverPage> {
                             style: Theme.of(sheetContext).textTheme.titleMedium,
                           ),
                         ),
+                        TextButton.icon(
+                          onPressed: () async {
+                            Navigator.of(sheetContext).pop();
+                            await _downloadTracks(songs);
+                          },
+                          icon: const Icon(Icons.download_rounded, size: 18),
+                          label: const Text('Download all'),
+                        ),
+                        const SizedBox(width: 4),
                         Text(
-                          '${songs.length} tracks',
+                          '${songs.length}',
                           style: Theme.of(sheetContext).textTheme.bodySmall,
                         ),
                       ],
@@ -243,9 +279,23 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 if (index == 0) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      'Imported ${tracks.length} tracks',
-                      style: Theme.of(sheetContext).textTheme.titleMedium,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Imported ${tracks.length} tracks',
+                            style: Theme.of(sheetContext).textTheme.titleMedium,
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () async {
+                            Navigator.of(sheetContext).pop();
+                            await _downloadTracks(tracks);
+                          },
+                          icon: const Icon(Icons.download_rounded, size: 18),
+                          label: const Text('Download all'),
+                        ),
+                      ],
                     ),
                   );
                 }
