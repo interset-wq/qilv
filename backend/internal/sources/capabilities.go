@@ -16,6 +16,15 @@ type Capability struct {
 	Stream        bool     `json:"stream"`
 	Download      bool     `json:"download"`
 	Lyrics        bool     `json:"lyrics"`
+	ParseLink     bool     `json:"parseLink"`
+	Album         bool     `json:"album"`
+	Playlist      bool     `json:"playlist"`
+	Ranking       bool     `json:"ranking"`
+	Category      bool     `json:"category"`
+	UserPlaylist  bool     `json:"userPlaylist"`
+	QRLogin       bool     `json:"qrLogin"`
+	AccountStatus bool     `json:"accountStatus"`
+	PreviewOnly   bool     `json:"previewOnly"`
 	Login         string   `json:"login"`
 	Region        string   `json:"region"`
 	RateLimit     string   `json:"rateLimit"`
@@ -25,9 +34,10 @@ type Capability struct {
 
 // SourceStatus is the last observed reachability of a provider.
 type SourceStatus struct {
-	State     string `json:"state"`
-	LastError string `json:"lastError,omitempty"`
-	CheckedAt string `json:"checkedAt,omitempty"`
+	State         string `json:"state"`
+	LastError     string `json:"lastError,omitempty"`
+	CheckedAt     string `json:"checkedAt,omitempty"`
+	CooldownUntil string `json:"cooldownUntil,omitempty"`
 }
 
 // SourceInfo is the public shape returned by the capability API.

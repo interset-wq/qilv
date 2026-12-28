@@ -13,6 +13,8 @@ QILV wraps `music-lib` behind source adapters in `backend/internal/sources`. The
 
 Provider data is preserved end to end: `model.Song` fields (including provider-specific `extra` metadata, `album_id`, `cover`, `link`, and `is_vip`) are returned by search, kept in the Flutter `RemoteTrack.raw` map, and sent back unchanged when resolving a stream, download, or lyrics request.
 
+The runtime capability matrix also exposes forward-compatible flags for upcoming `music-lib` features (`parseLink`, `album`, `playlist`, `ranking`, `category`, `userPlaylist`, `qrLogin`, `accountStatus`, `previewOnly`). Current v2.0.0 providers report these as `false` until the corresponding adapter and UI flows are implemented.
+
 ## Consent and gating
 
 - Online playback, lyrics lookup, quality probing, and downloads are disabled by default.
@@ -20,6 +22,7 @@ Provider data is preserved end to end: `model.Song` fields (including provider-s
 - Search remains available without enabling playback/download, because it only queries provider metadata.
 - Provider cookies are supplied per request from `flutter_secure_storage`; the Go core never writes cookies to SQLite or logs them.
 - Quality selection never silently downgrades an explicit tier: the provider's exact tier is requested and failures are reported as `quality_unavailable` or `provider_restricted`.
+- Quality probes are cached briefly per provider and cookie fingerprint to avoid repeated probing on every track action. A cookie change naturally uses a separate cache key.
 
 ## Download policy
 
@@ -36,10 +39,22 @@ The API maps provider failures to stable codes with actionable messages:
 - `online_not_enabled`, `terms_not_accepted`, `capability_unsupported`, `source_not_found`
 - `login_required`, `vip_required`, `quality_unavailable`, `invalid_quality`
 - `region_restricted`, `copyright_restricted`, `provider_restricted`
-- `provider_unavailable`, `provider_error`, `download_failed`, `download_interrupted`
+- `provider_cooldown`, `provider_unavailable`, `provider_error`, `download_failed`, `download_interrupted`
 - `download_not_found`, `download_not_active`, `download_not_paused`, `download_not_resumable`
+
+## Runtime controls
+
+- Each provider has a small concurrency limit so one slow source cannot consume all request slots.
+- Repeated transient provider failures put a source into a short cooldown; the API returns `provider_cooldown` and source status exposes `cooldownUntil`.
+- Provider clients are reused per source/cookie fingerprint; quality probe results are cached per source/cookie fingerprint with a short TTL and are invalidated naturally when credentials change.
+
+## Adapter interfaces and test strategy
+
+- `backend/internal/sources/adapters.go` keeps each `music-lib` provider behind the `Provider` interface (`Search/Qualities/ResolveStream/Lyrics`).
+- `backend/internal/sources/contracts.go` defines forward-compatible capability interfaces for Phase 2+ features (`ParseLink`, album/playlist/ranking/category/user playlists, QR login, account status). Adapters implement only the capabilities they truly support.
+- Contract tests use mock providers (no network) to verify capability reporting, credential forwarding, partial failures, status/cooldown transitions, quality-cache reuse/invalidation, and error classification. Live provider smoke checks are opt-in only and never required for CI.
 
 ## Verification
 
-- Go tests cover capability reporting, credential forwarding, partial search failure, status transitions, error classification, opt-in gating, stream/lyrics/quality endpoints, pause/resume with HTTP Range, checksum deduplication, and endpoint download flows using mock providers and local `httptest` servers.
+- Go tests cover capability reporting, credential forwarding, partial search failure, status transitions, error classification, opt-in gating, stream/lyrics/quality endpoints, pause/resume with HTTP Range, checksum deduplication, quality-probe caching, cooldown behavior, and endpoint download flows using mock providers and local `httptest` servers.
 - Live provider availability depends on the provider's current endpoints, account entitlement, and network region; QILV reports provider errors instead of fabricating results.

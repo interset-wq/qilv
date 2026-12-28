@@ -295,6 +295,15 @@ class _SourceSettingsSheetState extends State<SourceSettingsSheet> {
                 ),
               ),
             ],
+            if (source.status.cooldownUntil.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                '冷却至：${source.status.cooldownUntil}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.tertiary,
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             if (capability != null) ...[
               Wrap(
@@ -409,6 +418,7 @@ class _SourceSettingsSheetState extends State<SourceSettingsSheet> {
     final color = switch (status.state) {
       'online' => theme.colorScheme.primary,
       'offline' => theme.colorScheme.error,
+      'cooldown' => theme.colorScheme.tertiary,
       _ => theme.colorScheme.onSurfaceVariant,
     };
     return Container(

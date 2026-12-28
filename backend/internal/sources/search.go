@@ -35,17 +35,18 @@ type SearchResult struct {
 }
 
 type Service struct {
-	sources []Source
-	mu      sync.RWMutex
-	status  map[string]SourceStatus
+	sources  []Source
+	mu       sync.RWMutex
+	status   map[string]SourceStatus
+	runtimes map[string]*sourceRuntime
 }
 
 func NewService() *Service {
 	return NewWithSources([]Source{
-		{ID: "netease", Name: "网易云音乐", SearchEnabled: true, Provider: neteaseAdapter{}},
-		{ID: "qq", Name: "QQ 音乐", SearchEnabled: true, Provider: qqAdapter{}},
-		{ID: "kugou", Name: "酷狗音乐", SearchEnabled: true, Provider: kugouAdapter{}},
-		{ID: "kuwo", Name: "酷我音乐", SearchEnabled: true, Provider: kuwoAdapter{}},
+		{ID: "netease", Name: "网易云音乐", SearchEnabled: true, Provider: &neteaseAdapter{}},
+		{ID: "qq", Name: "QQ 音乐", SearchEnabled: true, Provider: &qqAdapter{}},
+		{ID: "kugou", Name: "酷狗音乐", SearchEnabled: true, Provider: &kugouAdapter{}},
+		{ID: "kuwo", Name: "酷我音乐", SearchEnabled: true, Provider: &kuwoAdapter{}},
 	})
 }
 
@@ -53,6 +54,7 @@ func NewWithSources(sources []Source) *Service {
 	capabilities := defaultCapabilities()
 	cloned := make([]Source, len(sources))
 	status := make(map[string]SourceStatus, len(sources))
+	runtimes := make(map[string]*sourceRuntime, len(sources))
 	for i, source := range sources {
 		if source.Capabilities == nil {
 			if known, ok := capabilities[source.ID]; ok {
@@ -68,8 +70,9 @@ func NewWithSources(sources []Source) *Service {
 		}
 		cloned[i] = source
 		status[source.ID] = SourceStatus{State: "unknown"}
+		runtimes[source.ID] = newSourceRuntime()
 	}
-	return &Service{sources: cloned, status: status}
+	return &Service{sources: cloned, status: status, runtimes: runtimes}
 }
 
 func (s *Service) capabilityFor(source Source) Capability {
@@ -127,12 +130,19 @@ func (s *Service) searchSource(ctx context.Context, source Source, query, cookie
 	if source.Search != nil {
 		return source.Search(query)
 	}
-	if source.Provider != nil {
-		return runWithContext(ctx, func() ([]model.Song, error) {
-			return source.Provider.Search(query, cookie)
-		})
+	if source.Provider == nil {
+		return nil, ErrUnsupported
 	}
-	return nil, ErrUnsupported
+	rt, err := s.beginSourceCall(ctx, source.ID)
+	if err != nil {
+		return nil, err
+	}
+	songs, err := runWithContext(ctx, func() ([]model.Song, error) {
+		return source.Provider.Search(query, cookie)
+	})
+	rt.end()
+	s.noteSourceOutcome(source.ID, err)
+	return songs, err
 }
 
 func (s *Service) Search(ctx context.Context, query string, selected []string) SearchResult {
@@ -228,11 +238,16 @@ func (s *Service) SearchWithCredentials(ctx context.Context, query string, selec
 
 func (s *Service) statusFor(id string) SourceStatus {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if status, ok := s.status[id]; ok {
-		return status
+	status, ok := s.status[id]
+	s.mu.RUnlock()
+	if !ok {
+		status = SourceStatus{State: "unknown"}
 	}
-	return SourceStatus{State: "unknown"}
+	if until := s.cooldownUntil(id); until != "" {
+		status.State = "cooldown"
+		status.CooldownUntil = until
+	}
+	return status
 }
 
 func (s *Service) recordStatus(id string, err error) {
@@ -250,7 +265,11 @@ func (s *Service) recordStatus(id string, err error) {
 	if len(message) > 300 {
 		message = message[:300]
 	}
-	s.status[id] = SourceStatus{State: "offline", LastError: message, CheckedAt: checkedAt}
+	state := "offline"
+	if errors.Is(err, ErrSourceCooldown) {
+		state = "cooldown"
+	}
+	s.status[id] = SourceStatus{State: state, LastError: message, CheckedAt: checkedAt}
 }
 
 func (s *Service) HasSource(id string) bool {

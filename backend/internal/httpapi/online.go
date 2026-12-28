@@ -187,6 +187,8 @@ func writeSourceError(w http.ResponseWriter, err error) {
 		status = http.StatusNotFound
 	case "copyright_restricted", "region_restricted":
 		status = http.StatusUnavailableForLegalReasons
+	case "provider_cooldown":
+		status = http.StatusTooManyRequests
 	case "provider_unavailable", "provider_error":
 		status = http.StatusBadGateway
 	}

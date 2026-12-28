@@ -2,6 +2,7 @@ package sources
 
 import (
 	"strings"
+	"sync"
 
 	"github.com/guohuiyuan/music-lib/kugou"
 	"github.com/guohuiyuan/music-lib/kuwo"
@@ -19,82 +20,154 @@ type Provider interface {
 	Lyrics(song *model.Song, cookie string) (string, error)
 }
 
-type neteaseAdapter struct{}
-
-func (neteaseAdapter) Search(query, cookie string) ([]model.Song, error) {
-	return netease.New(cookie).Search(query)
+type neteaseAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*netease.Netease
 }
 
-func (neteaseAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
-	return netease.New(cookie).AvailableQualityOptions()
+func (a *neteaseAdapter) client(cookie string) *netease.Netease {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*netease.Netease{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := netease.New(cookie)
+	a.clients[key] = client
+	return client
 }
 
-func (neteaseAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
-	return netease.New(cookie).GetDownloadURLWithQuality(song, quality)
+func (a *neteaseAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
 }
 
-func (neteaseAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
-	return netease.New(cookie).GetLyrics(song)
+func (a *neteaseAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	return a.client(cookie).AvailableQualityOptions()
 }
 
-type qqAdapter struct{}
-
-func (qqAdapter) Search(query, cookie string) ([]model.Song, error) {
-	return qq.New(cookie).Search(query)
+func (a *neteaseAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	return a.client(cookie).GetDownloadURLWithQuality(song, quality)
 }
 
-func (qqAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+func (a *neteaseAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
+}
+
+type qqAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*qq.QQ
+}
+
+func (a *qqAdapter) client(cookie string) *qq.QQ {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*qq.QQ{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := qq.New(cookie)
+	a.clients[key] = client
+	return client
+}
+
+func (a *qqAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
+}
+
+func (a *qqAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
 	if strings.TrimSpace(cookie) == "" {
 		return nil, ErrLoginRequired
 	}
-	return qq.New(cookie).AvailableQualityOptions()
+	return a.client(cookie).AvailableQualityOptions()
 }
 
-func (qqAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+func (a *qqAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
 	// music-lib reports no playable QQ stream tier for anonymous requests, so
 	// ask for a Cookie instead of returning a misleading empty stream.
 	if strings.TrimSpace(cookie) == "" {
 		return "", ErrLoginRequired
 	}
-	return qq.New(cookie).GetDownloadURLWithQuality(song, quality)
+	return a.client(cookie).GetDownloadURLWithQuality(song, quality)
 }
 
-func (qqAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
-	return qq.New(cookie).GetLyrics(song)
+func (a *qqAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
 }
 
-type kugouAdapter struct{}
-
-func (kugouAdapter) Search(query, cookie string) ([]model.Song, error) {
-	return kugou.New(cookie).Search(query)
+type kugouAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*kugou.Kugou
 }
 
-func (kugouAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
-	return kugou.New(cookie).AvailableQualityOptions()
+func (a *kugouAdapter) client(cookie string) *kugou.Kugou {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*kugou.Kugou{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := kugou.New(cookie)
+	a.clients[key] = client
+	return client
 }
 
-func (kugouAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
-	return kugou.New(cookie).GetDownloadURLWithQuality(song, quality)
+func (a *kugouAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
 }
 
-func (kugouAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
-	return kugou.New(cookie).GetLyrics(song)
+func (a *kugouAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	return a.client(cookie).AvailableQualityOptions()
 }
 
-type kuwoAdapter struct{}
-
-func (kuwoAdapter) Search(query, cookie string) ([]model.Song, error) {
-	return kuwo.New(cookie).Search(query)
+func (a *kugouAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	return a.client(cookie).GetDownloadURLWithQuality(song, quality)
 }
 
-func (kuwoAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
-	return kuwo.New(cookie).AvailableQualityOptions()
+func (a *kugouAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
 }
 
-func (kuwoAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
-	return kuwo.New(cookie).GetDownloadURLWithQuality(song, quality)
+type kuwoAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*kuwo.Kuwo
 }
 
-func (kuwoAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
-	return kuwo.New(cookie).GetLyrics(song)
+func (a *kuwoAdapter) client(cookie string) *kuwo.Kuwo {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*kuwo.Kuwo{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := kuwo.New(cookie)
+	a.clients[key] = client
+	return client
+}
+
+func (a *kuwoAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
+}
+
+func (a *kuwoAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	return a.client(cookie).AvailableQualityOptions()
+}
+
+func (a *kuwoAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	return a.client(cookie).GetDownloadURLWithQuality(song, quality)
+}
+
+func (a *kuwoAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
 }

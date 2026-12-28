@@ -433,3 +433,51 @@ func TestDownloadEndpointEndToEnd(t *testing.T) {
 		t.Fatalf("deleted download status = %d", response.Code)
 	}
 }
+
+func TestProviderCooldownMapsTo429(t *testing.T) {
+	calls := 0
+	handler := newOnlineTestServer(t, &httpTestProvider{
+		streamFunc: func(song *model.Song, quality, cookie string) (string, error) {
+			calls++
+			return "", errors.New("connection refused")
+		},
+	})
+	enableOnline(t, handler)
+	body := `{"source":"mock","song":{"id":"s1","name":"Song","source":"mock"},"quality":"high"}`
+	for i := 0; i < 2; i++ {
+		response := onlineRequest(t, handler, http.MethodPost, "/api/v1/sources/stream", body)
+		if response.Code != http.StatusBadGateway {
+			t.Fatalf("attempt %d status=%d body=%s", i+1, response.Code, response.Body.String())
+		}
+	}
+	response := onlineRequest(t, handler, http.MethodPost, "/api/v1/sources/stream", body)
+	if response.Code != http.StatusTooManyRequests || errorCode(t, response) != "provider_cooldown" {
+		t.Fatalf("cooldown status=%d code=%s body=%s", response.Code, errorCode(t, response), response.Body.String())
+	}
+	if calls != 2 {
+		t.Fatalf("provider calls=%d want 2", calls)
+	}
+
+	catalogResp := onlineRequest(t, handler, http.MethodGet, "/api/v1/sources", "")
+	var catalog struct {
+		Sources []struct {
+			ID     string `json:"id"`
+			Status struct {
+				State         string `json:"state"`
+				CooldownUntil string `json:"cooldownUntil"`
+			} `json:"status"`
+		} `json:"sources"`
+	}
+	if err := json.NewDecoder(catalogResp.Body).Decode(&catalog); err != nil {
+		t.Fatal(err)
+	}
+	for _, source := range catalog.Sources {
+		if source.ID == "mock" {
+			if source.Status.State != "cooldown" || source.Status.CooldownUntil == "" {
+				t.Fatalf("mock status=%#v", source.Status)
+			}
+			return
+		}
+	}
+	t.Fatal("mock source not found")
+}

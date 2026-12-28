@@ -174,11 +174,128 @@ func TestClassifyErrorCoversProviderFailures(t *testing.T) {
 		{errors.New("qq returned 128 instead of 320 bitrate"), "quality_unavailable"},
 		{errors.New("dial tcp: connection refused"), "provider_unavailable"},
 		{context.Canceled, "provider_unavailable"},
+		{ErrSourceCooldown, "provider_cooldown"},
+		{errors.New("too many requests"), "provider_unavailable"},
 	}
 	for _, tc := range cases {
 		code, message := ClassifyError(tc.err)
 		if code != tc.code || message == "" {
 			t.Errorf("ClassifyError(%v) = %q, %q; want %q", tc.err, code, message, tc.code)
 		}
+	}
+}
+
+func TestQualitiesCacheReusesProviderResult(t *testing.T) {
+	calls := 0
+	service := NewWithSources([]Source{{
+		ID: "mock", Name: "Mock", Capabilities: fullCapability("mock", "Mock"),
+		Provider: fakeProvider{qualities: func(cookie string) ([]model.AudioQualityOption, error) {
+			calls++
+			return []model.AudioQualityOption{{Value: model.AudioQualityStandard, Label: "Standard"}}, nil
+		}},
+	}})
+	ctx := context.Background()
+	first, err := service.Qualities(ctx, "mock", "cookie-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := service.Qualities(ctx, "mock", "cookie-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 1 {
+		t.Fatalf("qualities calls = %d, want 1", calls)
+	}
+	if len(first) != 1 || len(second) != 1 || second[0].Value != first[0].Value {
+		t.Fatalf("cached qualities mismatch: first=%#v second=%#v", first, second)
+	}
+	if _, err := service.Qualities(ctx, "mock", "cookie-b"); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("qualities calls after cookie change = %d, want 2", calls)
+	}
+}
+
+func TestCooldownBlocksAfterRepeatedProviderFailures(t *testing.T) {
+	calls := 0
+	service := NewWithSources([]Source{{
+		ID: "flaky", Name: "Flaky", Capabilities: fullCapability("flaky", "Flaky"),
+		Provider: fakeProvider{stream: func(song *model.Song, quality, cookie string) (string, error) {
+			calls++
+			return "", errors.New("connection refused")
+		}},
+	}})
+	ctx := context.Background()
+	for i := 0; i < cooldownFailureThreshold; i++ {
+		_, err := service.Stream(ctx, "flaky", model.Song{ID: "1", Source: "flaky"}, "auto", "")
+		if err == nil {
+			t.Fatal("expected failure")
+		}
+	}
+	_, err := service.Stream(ctx, "flaky", model.Song{ID: "1", Source: "flaky"}, "auto", "")
+	if !errors.Is(err, ErrSourceCooldown) {
+		t.Fatalf("expected cooldown error, got %v", err)
+	}
+	if calls != cooldownFailureThreshold {
+		t.Fatalf("provider calls = %d, want %d", calls, cooldownFailureThreshold)
+	}
+	status := service.statusFor("flaky")
+	if status.State != "cooldown" || status.CooldownUntil == "" {
+		t.Fatalf("status = %#v, want cooldown", status)
+	}
+	code, message := ClassifyError(err)
+	if code != "provider_cooldown" || message == "" {
+		t.Fatalf("classify cooldown = %q %q", code, message)
+	}
+}
+
+func TestCatalogExposesExtendedCapabilityFields(t *testing.T) {
+	service := NewService()
+	catalog := service.Catalog()
+	if len(catalog) == 0 {
+		t.Fatal("empty catalog")
+	}
+	for _, info := range catalog {
+		c := info.Capabilities
+		if c.ParseLink || c.Album || c.Playlist || c.Ranking || c.Category || c.UserPlaylist || c.QRLogin || c.AccountStatus || c.PreviewOnly {
+			t.Fatalf("source %s unexpectedly advertises unimplemented capability: %#v", info.ID, c)
+		}
+	}
+}
+
+func TestQualitiesCacheNotStoredOnErrorAndCanBeInvalidated(t *testing.T) {
+	calls := 0
+	fail := true
+	service := NewWithSources([]Source{{
+		ID: "mock", Name: "Mock", Capabilities: fullCapability("mock", "Mock"),
+		Provider: fakeProvider{qualities: func(cookie string) ([]model.AudioQualityOption, error) {
+			calls++
+			if fail {
+				return nil, errors.New("temporary")
+			}
+			return []model.AudioQualityOption{{Value: model.AudioQualityStandard, Label: "Standard"}}, nil
+		}},
+	}})
+	ctx := context.Background()
+	if _, err := service.Qualities(ctx, "mock", "c"); err == nil {
+		t.Fatal("expected error")
+	}
+	fail = false
+	if _, err := service.Qualities(ctx, "mock", "c"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Qualities(ctx, "mock", "c"); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("calls=%d want 2 (error not cached, then cached)", calls)
+	}
+	service.invalidateQualityCache("mock")
+	if _, err := service.Qualities(ctx, "mock", "c"); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 3 {
+		t.Fatalf("calls after invalidate=%d want 3", calls)
 	}
 }

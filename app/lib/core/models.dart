@@ -100,6 +100,15 @@ class SourceCapability {
     required this.rateLimit,
     required this.authorization,
     required this.notes,
+    this.parseLink = false,
+    this.album = false,
+    this.playlist = false,
+    this.ranking = false,
+    this.category = false,
+    this.userPlaylist = false,
+    this.qrLogin = false,
+    this.accountStatus = false,
+    this.previewOnly = false,
   });
 
   final String id;
@@ -114,6 +123,15 @@ class SourceCapability {
   final String rateLimit;
   final String authorization;
   final List<String> notes;
+  final bool parseLink;
+  final bool album;
+  final bool playlist;
+  final bool ranking;
+  final bool category;
+  final bool userPlaylist;
+  final bool qrLogin;
+  final bool accountStatus;
+  final bool previewOnly;
 
   factory SourceCapability.fromJson(
     Map<String, dynamic> json, {
@@ -130,6 +148,15 @@ class SourceCapability {
       stream: json['stream'] == true,
       download: json['download'] == true,
       lyrics: json['lyrics'] == true,
+      parseLink: json['parseLink'] == true,
+      album: json['album'] == true,
+      playlist: json['playlist'] == true,
+      ranking: json['ranking'] == true,
+      category: json['category'] == true,
+      userPlaylist: json['userPlaylist'] == true,
+      qrLogin: json['qrLogin'] == true,
+      accountStatus: json['accountStatus'] == true,
+      previewOnly: json['previewOnly'] == true,
       login: '${json['login'] ?? 'none'}',
       region: '${json['region'] ?? ''}',
       rateLimit: '${json['rateLimit'] ?? ''}',
@@ -154,20 +181,24 @@ class SourceStatus {
     required this.state,
     required this.lastError,
     required this.checkedAt,
+    this.cooldownUntil = '',
   });
 
   const SourceStatus.unknown()
     : state = 'unknown',
       lastError = '',
-      checkedAt = '';
+      checkedAt = '',
+      cooldownUntil = '';
 
   final String state;
   final String lastError;
   final String checkedAt;
+  final String cooldownUntil;
 
   String get label => switch (state) {
     'online' => '可用',
     'offline' => '不可用',
+    'cooldown' => '冷却中',
     _ => '未检测',
   };
 
@@ -175,6 +206,7 @@ class SourceStatus {
     state: '${json['state'] ?? 'unknown'}',
     lastError: '${json['lastError'] ?? ''}',
     checkedAt: '${json['checkedAt'] ?? ''}',
+    cooldownUntil: '${json['cooldownUntil'] ?? ''}',
   );
 }
 

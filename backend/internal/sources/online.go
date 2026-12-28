@@ -37,9 +37,18 @@ func (s *Service) Qualities(ctx context.Context, sourceID, cookie string) ([]mod
 	if source.Provider == nil || (!capability.Stream && !capability.Download) {
 		return nil, ErrUnsupported
 	}
+	if cached, ok := s.cachedQualities(source.ID, cookie); ok {
+		return cached, nil
+	}
+	rt, err := s.beginSourceCall(ctx, source.ID)
+	if err != nil {
+		return nil, err
+	}
 	options, err := runWithContext(ctx, func() ([]model.AudioQualityOption, error) {
 		return source.Provider.Qualities(cookie)
 	})
+	rt.end()
+	s.noteSourceOutcome(source.ID, err)
 	s.recordStatus(source.ID, err)
 	if err != nil {
 		return nil, err
@@ -47,6 +56,7 @@ func (s *Service) Qualities(ctx context.Context, sourceID, cookie string) ([]mod
 	if options == nil {
 		options = []model.AudioQualityOption{}
 	}
+	s.storeQualities(source.ID, cookie, options)
 	return options, nil
 }
 
@@ -79,9 +89,15 @@ func (s *Service) Stream(ctx context.Context, sourceID string, song model.Song, 
 		return StreamResult{}, ErrInvalidQuality
 	}
 	quality = string(normalized)
+	rt, err := s.beginSourceCall(ctx, source.ID)
+	if err != nil {
+		return StreamResult{}, err
+	}
 	url, err := runWithContext(ctx, func() (string, error) {
 		return source.Provider.ResolveStream(&song, quality, cookie)
 	})
+	rt.end()
+	s.noteSourceOutcome(source.ID, err)
 	s.recordStatus(source.ID, err)
 	if err != nil {
 		return StreamResult{}, err
@@ -119,9 +135,15 @@ func (s *Service) Lyrics(ctx context.Context, sourceID string, song model.Song, 
 	if strings.TrimSpace(song.ID) == "" {
 		return "", errors.New("song id is required")
 	}
+	rt, err := s.beginSourceCall(ctx, source.ID)
+	if err != nil {
+		return "", err
+	}
 	lyrics, err := runWithContext(ctx, func() (string, error) {
 		return source.Provider.Lyrics(&song, cookie)
 	})
+	rt.end()
+	s.noteSourceOutcome(source.ID, err)
 	s.recordStatus(source.ID, err)
 	return lyrics, err
 }
@@ -160,6 +182,8 @@ func ClassifyError(err error) (code, message string) {
 		return "invalid_quality", "The requested audio quality is not supported by this source."
 	case errors.Is(err, ErrEmptyStream):
 		return "provider_unavailable", "The provider returned no stream URL."
+	case errors.Is(err, ErrSourceCooldown):
+		return "provider_cooldown", "This source is cooling down after recent failures. Try again shortly."
 	}
 	lower := strings.ToLower(err.Error())
 	switch {
@@ -180,6 +204,10 @@ func ClassifyError(err error) (code, message string) {
 		return "region_restricted", "The provider reports regional restrictions for this track."
 	case strings.Contains(lower, "download url not found"):
 		return "provider_restricted", "The provider did not return a stream; it may require membership, login, or be restricted."
+	case strings.Contains(lower, "cooling down") || strings.Contains(lower, "cooldown"):
+		return "provider_cooldown", "This source is cooling down after recent failures. Try again shortly."
+	case strings.Contains(lower, "too many requests") || strings.Contains(lower, "rate limit") || strings.Contains(lower, "429"):
+		return "provider_unavailable", "The provider rate-limited the request. Try again later."
 	case strings.Contains(lower, "quality") || strings.Contains(lower, "bitrate") || strings.Contains(lower, "instead of"):
 		return "quality_unavailable", "The requested quality is not available for this track or account."
 	case strings.Contains(lower, "timeout") || strings.Contains(lower, "connection") || strings.Contains(lower, "no such host") ||
