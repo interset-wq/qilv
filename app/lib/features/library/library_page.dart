@@ -46,9 +46,13 @@ class _LibraryPageState extends State<LibraryPage> {
               _header(context, library),
               const SizedBox(height: 24),
               _searchBar(context, library),
-              const SizedBox(height: 18),
-              _libraryStats(context, library),
-              const SizedBox(height: 15),
+              SizedBox(
+                height: MediaQuery.sizeOf(context).width < 620 ? 14 : 18,
+              ),
+              if (MediaQuery.sizeOf(context).width >= 620) ...[
+                _libraryStats(context, library),
+                const SizedBox(height: 15),
+              ],
               _filters(context, library),
               if (library.error != null) _errorBanner(context, library.error!),
               const SizedBox(height: 8),
@@ -124,22 +128,39 @@ class _LibraryPageState extends State<LibraryPage> {
     );
     final isNarrow = MediaQuery.sizeOf(context).width < 620;
     if (isNarrow) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      return Row(
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: title),
-              createPlaylistButton,
-            ],
+          Expanded(
+            child: Text(
+              '本地曲库',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: -.3,
+              ),
+            ),
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [scanButton, addFolderButton],
+          IconButton(
+            tooltip: '扫描',
+            onPressed: library.scanning
+                ? (canCancel ? () => _cancelScan(context, library) : null)
+                : () => _scan(context, library),
+            icon: library.scanning
+                ? (canCancel
+                      ? const Icon(Icons.stop_circle_outlined)
+                      : const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ))
+                : const Icon(Icons.refresh_rounded),
           ),
+          IconButton(
+            tooltip: '添加文件夹',
+            onPressed: library.scanning
+                ? null
+                : () => _addFolder(context, library),
+            icon: const Icon(Icons.add_rounded),
+          ),
+          createPlaylistButton,
         ],
       );
     }
@@ -218,83 +239,184 @@ class _LibraryPageState extends State<LibraryPage> {
   );
 
   Widget _filters(BuildContext context, LibraryController library) {
+    final narrow = MediaQuery.sizeOf(context).width < 620;
+    final totalCount = _showFavorites
+        ? library.favorites.length
+        : library.tracks.length;
+    final selectedPlaylist = library.playlists
+        .where((playlist) => playlist.id == _playlistId)
+        .firstOrNull;
+    final tabs = <Widget>[
+      _filterTab(
+        context,
+        label: '全部歌曲',
+        count: library.tracks.length,
+        selected: !_showFavorites && _playlistId == null,
+        onTap: () => setState(() {
+          _showFavorites = false;
+          _playlistId = null;
+        }),
+      ),
+      _filterTab(
+        context,
+        label: '我的收藏',
+        count: library.favorites.length,
+        selected: _showFavorites,
+        onTap: () => setState(() {
+          _showFavorites = true;
+          _playlistId = null;
+        }),
+      ),
+      if (library.playlists.isNotEmpty)
+        PopupMenuButton<int>(
+          tooltip: '打开歌单',
+          onSelected: (id) => setState(() {
+            _showFavorites = false;
+            _playlistId = id;
+            _playlistRequest = context.read<ApiClient>().playlistTracks(id);
+          }),
+          itemBuilder: (context) => [
+            for (final playlist in library.playlists)
+              PopupMenuItem(
+                value: playlist.id,
+                child: Text('${playlist.name} · ${playlist.trackCount} 首'),
+              ),
+          ],
+          child: _filterTab(
+            context,
+            label: selectedPlaylist?.name ?? '歌单',
+            selected: _playlistId != null,
+            trailing: Icons.expand_more_rounded,
+          ),
+        ),
+    ];
+
+    if (narrow) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: _withGaps(tabs, 18)),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _playlistId != null
+                      ? (selectedPlaylist?.name ?? '歌单')
+                      : (_showFavorites ? '我的收藏' : '全部歌曲'),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -.2,
+                  ),
+                ),
+              ),
+              Text(
+                _playlistId != null ? '歌单' : '$totalCount 首',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
     return Row(
       children: [
         Expanded(
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _filterChip(
-                  '全部曲目',
-                  !_showFavorites && _playlistId == null,
-                  () => setState(() {
-                    _showFavorites = false;
-                    _playlistId = null;
-                  }),
-                ),
-                const SizedBox(width: 8),
-                _filterChip(
-                  '我的收藏',
-                  _showFavorites,
-                  () => setState(() {
-                    _showFavorites = true;
-                    _playlistId = null;
-                  }),
-                ),
-                if (library.playlists.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  PopupMenuButton<int>(
-                    tooltip: '打开歌单',
-                    onSelected: (id) => setState(() {
-                      _showFavorites = false;
-                      _playlistId = id;
-                      _playlistRequest = context
-                          .read<ApiClient>()
-                          .playlistTracks(id);
-                    }),
-                    itemBuilder: (context) => [
-                      for (final playlist in library.playlists)
-                        PopupMenuItem(
-                          value: playlist.id,
-                          child: Text(
-                            '${playlist.name} · ${playlist.trackCount} 首',
-                          ),
-                        ),
-                    ],
-                    child: Chip(
-                      avatar: const Icon(Icons.queue_music_rounded, size: 17),
-                      label: Text(
-                        library.playlists
-                                .where((playlist) => playlist.id == _playlistId)
-                                .map((playlist) => playlist.name)
-                                .firstOrNull ??
-                            '歌单',
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+            child: Row(children: _withGaps(tabs, 8)),
           ),
         ),
         const SizedBox(width: 12),
         Text(
-          _playlistId != null
-              ? '歌单'
-              : '${_showFavorites ? library.favorites.length : library.tracks.length} 首',
+          _playlistId != null ? '歌单' : '$totalCount 首',
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
     );
   }
 
-  Widget _filterChip(String label, bool selected, VoidCallback onTap) {
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onTap(),
+  Widget _filterTab(
+    BuildContext context, {
+    required String label,
+    required bool selected,
+    VoidCallback? onTap,
+    int? count,
+    IconData? trailing,
+  }) {
+    final theme = Theme.of(context);
+    final narrow = MediaQuery.sizeOf(context).width < 620;
+    final color = selected
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant;
+    final child = Padding(
+      padding: EdgeInsets.symmetric(vertical: narrow ? 10 : 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: narrow ? 14 : 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: color,
+                ),
+              ),
+              if (count != null) ...[
+                const SizedBox(width: 4),
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: selected
+                        ? theme.colorScheme.primary.withValues(alpha: .8)
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if (trailing != null) ...[
+                const SizedBox(width: 2),
+                Icon(trailing, size: 16, color: color),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            height: 2,
+            width: selected ? 28 : 0,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.secondary,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
+      ),
     );
+    if (onTap == null) return child;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: child,
+    );
+  }
+
+  List<Widget> _withGaps(List<Widget> children, double gap) {
+    final result = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) result.add(SizedBox(width: gap));
+      result.add(children[i]);
+    }
+    return result;
   }
 
   Widget _errorBanner(BuildContext context, String error) {
