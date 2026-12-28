@@ -27,6 +27,7 @@ class DiscoveryController extends ChangeNotifier {
   final Set<String> selectedSourceIds = {};
   String? error;
   bool searching = false;
+  final List<String> recentQueries = <String>[];
 
   Future<void> load() async {
     try {
@@ -40,7 +41,13 @@ class DiscoveryController extends ChangeNotifier {
   }
 
   Future<void> search(String query) async {
-    if (query.trim().isEmpty) return;
+    final q = query.trim();
+    if (q.isEmpty) return;
+    recentQueries.remove(q);
+    recentQueries.insert(0, q);
+    if (recentQueries.length > 10) {
+      recentQueries.removeRange(10, recentQueries.length);
+    }
     if (selectedSourceIds.isEmpty) {
       error = '请至少选择一个音源。';
       notifyListeners();
@@ -51,7 +58,7 @@ class DiscoveryController extends ChangeNotifier {
     notifyListeners();
     try {
       final result = await _api.searchOnline(
-        query,
+        q,
         selectedSourceIds.toList(),
         credentials: credentials?.call() ?? const {},
       );

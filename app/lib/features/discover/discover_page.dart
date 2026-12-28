@@ -423,6 +423,27 @@ class _DiscoverPageState extends State<DiscoverPage> {
             _onlineBanner(context, online),
             const SizedBox(height: 14),
             _searchBox(context, discovery),
+            if (discovery.recentQueries.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 34,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: discovery.recentQueries.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) {
+                    final q = discovery.recentQueries[i];
+                    return ActionChip(
+                      label: Text(q),
+                      onPressed: () {
+                        _query.text = q;
+                        context.read<DiscoveryController>().search(q);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             _linkImport(context),
             const SizedBox(height: 12),
