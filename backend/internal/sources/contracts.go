@@ -12,13 +12,12 @@ type ParseLinkProvider interface {
 	ParseLink(link, cookie string) ([]model.Song, error)
 }
 
-// AlbumProvider loads an album's tracks. Providers may return playlist-like
-// metadata through ParseLink/Playlist; this contract keeps album access explicit.
+// AlbumProvider loads an album's tracks.
 type AlbumProvider interface {
 	AlbumSongs(id, cookie string) ([]model.Song, error)
 }
 
-// PlaylistProvider loads a playlist's metadata and tracks.
+// PlaylistProvider loads a playlist's tracks.
 type PlaylistProvider interface {
 	PlaylistSongs(id, cookie string) ([]model.Song, error)
 }
