@@ -152,6 +152,7 @@
     .record-glint { position: absolute; right: 126px; top: 24px; width: 1px; height: 35px; transform: rotate(38deg); background: rgba(242,182,109,.72); }
     .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0 29px; }
     .library-filters { display: none; }
+    .library-shuffle { display: none; }
     .stat { display: flex; align-items: center; gap: 12px; padding: 14px 15px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.72); }
     .stat-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: #f0f5f3; color: #55887d; }
     .stat-icon .icon { width: 17px; height: 17px; }
@@ -486,6 +487,7 @@
     .toast.show { opacity: 1; transform: translateY(0); }
     .mobile-nav { display: none; }
     .mobile-back { display: none; }
+    .mobile-context-tabs { display: none; }
     @media (hover: hover) and (pointer: fine) {
       .nav-item:hover { background: #f5f8f7; color: var(--ink); }
       .button:hover { transform: translateY(-1px); border-color: #cddbd6; background: #fbfdfc; }
@@ -543,14 +545,14 @@
       .player-extra span { display: none; }
       .queue-drawer { width: min(360px, calc(100vw - 74px)); }
     }
-    @media (max-width: 620px) {
+    @media (max-width: 620px), (max-height: 500px) and (pointer: coarse) {
       .app { display: block; }
       .sidebar { display: none; }
       .workspace { min-height: 100vh; min-height: 100dvh; }
       .topbar { position: sticky; top: 0; z-index: 5; height: calc(58px + env(safe-area-inset-top)); flex-basis: calc(58px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 14px 0; }
       .crumb { min-width: 0; font-size: 11px; }
       .crumb > span:not(.current) { display: none; }
-      .crumb .current { font-size: 15px; }
+      .crumb .current { font-size: 18px; font-weight: 700; letter-spacing: -.025em; }
       .mobile-back { width: 44px; height: 44px; display: none; place-items: center; margin-left: -7px; padding: 0; border: 0; background: transparent; color: var(--jade-dark); }
       .mobile-back.visible { display: grid; }
       .mobile-back .icon { width: 21px; height: 21px; }
@@ -572,6 +574,28 @@
       .top-actions > .icon-button { display: none; }
       .icon-button { width: 34px; height: 34px; border: 0; }
       .profile { width: 30px; height: 30px; }
+      body.online-context .topbar .global-search { display: none; }
+      .mobile-context-tabs, .library-filters {
+        position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 4;
+        height: 48px; align-items: stretch; background: var(--canvas);
+        border-bottom: 1px solid #e7ece9; -webkit-overflow-scrolling: touch;
+      }
+      body.online-context .mobile-context-tabs { display: flex; gap: 22px; overflow-x: auto; padding: 0 18px; scrollbar-width: none; }
+      body.online-context .mobile-context-tabs::-webkit-scrollbar { display: none; }
+      .mobile-context-tab, .library-filter {
+        position: relative; min-width: 44px; min-height: 48px; flex: 0 0 auto; display: inline-flex; align-items: center;
+        justify-content: center; padding: 0 3px; border: 0; border-radius: 0;
+        background: transparent; color: #788580; font-size: 13px; font-weight: 560; white-space: nowrap;
+      }
+      .mobile-context-tab.active, .library-filter.active { color: var(--jade-dark); font-weight: 700; }
+      .mobile-context-tab.active::after, .library-filter.active::after {
+        position: absolute; right: 3px; bottom: -1px; left: 3px; height: 2px;
+        border-radius: 2px 2px 0 0; background: var(--jade); content: "";
+      }
+      body.library-context .library-filters { display: flex; gap: 24px; overflow-x: auto; padding: 0 18px; scrollbar-width: none; }
+      body.library-context .library-filters::-webkit-scrollbar { display: none; }
+      .library-filter span { margin-left: 5px; color: #9aa6a1; font-size: 10px; font-variant-numeric: tabular-nums; }
+      .library-filter.active span { color: var(--jade-dark); }
       main { overflow-x: clip; padding: 19px 16px calc(140px + env(safe-area-inset-bottom)); }
       .button { min-height: 44px; }
       .source-pill { min-height: 44px; padding: 0 11px; }
@@ -579,40 +603,21 @@
       .page-heading h1 { font-size: 25px; }
       .page-heading p { font-size: 12px; }
       .page-heading > .button, .page-heading .screen-tools .button { min-height: 44px; padding: 0 12px; white-space: nowrap; }
-      .welcome { display: none; }
-      .feature-strip { min-height: 148px; margin-bottom: 14px; padding: 16px; border-radius: 16px; }
-      .feature-copy { max-width: 68%; }
-      .feature-copy .eyebrow { margin-bottom: 7px; font-size: 10px; }
-      .feature-copy h2 { max-width: 205px; font-size: 16px; }
-      .feature-copy p { display: block; max-width: 190px; margin: 6px 0 9px; font-size: 10px; line-height: 1.45; }
-      .feature-stats, .record-glint { display: none; }
-      .feature-play { min-height: 44px; padding: 0 12px; font-size: 11px; }
-      .feature-play .icon { width: 15px; height: 15px; }
-      .groove-art { width: 104px; height: 104px; right: -8px; opacity: .94; }
-      .groove-art::before { width: 38px; height: 38px; }
-      .library-filters {
-        display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 21px; padding: 0 16px 2px;
-        scrollbar-width: none; -webkit-overflow-scrolling: touch;
-      }
-      .library-filters::-webkit-scrollbar { display: none; }
-      .library-filter {
-        min-height: 44px; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
-        padding: 0 13px; border: 1px solid #e3e9e6; border-radius: 22px; background: #fff;
-        color: #64736f; font-size: 11px; white-space: nowrap;
-      }
-      .library-filter span { color: #899793; font-size: 10px; font-variant-numeric: tabular-nums; }
-      .library-filter.active { border-color: var(--jade-dark); background: var(--jade-dark); color: #fff; }
-      .library-filter.active span { color: rgba(255,255,255,.82); }
+      .welcome, .feature-strip { display: none; }
       .stats-row { display: none; }
+      .screen#screen-library .section-heading { margin: 2px 0 10px; }
+      .screen#screen-library .section-heading h2 { font-size: 20px; letter-spacing: -.025em; }
       .screen#screen-library .section-heading span { display: none; }
+      .library-shuffle { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--jade-wash); color: var(--jade-dark); }
+      .library-shuffle .icon { width: 19px; height: 19px; }
       .track-table { overflow: visible; border: 0; border-radius: 0; background: transparent; }
       .track-head { display: none; }
-      .track-row { grid-template-columns: minmax(0,1fr) 43px 44px; min-height: 65px; gap: 8px; padding: 0 2px; }
+      .track-row { grid-template-columns: minmax(0,1fr) 43px 44px; min-height: 72px; gap: 8px; padding: 0 2px; }
       .track-index, .track-album { display: none; }
-      .cover { width: 42px; height: 42px; border-radius: 10px; }
-      .track-name { gap: 10px; }
-      .track-title b { font-size: 12px; }
-      .track-title span { font-size: 10px; }
+      .cover { width: 48px; height: 48px; border-radius: 10px; }
+      .track-name { gap: 12px; }
+      .track-title b { font-size: 14px; }
+      .track-title span { margin-top: 5px; font-size: 12px; }
       .track-duration { font-size: 10px; }
       .heart { width: 44px; height: 44px; }
       .library-rail { grid-template-columns: 1fr; margin-top: 5px; }
@@ -644,14 +649,21 @@
       .chat-panel { min-height: 470px; }
       .settings-card { order: -1; }
       .online-overview { grid-template-columns: 1fr; gap: 10px; margin-bottom: 16px; }
-      .chart-feature { min-height: 145px; padding: 18px; }
+      .chart-feature { min-height: 158px; padding: 18px; border: 0; border-radius: 20px; background: linear-gradient(122deg,#172333 0%,#203a43 62%,#315951 100%); }
+      .chart-feature .eyebrow { color: #8bd1c0; }
       .chart-disc { width: 130px; height: 130px; right: 12px; }
       .chart-disc::after { inset: 42px; }
+      .chart-feature h2 { color: #fff; font-size: 20px; }
+      .chart-feature p { color: rgba(238,246,243,.72); }
+      .chart-feature .button.soft { border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.1); color: #fff; }
       .online-shortcuts {
         display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 19px; padding: 0 16px 4px;
         scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch;
       }
       .screen#screen-discover > .section-heading { margin-top: 0; }
+      body.online-context #screen-rankings > .page-heading,
+      body.online-context #screen-collections > .page-heading,
+      body.online-context #screen-sources > .page-heading { display: none; }
       .hot-panel { padding: 0; border: 0; background: transparent; }
       .hot-panel .section-heading { margin-bottom: 5px; }
       .hot-panel .section-heading span { display: none; }
@@ -783,7 +795,7 @@
       .topbar { padding-right: 9px; padding-left: 11px; }
       .top-actions { gap: 1px; }
       main { padding-right: 12px; padding-left: 12px; }
-      .library-filters { margin-right: -12px; margin-left: -12px; padding-right: 12px; padding-left: 12px; }
+      body.online-context .mobile-context-tabs, body.library-context .library-filters { padding-right: 12px; padding-left: 12px; }
       .page-heading h1 { font-size: 23px; }
       .page-heading p { font-size: 11px; }
       .feature-copy { max-width: 68%; }
@@ -891,6 +903,18 @@
         </div>
       </header>
 
+      <nav class="mobile-context-tabs" aria-label="在线音乐分类">
+        <button class="mobile-context-tab" data-screen="discover">推荐</button>
+        <button class="mobile-context-tab" data-screen="rankings">榜单</button>
+        <button class="mobile-context-tab" data-screen="collections">歌单</button>
+        <button class="mobile-context-tab" data-screen="sources">音源</button>
+      </nav>
+      <nav class="library-filters" role="group" aria-label="曲库分类">
+        <button class="library-filter active" data-library-filter="recent" aria-pressed="true" aria-controls="libraryTracks">最近</button>
+        <button class="library-filter" data-library-filter="all" aria-pressed="false" aria-controls="libraryTracks">全部歌曲 <span>128</span></button>
+        <button class="library-filter" data-library-filter="favorites" aria-pressed="false" aria-controls="libraryTracks">收藏 <span>24</span></button>
+      </nav>
+
       <main>
         <section class="screen active" id="screen-library" aria-labelledby="library-title">
           <div class="library-layout">
@@ -910,18 +934,13 @@
                 </div>
                 <div class="groove-art" aria-hidden="true"></div><i class="record-glint"></i>
               </div>
-              <div class="library-filters" role="group" aria-label="筛选本地歌曲">
-                <button class="library-filter active" data-library-filter="recent" aria-pressed="true">最近添加</button>
-                <button class="library-filter" data-library-filter="all" aria-pressed="false">全部歌曲 <span>128</span></button>
-                <button class="library-filter" data-library-filter="favorites" aria-pressed="false">我的收藏 <span>24</span></button>
-              </div>
               <div class="stats-row" aria-label="曲库概览">
                 <div class="stat"><div class="stat-icon"><svg class="icon"><use href="#i-music"/></svg></div><div><span>全部曲目</span><b>128 首</b></div></div>
                 <div class="stat"><div class="stat-icon"><svg class="icon"><use href="#i-heart"/></svg></div><div><span>我的收藏</span><b>24 首</b></div></div>
                 <div class="stat"><div class="stat-icon"><svg class="icon"><use href="#i-disc"/></svg></div><div><span>已整理歌单</span><b>6 个</b></div></div>
               </div>
-              <div class="section-heading"><h2 id="libraryListTitle">最近添加</h2><span>按加入曲库时间排序</span></div>
-              <div class="track-table">
+              <div class="section-heading"><h2 id="libraryListTitle">最近添加</h2><span>按加入曲库时间排序</span><button class="library-shuffle" data-toast="已开始随机播放当前列表" aria-label="随机播放当前列表"><svg class="icon"><use href="#i-shuffle"/></svg></button></div>
+              <div class="track-table" id="libraryTracks">
                 <div class="track-head"><span></span><span>曲目</span><span class="album-head">专辑</span><span>时长</span><span></span></div>
                 <div class="track-row" data-search="潮汐之间 林屿 海岸线" data-recent="true">
                   <span class="track-index">01</span><div class="track-name"><div class="cover cover-one"><svg class="icon"><use href="#i-music"/></svg></div><div class="track-title"><b>潮汐之间</b><span>林屿</span></div></div><span class="track-album">海岸线</span><span class="track-duration">04:12</span><button class="heart liked" aria-label="取消收藏"><svg class="icon"><use href="#i-heart"/></svg></button>
@@ -1250,16 +1269,30 @@
       const navItems = [...document.querySelectorAll("[data-screen]")];
       const mobileBack = document.getElementById("mobileBack");
       const primaryScreens = new Set(["library", "discover", "toolbox", "assistant"]);
+      const contextScreens = new Set(["discover", "rankings", "collections", "sources"]);
+      const mobileLayout = window.matchMedia("(max-width: 620px), (max-height: 500px) and (pointer: coarse)");
       const screenStack = ["library"];
       function renderScreen(name, motion = "push") {
+        const screenChanged = !document.getElementById(`screen-${name}`)?.classList.contains("active");
         screens.forEach((screen) => screen.classList.toggle("active", screen.id === `screen-${name}`));
-        const secondary = !primaryScreens.has(name);
-        const mobileRoot = secondary ? screenStack[0] : name;
+        if (screenChanged) {
+          document.getElementById("topbar").classList.remove("search-open");
+          document.getElementById("searchToggle").setAttribute("aria-expanded", "false");
+        }
+        const secondary = !primaryScreens.has(name) && !contextScreens.has(name);
+        const mobileRoot = secondary ? screenStack[0] : (contextScreens.has(name) ? "discover" : name);
         navItems.forEach((item) => {
           const activeName = item.closest(".mobile-nav") ? mobileRoot : name;
-          item.classList.toggle("active", item.dataset.screen === activeName);
+          const active = item.dataset.screen === activeName;
+          item.classList.toggle("active", active);
+          if (item.classList.contains("mobile-context-tab")) {
+            if (active) item.setAttribute("aria-current", "page");
+            else item.removeAttribute("aria-current");
+          }
         });
         document.body.classList.toggle("secondary-screen", secondary);
+        document.body.classList.toggle("online-context", contextScreens.has(name));
+        document.body.classList.toggle("library-context", name === "library");
         document.body.classList.toggle("mobile-screen-change", motion !== "none");
         document.body.classList.toggle("mobile-screen-pop", motion === "pop");
         mobileBack.classList.toggle("visible", secondary);
@@ -1280,10 +1313,12 @@
         if (screenStack.length === 0) screenStack.push(previous);
         renderScreen(previous, "pop");
       }
+      renderScreen("library", "none");
       mobileBack.addEventListener("click", goBack);
       navItems.forEach((item) => item.addEventListener("click", () => {
         const name = item.dataset.screen;
-        const root = primaryScreens.has(name) && Boolean(item.closest(".mobile-nav, .sidebar"));
+        const root = (primaryScreens.has(name) && Boolean(item.closest(".mobile-nav, .sidebar")))
+          || Boolean(item.closest(".mobile-context-tabs"));
         navigateToScreen(name, { root });
       }));
       const topbar = document.getElementById("topbar");
@@ -1295,7 +1330,7 @@
         if (open) quickSearch.focus();
       });
       quickSearch.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && window.innerWidth <= 620) {
+        if (event.key === "Escape" && mobileLayout.matches) {
           topbar.classList.remove("search-open");
           searchToggle.setAttribute("aria-expanded", "false");
           quickSearch.blur();
@@ -1398,7 +1433,7 @@
       applyLibraryFilters();
       quickSearch.addEventListener("input", () => {
         applyLibraryFilters();
-        if (window.innerWidth <= 620 && quickSearch.value.trim()) navigateToScreen("library", { root: true, motion: "none" });
+        if (mobileLayout.matches && quickSearch.value.trim()) navigateToScreen("library", { root: true, motion: "none" });
       });
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && qrModal.classList.contains("open")) {
@@ -1409,7 +1444,7 @@
           setQueueOpen(false);
           return;
         }
-        if (event.key === "Escape" && window.innerWidth <= 620 && screenStack.length > 1) {
+        if (event.key === "Escape" && mobileLayout.matches && screenStack.length > 1) {
           goBack();
           return;
         }
