@@ -1,0 +1,28 @@
+# Local reference repositories and research material
+/reference/
+
+# Flutter and Dart
+**/.dart_tool/
+**/.packages
+**/build/
+**/coverage/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+
+# Go build products
+/backend/bin/
+*.exe
+*.aar
+*.xcframework/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+**/*.local
+
+# IDE and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

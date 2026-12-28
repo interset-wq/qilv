@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">栖律 symbol</title>
+  <rect width="512" height="512" rx="112" fill="#FFFFFF"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M406 256 A150 150 0 1 1 256 106" stroke="#172333" stroke-width="24"/>
+    <path d="M360 256 A104 104 0 1 1 256 152" stroke="#42B8A7" stroke-width="20"/>
+    <path d="M314 256 A58 58 0 1 1 256 198" stroke="#172333" stroke-width="16"/>
+  </g>
+  <circle cx="354" cy="158" r="15" fill="#F2B66D"/>
+</svg>

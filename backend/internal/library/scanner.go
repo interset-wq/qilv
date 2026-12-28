@@ -1,0 +1,123 @@
+package library
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/dhowden/tag"
+	"github.com/interset-wq/qilv/backend/internal/storage"
+)
+
+var audioFormats = map[string]bool{
+	".aac": true, ".aiff": true, ".flac": true, ".m4a": true,
+	".mp3": true, ".ogg": true, ".opus": true, ".wav": true, ".wma": true,
+}
+
+type Scanner struct {
+	store *storage.Store
+}
+
+func NewScanner(store *storage.Store) *Scanner {
+	return &Scanner{store: store}
+}
+
+func (s *Scanner) AddRoot(ctx context.Context, path string) (storage.Root, error) {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return storage.Root{}, errors.New("directory path is required")
+	}
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return storage.Root{}, err
+	}
+	info, err := os.Stat(absolute)
+	if err != nil {
+		return storage.Root{}, err
+	}
+	if !info.IsDir() {
+		return storage.Root{}, errors.New("library root must be a directory")
+	}
+	return s.store.AddRoot(ctx, filepath.Clean(absolute))
+}
+
+func (s *Scanner) Scan(ctx context.Context, path string) (int, error) {
+	root, err := s.AddRoot(ctx, path)
+	if err != nil {
+		return 0, err
+	}
+	count := 0
+	walkErr := filepath.WalkDir(root.Path, func(path string, entry os.DirEntry, walkErr error) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if walkErr != nil {
+			return nil
+		}
+		if entry.IsDir() {
+			if path != root.Path && strings.HasPrefix(entry.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !audioFormats[strings.ToLower(filepath.Ext(path))] {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			return nil
+		}
+		track := readTrack(path, info)
+		if err := s.store.UpsertTrack(ctx, track); err != nil {
+			return err
+		}
+		count++
+		return nil
+	})
+	if walkErr != nil {
+		return count, walkErr
+	}
+	return count, nil
+}
+
+func (s *Scanner) ScanRoots(ctx context.Context) (int, error) {
+	roots, err := s.store.Roots(ctx)
+	if err != nil {
+		return 0, err
+	}
+	total := 0
+	for _, root := range roots {
+		count, err := s.Scan(ctx, root.Path)
+		if err != nil {
+			return total, err
+		}
+		total += count
+	}
+	return total, nil
+}
+
+func readTrack(path string, info os.FileInfo) storage.Track {
+	track := storage.Track{
+		Path: path, Title: strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)),
+		Format: strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), "."),
+		Size:   info.Size(), UpdatedAt: info.ModTime().UTC().Truncate(time.Second),
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return track
+	}
+	defer file.Close()
+	metadata, err := tag.ReadFrom(file)
+	if err != nil {
+		return track
+	}
+	if title := strings.TrimSpace(metadata.Title()); title != "" {
+		track.Title = title
+	}
+	track.Artist = strings.TrimSpace(metadata.Artist())
+	track.Album = strings.TrimSpace(metadata.Album())
+	return track
+}

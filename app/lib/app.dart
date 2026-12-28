@@ -1,0 +1,36 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'core/api_client.dart';
+import 'core/assistant_controller.dart';
+import 'core/discovery_controller.dart';
+import 'core/library_controller.dart';
+import 'core/player_controller.dart';
+import 'features/shell/app_shell.dart';
+import 'theme/app_theme.dart';
+
+class QilvApp extends StatelessWidget {
+  const QilvApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final api = ApiClient();
+    return MultiProvider(
+      providers: [
+        Provider<ApiClient>.value(value: api),
+        ChangeNotifierProvider(create: (_) => LibraryController(api)..load()),
+        ChangeNotifierProvider(create: (_) => DiscoveryController(api)..load()),
+        ChangeNotifierProvider(create: (_) => AssistantController(api)..load()),
+        ChangeNotifierProvider(create: (_) => PlayerController()..initialize()),
+      ],
+      child: MaterialApp(
+        title: '栖律 QILV',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: ThemeMode.system,
+        home: const AppShell(),
+      ),
+    );
+  }
+}

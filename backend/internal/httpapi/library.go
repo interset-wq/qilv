@@ -1,0 +1,164 @@
+package httpapi
+
+import (
+	"database/sql"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+)
+
+func (s *Server) roots(w http.ResponseWriter, r *http.Request) {
+	roots, err := s.store.Roots(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"roots": roots})
+}
+
+func (s *Server) addRoot(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Path string `json:"path"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	root, err := s.scanner.AddRoot(r.Context(), request.Path)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_root", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, root)
+}
+
+func (s *Server) scan(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Path string `json:"path"`
+	}
+	if r.ContentLength > 0 {
+		if err := decodeJSON(r, &request); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+			return
+		}
+	}
+	var count int
+	var err error
+	if strings.TrimSpace(request.Path) != "" {
+		count, err = s.scanner.Scan(r.Context(), request.Path)
+	} else {
+		count, err = s.scanner.ScanRoots(r.Context())
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "scan_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"indexed": count})
+}
+
+func (s *Server) tracks(w http.ResponseWriter, r *http.Request) {
+	tracks, err := s.store.Tracks(r.Context(), r.URL.Query().Get("q"), 500)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"tracks": tracks})
+}
+
+func (s *Server) favorites(w http.ResponseWriter, r *http.Request) {
+	tracks, err := s.store.Favorites(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"tracks": tracks})
+}
+
+func (s *Server) toggleFavorite(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Path string `json:"path"`
+	}
+	if err := decodeJSON(r, &request); err != nil || strings.TrimSpace(request.Path) == "" {
+		writeError(w, http.StatusBadRequest, "invalid_path", "A track path is required")
+		return
+	}
+	favorite, err := s.store.ToggleFavorite(r.Context(), request.Path)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "track_not_found", "Track is not in the library")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"favorite": favorite})
+}
+
+func (s *Server) playlists(w http.ResponseWriter, r *http.Request) {
+	playlists, err := s.store.Playlists(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"playlists": playlists})
+}
+
+func (s *Server) createPlaylist(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Name string `json:"name"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	playlist, err := s.store.CreatePlaylist(r.Context(), request.Name)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "playlist_invalid", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, playlist)
+}
+
+func (s *Server) playlistTracks(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusBadRequest, "invalid_playlist", "Playlist id is invalid")
+		return
+	}
+	tracks, err := s.store.PlaylistTracks(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"tracks": tracks})
+}
+
+func (s *Server) addPlaylistTracks(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusBadRequest, "invalid_playlist", "Playlist id is invalid")
+		return
+	}
+	var request struct {
+		Paths []string `json:"paths"`
+	}
+	if err := decodeJSON(r, &request); err != nil || len(request.Paths) == 0 {
+		writeError(w, http.StatusBadRequest, "invalid_tracks", "One or more track paths are required")
+		return
+	}
+	if err := s.store.AddPlaylistTracks(r.Context(), id, request.Paths); err != nil {
+		writeError(w, http.StatusBadRequest, "playlist_update_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"added": len(request.Paths)})
+}
+
+func (s *Server) duplicates(w http.ResponseWriter, r *http.Request) {
+	groups, err := s.store.Duplicates(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"groups": groups})
+}

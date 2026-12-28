@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f4ee">
+    <title>栖律 QILV — 品牌预览</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #172333;
+        --jade: #42b8a7;
+        --amber: #f2b66d;
+        --paper: #f5f4ee;
+        --white: #fff;
+        --muted: #65717a;
+        --line: #d7dcd5;
+        --sans: "Inter", "MiSans", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-family: var(--sans);
+        color: var(--ink);
+        background: var(--paper);
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        min-width: 320px;
+        margin: 0;
+        background:
+          linear-gradient(90deg, transparent 0 7.4%, rgba(23, 35, 51, .045) 7.4% 7.48%, transparent 7.48%),
+          var(--paper);
+      }
+
+      a { color: inherit; }
+
+      .sheet {
+        width: min(1120px, calc(100% - 64px));
+        margin: 0 auto;
+      }
+
+      header {
+        min-height: 76px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .signature {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 15px;
+        font-weight: 650;
+        letter-spacing: .04em;
+      }
+
+      .signature img { width: 34px; height: 34px; border-radius: 10px; }
+
+      .edition {
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: .08em;
+      }
+
+      main { padding: 78px 0 84px; }
+
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(280px, .92fr) 1.08fr;
+        align-items: center;
+        gap: clamp(44px, 8vw, 112px);
+      }
+
+      .mark-stage {
+        min-height: 416px;
+        display: grid;
+        place-items: center;
+        position: relative;
+        background: var(--ink);
+        overflow: hidden;
+      }
+
+      .mark-stage::before,
+      .mark-stage::after {
+        content: "";
+        position: absolute;
+        border: 1px solid rgba(255,255,255,.13);
+        border-radius: 50%;
+        width: 390px;
+        height: 390px;
+      }
+
+      .mark-stage::after {
+        width: 300px;
+        height: 300px;
+        border-color: rgba(66,184,167,.42);
+      }
+
+      .mark {
+        z-index: 1;
+        width: 174px;
+        height: 174px;
+        border-radius: 40px;
+        box-shadow: 0 22px 50px rgba(0,0,0,.2);
+      }
+
+      .stage-note {
+        position: absolute;
+        right: 20px;
+        bottom: 17px;
+        color: rgba(255,255,255,.65);
+        font-size: 11px;
+        letter-spacing: .06em;
+      }
+
+      .intro { padding: 8px 0; }
+
+      .intro h1 {
+        margin: 0;
+        font-size: clamp(64px, 9vw, 108px);
+        font-weight: 560;
+        line-height: .98;
+        letter-spacing: .04em;
+      }
+
+      .roman {
+        margin: 17px 0 0;
+        color: var(--muted);
+        font-size: 15px;
+        letter-spacing: .34em;
+      }
+
+      .tagline {
+        max-width: 420px;
+        margin: 40px 0 0;
+        font-size: clamp(21px, 2.4vw, 28px);
+        line-height: 1.65;
+        letter-spacing: .015em;
+      }
+
+      .subline {
+        max-width: 400px;
+        margin: 12px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.9;
+      }
+
+      .register {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        margin-top: 40px;
+        border-top: 1px solid var(--line);
+      }
+
+      .register div { padding: 14px 0 0; }
+
+      .register dt {
+        margin-bottom: 7px;
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: .08em;
+      }
+
+      .register dd {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .register code {
+        font: 12px/1.5 "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+        overflow-wrap: anywhere;
+      }
+
+      .details {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 56px;
+        margin-top: 92px;
+        padding-top: 25px;
+        border-top: 1px solid var(--line);
+      }
+
+      h2 {
+        margin: 0 0 22px;
+        font-size: 17px;
+        font-weight: 620;
+      }
+
+      .color-list { display: flex; gap: 10px; }
+
+      .swatch {
+        flex: 1;
+        min-width: 76px;
+      }
+
+      .swatch-color {
+        height: 66px;
+        margin-bottom: 10px;
+        border: 1px solid rgba(23,35,51,.1);
+      }
+
+      .swatch-name { display: block; font-size: 12px; font-weight: 600; }
+      .swatch-hex { display: block; margin-top: 4px; color: var(--muted); font: 11px "Cascadia Code", Consolas, monospace; }
+
+      .meaning {
+        display: grid;
+        grid-template-columns: 86px 1fr;
+        gap: 14px;
+        align-items: start;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .meaning li {
+        display: contents;
+        font-size: 13px;
+        line-height: 1.8;
+      }
+
+      .meaning strong { font-weight: 650; }
+      .meaning span { color: var(--muted); }
+
+      footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 19px 0 28px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      @media (max-width: 720px) {
+        .sheet { width: min(100% - 36px, 520px); }
+        header { min-height: 64px; }
+        main { padding: 36px 0 54px; }
+        .hero { grid-template-columns: 1fr; gap: 34px; }
+        .mark-stage { min-height: 300px; }
+        .mark-stage::before { width: 290px; height: 290px; }
+        .mark-stage::after { width: 220px; height: 220px; }
+        .mark { width: 138px; height: 138px; border-radius: 32px; }
+        .intro h1 { font-size: 72px; }
+        .tagline { margin-top: 28px; }
+        .register { margin-top: 28px; }
+        .details { grid-template-columns: 1fr; gap: 36px; margin-top: 54px; }
+        footer { flex-direction: column; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <header>
+        <div class="signature">
+          <img src="../assets/brand/qilv-mark.svg" alt="">
+          <span>栖律</span>
+        </div>
+        <span class="edition">品牌初案 / 2026</span>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="brand-name">
+          <div class="mark-stage">
+            <img class="mark" src="../assets/brand/qilv-mark.svg" alt="栖律图形标志">
+            <span class="stage-note">曲库 · 节奏 · 焦点</span>
+          </div>
+
+          <div class="intro">
+            <h1 id="brand-name">栖律</h1>
+            <p class="roman">QILV</p>
+            <p class="tagline">让音乐，安静地住进自己的曲库。</p>
+            <p class="subline">一款本地优先的音乐应用：整理收藏、跨源聆听，用工具和 AI 把音乐库变得更好用。</p>
+
+            <dl class="register">
+              <div>
+                <dt>应用标识</dt>
+                <dd><code>io.github.intersetwq.qilv</code></dd>
+              </div>
+              <div>
+                <dt>许可证</dt>
+                <dd>AGPL-3.0-only</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="details" aria-label="品牌规范">
+          <div>
+            <h2>颜色</h2>
+            <div class="color-list">
+              <div class="swatch">
+                <div class="swatch-color" style="background:#172333"></div>
+                <span class="swatch-name">墨蓝</span>
+                <span class="swatch-hex">#172333</span>
+              </div>
+              <div class="swatch">
+                <div class="swatch-color" style="background:#42B8A7"></div>
+                <span class="swatch-name">青玉</span>
+                <span class="swatch-hex">#42B8A7</span>
+              </div>
+              <div class="swatch">
+                <div class="swatch-color" style="background:#F2B66D"></div>
+                <span class="swatch-name">琥珀</span>
+                <span class="swatch-hex">#F2B66D</span>
+              </div>
+              <div class="swatch">
+                <div class="swatch-color" style="background:#F5F4EE"></div>
+                <span class="swatch-name">纸白</span>
+                <span class="swatch-hex">#F5F4EE</span>
+              </div>
+            </div>
+          </div>
+          <div>
+            <h2>图形含义</h2>
+            <ul class="meaning">
+              <li><strong>开口弧线</strong><span>唱片沟槽，也像留给新音乐的入口。</span></li>
+              <li><strong>层叠轨迹</strong><span>本地曲库、索引与可扩展的音乐工具。</span></li>
+              <li><strong>琥珀圆点</strong><span>当前聆听焦点，而不是泛化的 AI 星光。</span></li>
+            </ul>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>名称公开检索仅作初筛；正式发布前仍需商标与应用商店核查。</span>
+        <span>栖律 QILV · 品牌草案</span>
+      </footer>
+    </div>
+  </body>
+</html>

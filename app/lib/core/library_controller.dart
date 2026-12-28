@@ -1,0 +1,99 @@
+import 'package:flutter/foundation.dart';
+
+import 'api_client.dart';
+import 'models.dart';
+
+class LibraryController extends ChangeNotifier {
+  LibraryController(this._api);
+
+  final ApiClient _api;
+  List<LocalTrack> tracks = const [];
+  List<LocalTrack> favorites = const [];
+  List<LibraryRoot> roots = const [];
+  List<PlaylistInfo> playlists = const [];
+  String query = '';
+  String? error;
+  bool loading = false;
+  bool scanning = false;
+
+  Future<void> load() async {
+    loading = true;
+    error = null;
+    notifyListeners();
+    try {
+      await refresh();
+    } on ApiException catch (exception) {
+      error = exception.message;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refresh() async {
+    final result = await Future.wait([
+      _api.tracks(query: query),
+      _api.favorites(),
+      _api.roots(),
+      _api.playlists(),
+    ]);
+    tracks = result[0] as List<LocalTrack>;
+    favorites = result[1] as List<LocalTrack>;
+    roots = result[2] as List<LibraryRoot>;
+    playlists = result[3] as List<PlaylistInfo>;
+    error = null;
+    notifyListeners();
+  }
+
+  Future<void> setQuery(String value) async {
+    query = value;
+    try {
+      tracks = await _api.tracks(query: value);
+      error = null;
+    } on ApiException catch (exception) {
+      error = exception.message;
+    }
+    notifyListeners();
+  }
+
+  Future<int> scan(String path) async {
+    scanning = true;
+    error = null;
+    notifyListeners();
+    try {
+      final count = await _api.scan(path);
+      query = '';
+      await refresh();
+      return count;
+    } on ApiException catch (exception) {
+      error = exception.message;
+      rethrow;
+    } finally {
+      scanning = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggleFavorite(LocalTrack track) async {
+    try {
+      favorites = await _api.toggleFavorite(track.path);
+      tracks = await _api.tracks(query: query);
+      error = null;
+    } on ApiException catch (exception) {
+      error = exception.message;
+    }
+    notifyListeners();
+  }
+
+  Future<void> createPlaylist(String name) async {
+    await _api.createPlaylist(name);
+    playlists = await _api.playlists();
+    notifyListeners();
+  }
+
+  Future<void> addToPlaylist(PlaylistInfo playlist, LocalTrack track) async {
+    await _api.addToPlaylist(playlist.id, [track.path]);
+    playlists = await _api.playlists();
+    notifyListeners();
+  }
+}

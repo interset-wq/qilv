@@ -1,0 +1,33 @@
+package storage
+
+import "time"
+
+type Track struct {
+	Path      string    `json:"path"`
+	Title     string    `json:"title"`
+	Artist    string    `json:"artist"`
+	Album     string    `json:"album"`
+	Format    string    `json:"format"`
+	Size      int64     `json:"size"`
+	Duration  int       `json:"duration"`
+	Favorite  bool      `json:"favorite"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+type Root struct {
+	Path    string    `json:"path"`
+	AddedAt time.Time `json:"addedAt"`
+}
+
+type Playlist struct {
+	ID         int64     `json:"id"`
+	Name       string    `json:"name"`
+	TrackCount int       `json:"trackCount"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+type Summary struct {
+	TrackCount    int `json:"trackCount"`
+	FavoriteCount int `json:"favoriteCount"`
+	RootCount     int `json:"rootCount"`
+}

@@ -1,0 +1,99 @@
+import 'package:flutter/foundation.dart';
+
+import 'api_client.dart';
+import 'models.dart';
+
+class SourceResults {
+  const SourceResults({
+    required this.source,
+    required this.name,
+    required this.tracks,
+    this.error = '',
+  });
+
+  final String source;
+  final String name;
+  final List<RemoteTrack> tracks;
+  final String error;
+}
+
+class DiscoveryController extends ChangeNotifier {
+  DiscoveryController(this._api);
+
+  final ApiClient _api;
+  List<MusicSource> sources = const [];
+  List<SourceResults> groups = const [];
+  final Set<String> selectedSourceIds = {};
+  String? error;
+  bool searching = false;
+
+  Future<void> load() async {
+    try {
+      sources = await _api.sources();
+      selectedSourceIds.addAll(sources.map((source) => source.id));
+      error = null;
+    } on ApiException catch (exception) {
+      error = exception.message;
+    }
+    notifyListeners();
+  }
+
+  Future<void> search(String query) async {
+    if (query.trim().isEmpty) return;
+    if (selectedSourceIds.isEmpty) {
+      error = '请至少选择一个音源。';
+      notifyListeners();
+      return;
+    }
+    searching = true;
+    error = null;
+    notifyListeners();
+    try {
+      final result = await _api.searchOnline(query, selectedSourceIds.toList());
+      final rawGroups = result['groups'];
+      groups = rawGroups is List
+          ? rawGroups.whereType<Map>().map((raw) {
+              final group = Map<String, dynamic>.from(raw);
+              final source = '${group['source'] ?? ''}';
+              final sourceName =
+                  sources
+                      .where((item) => item.id == source)
+                      .map((item) => item.name)
+                      .firstOrNull ??
+                  source;
+              final songs = group['songs'] is List
+                  ? (group['songs'] as List)
+                        .whereType<Map>()
+                        .map(
+                          (song) => RemoteTrack.fromJson(
+                            Map<String, dynamic>.from(song),
+                            fallbackSource: source,
+                          ),
+                        )
+                        .toList()
+                  : <RemoteTrack>[];
+              return SourceResults(
+                source: source,
+                name: sourceName,
+                tracks: songs,
+                error: '${group['error'] ?? ''}',
+              );
+            }).toList()
+          : const [];
+    } on ApiException catch (exception) {
+      error = exception.message;
+    } finally {
+      searching = false;
+      notifyListeners();
+    }
+  }
+
+  void toggleSource(String id, bool selected) {
+    if (selected) {
+      selectedSourceIds.add(id);
+    } else {
+      selectedSourceIds.remove(id);
+    }
+    notifyListeners();
+  }
+}
