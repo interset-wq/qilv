@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -26,6 +28,49 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	result := s.sources.Search(ctx, request.Query, request.Sources)
 	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) chatStream(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Config   assistant.Config    `json:"config"`
+		Messages []assistant.Message `json:"messages"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeError(w, http.StatusInternalServerError, "stream_unsupported", "Streaming is not supported")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
+	defer cancel()
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.WriteHeader(http.StatusOK)
+	flusher.Flush()
+
+	writeEvent := func(event string, value any) error {
+		payload, err := json.Marshal(value)
+		if err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, payload); err != nil {
+			return err
+		}
+		flusher.Flush()
+		return nil
+	}
+	err := s.assistant.StreamChat(ctx, request.Config, request.Messages, func(delta string) error {
+		return writeEvent("delta", map[string]string{"delta": delta})
+	})
+	if err != nil {
+		_ = writeEvent("error", map[string]string{"error": err.Error()})
+		return
+	}
+	_ = writeEvent("done", map[string]bool{"done": true})
 }
 
 func (s *Server) chat(w http.ResponseWriter, r *http.Request) {

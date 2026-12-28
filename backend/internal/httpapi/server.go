@@ -69,6 +69,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/sources", s.sourceList)
 	mux.HandleFunc("POST /api/v1/search", s.search)
 	mux.HandleFunc("POST /api/v1/assistant/chat", s.chat)
+	mux.HandleFunc("POST /api/v1/assistant/chat/stream", s.chatStream)
 	return s.securityHeaders(s.authenticate(mux))
 }
 

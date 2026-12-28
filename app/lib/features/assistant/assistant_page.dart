@@ -53,7 +53,7 @@ class _AssistantPageState extends State<AssistantPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _header(context),
+              _header(context, assistant),
               if (_settingsVisible) _settings(context, assistant),
               if (assistant.error != null) _error(context, assistant.error!),
               const SizedBox(height: 12),
@@ -66,7 +66,7 @@ class _AssistantPageState extends State<AssistantPage> {
     );
   }
 
-  Widget _header(BuildContext context) {
+  Widget _header(BuildContext context, AssistantController assistant) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -97,6 +97,12 @@ class _AssistantPageState extends State<AssistantPage> {
               ],
             ),
           ),
+          if (assistant.messages.isNotEmpty)
+            IconButton(
+              tooltip: '清空对话',
+              onPressed: assistant.clearHistory,
+              icon: const Icon(Icons.delete_sweep_outlined),
+            ),
           IconButton(
             tooltip: _settingsVisible ? '收起设置' : '助手设置',
             onPressed: () =>
@@ -184,6 +190,14 @@ class _AssistantPageState extends State<AssistantPage> {
                 ),
               ),
             ),
+            const SizedBox(height: 4),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('发送曲库元数据作为上下文'),
+              subtitle: const Text('只发送曲名、歌手、专辑，不发送文件路径；默认关闭。'),
+              value: assistant.includeLibrary,
+              onChanged: assistant.setIncludeLibrary,
+            ),
           ],
         ),
       ),
@@ -220,9 +234,18 @@ class _AssistantPageState extends State<AssistantPage> {
     }
     return ListView.builder(
       controller: _scroll,
-      itemCount: assistant.messages.length + (assistant.sending ? 1 : 0),
+      itemCount: assistant.messages.length,
       itemBuilder: (context, index) {
         if (index >= assistant.messages.length) {
+          return const _MessageBubble(
+            message: AssistantMessage(role: 'assistant', content: '正在整理思路…'),
+          );
+        }
+        final message = assistant.messages[index];
+        if (assistant.sending &&
+            index == assistant.messages.length - 1 &&
+            message.role == 'assistant' &&
+            message.content.isEmpty) {
           return const _MessageBubble(
             message: AssistantMessage(role: 'assistant', content: '正在整理思路…'),
           );
@@ -253,16 +276,15 @@ class _AssistantPageState extends State<AssistantPage> {
           ),
           const SizedBox(width: 9),
           IconButton.filled(
-            tooltip: '发送',
+            tooltip: assistant.sending ? '停止生成' : '发送',
             onPressed: assistant.sending
-                ? null
+                ? assistant.stop
                 : () => _send(context, assistant),
-            icon: assistant.sending
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.arrow_upward_rounded),
+            icon: Icon(
+              assistant.sending
+                  ? Icons.stop_rounded
+                  : Icons.arrow_upward_rounded,
+            ),
           ),
         ],
       ),

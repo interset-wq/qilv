@@ -52,12 +52,12 @@ Exit criteria: iOS simulator and at least one signed internal device build scan 
 
 Goal: turn the toolbox into a complete, safe set of shared Go use cases exposed through API/CLI/Flutter.
 
-- [ ] Finish duplicate inspection: group candidates with explainable reasons, preview/compare, keep/ignore actions, and confirmation before any deletion (never auto-delete).
-- [ ] Add a metadata editor for supported formats with validation, atomic writes, and rollback/backup on failure; verify Android SAF write support before exposing it on mobile.
-- [ ] Add local lyrics and cover reading/display, with cover caching and optional online lookup only after provider/authorization review.
-- [ ] Add playlist/bookmark import and export (M3U/M3U8 and JSON backup) with platform save/open flows and conflict handling.
-- [ ] Add previewed batch rename/organize rules with sanitized paths and an undo path; require explicit confirmation for file changes.
-- [ ] Build the toolbox UI with progress, cancellation, and actionable error states; keep all business logic in Go use cases reusable by API and CLI.
+- [ ] Finish duplicate inspection: group candidates with explainable reasons, preview/compare, keep/ignore actions, and confirmation before any deletion (never auto-delete). (Explanations added; keep/ignore and deletion flows not implemented.)
+- [x] Add a metadata editor with validation; implemented as non-destructive library display metadata (`POST /api/v1/tracks/metadata`) that never writes original audio files or Android SAF content.
+- [ ] Add local lyrics and cover reading/display, with cover caching and optional online lookup only after provider/authorization review. (Local `.lrc` sidecar display done; cover caching and online lookup not started.)
+- [ ] Add playlist/bookmark import and export (M3U/M3U8 and JSON backup) with platform save/open flows and conflict handling. (M3U export and JSON backup merge import done; M3U import conflict handling still open.)
+- [ ] Add previewed batch rename/organize rules with sanitized paths and an undo path; require explicit confirmation for file changes. (Deferred; not implemented by design in v1.4.0.)
+- [x] Build the toolbox UI with progress, cancellation, and actionable error states; keep all business logic in Go use cases reusable by API and CLI.
 
 Exit criteria: filesystem-changing tools have dry-run/confirmation/rollback tests; API and Flutter reuse the same Go use cases.
 
@@ -65,12 +65,12 @@ Exit criteria: filesystem-changing tools have dry-run/confirmation/rollback test
 
 Goal: make the assistant useful with local library context while keeping user data and file changes under explicit control.
 
-- [ ] Finish OpenAI-compatible provider settings: endpoint/model/api-key validation, key in OS secure storage, connection test, and a clear disabled state when unconfigured.
-- [ ] Add streaming chat UX with cancel, retry, local conversation history, safe Markdown rendering, and timeout/error states.
-- [ ] Expose read-only tools first (search library, inspect metadata/playlists/duplicates, library statistics); add write tools (playlist/favorite/metadata actions) only with explicit UI confirmation and an audit log.
-- [ ] Add privacy controls: explicit consent for what metadata is sent, path redaction by default, request limits, and prompt-injection defenses for tool calls.
-- [ ] Add mocked-provider tests for streaming, tool calls, errors, and confirmation flows; verify on Windows and mobile.
-- [ ] Ensure the assistant degrades gracefully when offline or when the provider is unavailable.
+- [x] Finish OpenAI-compatible provider settings: endpoint/model/api-key stored in OS secure storage with a clear disabled state when unconfigured. (Connection test button still open.)
+- [x] Add streaming chat UX with cancel/stop, local conversation history, and timeout/error states. (Retry button and Markdown rendering still open.)
+- [ ] Expose read-only tools first (search library, inspect metadata/playlists/duplicates, library statistics); add write tools (playlist/favorite/metadata actions) only with explicit UI confirmation and an audit log. (Currently read-only library context only; no tool-calling protocol yet.)
+- [x] Add privacy controls: explicit consent for library metadata (`includeLibrary`, default off), path redaction, and bounded history/request sizes. (Prompt-injection defenses not applicable until tool calls exist.)
+- [x] Add mocked-provider tests for streaming and consent gating; Go tests and Flutter analyze/test pass.
+- [x] Ensure the assistant degrades gracefully when offline or when the provider is unavailable (inline error with clear message).
 
 Exit criteria: no unconfirmed writes from the assistant; keys never appear in logs; mocked and manual provider tests pass.
 

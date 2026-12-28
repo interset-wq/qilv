@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -13,13 +16,38 @@ class AssistantController extends ChangeNotifier {
   String baseUrl = 'https://api.openai.com/v1';
   String model = '';
   String apiKey = '';
+  bool includeLibrary = false;
   String? error;
   bool sending = false;
+  StreamSubscription<String>? _streamSubscription;
+  Completer<void>? _streamDone;
+  bool _cancelled = false;
 
   Future<void> load() async {
-    baseUrl = await _secureStorage.read(key: 'ai.baseUrl') ?? baseUrl;
+    baseUrl =
+        await _secureStorage.read(key: 'ai.baseUrl') ??
+        'https://api.openai.com/v1';
     model = await _secureStorage.read(key: 'ai.model') ?? '';
     apiKey = await _secureStorage.read(key: 'ai.apiKey') ?? '';
+    includeLibrary =
+        await _secureStorage.read(key: 'ai.includeLibrary') == 'true';
+    final history = await _secureStorage.read(key: 'ai.history');
+    if (history != null && history.isNotEmpty && messages.isEmpty) {
+      try {
+        final decoded = jsonDecode(history);
+        if (decoded is List) {
+          for (final item in decoded.whereType<Map>().take(40)) {
+            final role = '${item['role'] ?? ''}';
+            final content = '${item['content'] ?? ''}';
+            if ((role == 'user' || role == 'assistant') && content.isNotEmpty) {
+              messages.add(AssistantMessage(role: role, content: content));
+            }
+          }
+        }
+      } catch (_) {
+        // Ignore a corrupt local history rather than blocking startup.
+      }
+    }
     notifyListeners();
   }
 
@@ -37,33 +65,137 @@ class AssistantController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setIncludeLibrary(bool value) async {
+    includeLibrary = value;
+    await _secureStorage.write(
+      key: 'ai.includeLibrary',
+      value: value ? 'true' : 'false',
+    );
+    notifyListeners();
+  }
+
+  Future<void> clearHistory() async {
+    await stop();
+    messages.clear();
+    error = null;
+    await _secureStorage.delete(key: 'ai.history');
+    notifyListeners();
+  }
+
+  Future<void> _saveHistory() async {
+    try {
+      if (messages.isEmpty) {
+        await _secureStorage.delete(key: 'ai.history');
+        return;
+      }
+      final payload = [
+        for (final message in messages.takeLast(40))
+          {'role': message.role, 'content': message.content},
+      ];
+      await _secureStorage.write(key: 'ai.history', value: jsonEncode(payload));
+    } catch (_) {
+      // History persistence is best-effort.
+    }
+  }
+
   Future<void> send(String text) async {
     final content = text.trim();
     if (content.isEmpty || sending) return;
     if (apiKey.isEmpty || model.isEmpty || baseUrl.isEmpty) {
-      error = '先在助手设置里填写兼容 OpenAI 的服务地址、模型和 API Key。';
+      error = '请先在设置里填写兼容 OpenAI 的服务地址、模型和 API Key。';
       notifyListeners();
       return;
     }
     messages.add(AssistantMessage(role: 'user', content: content));
+    messages.add(const AssistantMessage(role: 'assistant', content: ''));
     sending = true;
+    _cancelled = false;
     error = null;
     notifyListeners();
+
+    final history = messages.sublist(0, messages.length - 1);
+    final requestMessages = history.takeLast(12).toList();
+    final done = Completer<void>();
+    _streamDone = done;
+    var answer = '';
     try {
-      final answer = await _api.chat(
+      final stream = _api.chatStream(
         baseUrl: baseUrl,
         model: model,
         apiKey: apiKey,
-        messages: messages.takeLast(12).toList(),
+        messages: requestMessages,
+        includeLibrary: includeLibrary,
       );
-      messages.add(AssistantMessage(role: 'assistant', content: answer));
-    } on ApiException catch (exception) {
-      error = exception.message;
-      messages.removeLast();
-    } finally {
-      sending = false;
-      notifyListeners();
+      _streamSubscription = stream.listen(
+        (delta) {
+          answer += delta;
+          messages[messages.length - 1] = AssistantMessage(
+            role: 'assistant',
+            content: answer,
+          );
+          notifyListeners();
+        },
+        onError: (Object exception, StackTrace _) {
+          if (!_cancelled) {
+            error = exception is ApiException
+                ? exception.message
+                : '$exception';
+          }
+          _finishStream();
+        },
+        onDone: _finishStream,
+        cancelOnError: true,
+      );
+      await done.future;
+    } catch (exception) {
+      if (!_cancelled) {
+        error = exception is ApiException ? exception.message : '$exception';
+      }
     }
+    _streamSubscription = null;
+    _streamDone = null;
+    if (answer.trim().isEmpty &&
+        messages.isNotEmpty &&
+        messages.last.role == 'assistant' &&
+        messages.last.content.isEmpty) {
+      messages.removeLast();
+    }
+    if (!_cancelled && answer.trim().isEmpty) {
+      error ??= 'AI 提供方返回了空响应';
+    }
+    sending = false;
+    await _saveHistory();
+    notifyListeners();
+  }
+
+  void _finishStream() {
+    final done = _streamDone;
+    if (done != null && !done.isCompleted) done.complete();
+  }
+
+  Future<void> stop() async {
+    if (!sending) return;
+    _cancelled = true;
+    final done = _streamDone;
+    final subscription = _streamSubscription;
+    _streamSubscription = null;
+    _streamDone = null;
+    await subscription?.cancel();
+    if (messages.isNotEmpty &&
+        messages.last.role == 'assistant' &&
+        messages.last.content.isEmpty) {
+      messages.removeLast();
+    }
+    sending = false;
+    if (done != null && !done.isCompleted) done.complete();
+    await _saveHistory();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _streamSubscription?.cancel();
+    super.dispose();
   }
 }
 

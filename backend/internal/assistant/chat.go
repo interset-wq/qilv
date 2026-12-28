@@ -21,9 +21,10 @@ type Message struct {
 }
 
 type Config struct {
-	BaseURL string `json:"baseUrl"`
-	Model   string `json:"model"`
-	APIKey  string `json:"apiKey"`
+	BaseURL        string `json:"baseUrl"`
+	Model          string `json:"model"`
+	APIKey         string `json:"apiKey"`
+	IncludeLibrary bool   `json:"includeLibrary"`
 }
 
 type Track struct {
@@ -60,13 +61,7 @@ func (s *Service) Chat(ctx context.Context, config Config, messages []Message) (
 	if err != nil {
 		return "", err
 	}
-	contextMessage := s.libraryContext(ctx, question)
-	requestMessages := append([]Message{
-		{Role: "system", Content: "你是栖律的音乐助手。优先使用用户本地曲库信息回答；不要声称已执行播放、修改或删除操作。回答简洁、具体。"},
-	}, cleanMessages...)
-	if contextMessage != "" {
-		requestMessages = append(requestMessages, Message{Role: "system", Content: contextMessage})
-	}
+	requestMessages := s.buildMessages(ctx, config, cleanMessages, question)
 	body, err := json.Marshal(map[string]any{
 		"model": config.Model, "messages": requestMessages, "temperature": 0.4,
 	})
@@ -103,6 +98,19 @@ func (s *Service) Chat(ctx context.Context, config Config, messages []Message) (
 		return "", errors.New("AI provider returned an empty response")
 	}
 	return strings.TrimSpace(result.Choices[0].Message.Content), nil
+}
+
+func (s *Service) buildMessages(ctx context.Context, config Config, clean []Message, question string) []Message {
+	requestMessages := make([]Message, 0, len(clean)+2)
+	requestMessages = append(requestMessages,
+		Message{Role: "system", Content: "你是栖律的本地音乐助手。请使用用户提供的曲库信息回答；不要声称已执行播放、修改或删除操作；回答简洁、具体。"})
+	requestMessages = append(requestMessages, clean...)
+	if config.IncludeLibrary {
+		if contextMessage := s.libraryContext(ctx, question); contextMessage != "" {
+			requestMessages = append(requestMessages, Message{Role: "system", Content: contextMessage})
+		}
+	}
+	return requestMessages
 }
 
 func (s *Service) libraryContext(ctx context.Context, question string) string {

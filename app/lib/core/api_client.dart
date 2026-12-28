@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -165,17 +166,98 @@ class ApiClient {
     required String model,
     required String apiKey,
     required List<AssistantMessage> messages,
+    bool includeLibrary = false,
   }) async {
     final data = await _request(
       'POST',
       '/api/v1/assistant/chat',
       body: {
-        'config': {'baseUrl': baseUrl, 'model': model, 'apiKey': apiKey},
+        'config': {
+          'baseUrl': baseUrl,
+          'model': model,
+          'apiKey': apiKey,
+          'includeLibrary': includeLibrary,
+        },
         'messages': messages.map((message) => message.toJson()).toList(),
       },
       timeout: const Duration(seconds: 70),
     );
     return '${data['answer'] ?? ''}';
+  }
+
+  /// Streams assistant answer deltas from the local core using SSE events.
+  Stream<String> chatStream({
+    required String baseUrl,
+    required String model,
+    required String apiKey,
+    required List<AssistantMessage> messages,
+    bool includeLibrary = false,
+  }) async* {
+    final client = http.Client();
+    try {
+      final request = http.Request(
+        'POST',
+        Uri.parse('$baseUrl/api/v1/assistant/chat/stream'),
+      );
+      request.headers.addAll({
+        'Accept': 'text/event-stream',
+        'Content-Type': 'application/json',
+        'X-Qilv-Token': token,
+      });
+      request.body = jsonEncode({
+        'config': {
+          'baseUrl': baseUrl,
+          'model': model,
+          'apiKey': apiKey,
+          'includeLibrary': includeLibrary,
+        },
+        'messages': messages.map((message) => message.toJson()).toList(),
+      });
+      final response = await client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final body = await response.stream.bytesToString();
+        String message = '请求失败 (${response.statusCode})';
+        try {
+          final decoded = jsonDecode(body);
+          final error = decoded is Map ? decoded['error'] : null;
+          if (error is Map && error['message'] is String) {
+            message = error['message'] as String;
+          }
+        } catch (_) {}
+        throw ApiException(message, status: response.statusCode);
+      }
+      final lines = response.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter());
+      await for (final line in lines) {
+        if (!line.startsWith('data:')) continue;
+        final payload = line.substring(5).trim();
+        if (payload.isEmpty) continue;
+        final dynamic decoded;
+        try {
+          decoded = jsonDecode(payload);
+        } catch (_) {
+          continue;
+        }
+        if (decoded is! Map) continue;
+        if (decoded['error'] is String &&
+            (decoded['error'] as String).isNotEmpty) {
+          throw ApiException(decoded['error'] as String);
+        }
+        final delta = decoded['delta'];
+        if (delta is String && delta.isNotEmpty) {
+          yield delta;
+        }
+      }
+    } on ApiException {
+      rethrow;
+    } catch (error) {
+      throw ApiException('无法连接栖律核心：$error');
+    } finally {
+      client.close();
+    }
   }
 
   Future<Map<String, dynamic>> _request(

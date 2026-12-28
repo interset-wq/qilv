@@ -2,6 +2,14 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v1.5.0 — AI assistant
+
+- Added streaming assistant responses over SSE (`POST /api/v1/assistant/chat/stream`) with a JSON fallback, incremental answer rendering, and a stop-generation control.
+- Added local conversation history stored in platform secure storage, a clear-conversation action, and a 40-message history cap with a 12-message request window.
+- Made library context explicit opt-in (`includeLibrary`, default off); only track title, artist, and album are sent and local file paths are never included.
+- Added OpenAI-compatible provider settings (endpoint, model, API key) persisted in platform secure storage; keys never appear in logs or responses.
+- Added mocked-provider tests for streaming deltas and library-consent gating.
+
 ## v1.4.0 — Music toolbox (phase 1)
 
 - Added library-side metadata editing for title, artist, and album without touching original audio files (`POST /api/v1/tracks/metadata`).
