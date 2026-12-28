@@ -1,6 +1,6 @@
 # QILV Development Roadmap
 
-Status baseline: `v1.0.0+1` (Windows local MVP; Android embedded core, SAF scan, and cached playback verified on an x86_64 Android 16 emulator).
+Status baseline: `v2.0.0` (Windows desktop and Android x86_64 Android 16 emulator verified; iOS source/scripts only; see `docs/platform-support.md` and `docs/known-issues.md`).
 
 Release numbering follows Semantic Versioning. Each phase ends with a version tag, updated changelog and README files, passing required checks, and a short release note. Patch releases (`v1.x.y`) are reserved for fixes that do not change the phase scope.
 
@@ -91,11 +91,12 @@ Exit criteria: the capability/authorization matrix is published and referenced b
 
 Goal: ship a supported cross-platform release with a repeatable release process.
 
-- [ ] Produce signed Windows installer/portable build, Android signed APK/AAB (single-ABI variants plus optional universal), and iOS archive/TestFlight build through scripts.
-- [ ] Automate version/build-number updates and changelog generation; run a release candidate (`v2.0.0-rc.1`) before stable.
-- [ ] Test database migrations from earlier versions and add JSON backup/restore for library state.
-- [ ] Complete security/privacy/license review: loopback token, logs, dependency licenses, AGPL obligations, and third-party notices.
-- [ ] Meet startup, large-library, memory, and cache budgets; run an opt-in beta for crash/stability feedback.
-- [ ] Publish user documentation (README zh/en, FAQ, platform support matrix, known issues) and a post-release patch process (`v2.0.x`).
+- [x] Produce release artifacts through scripts: Windows portable zip (`scripts/release.ps1`), signed single-ABI Android APK/AAB (environment keystore; release tasks fail closed without signing inputs), and an iOS IPA script (`scripts/release-ios.sh`, unverified on Windows). Universal Android APK is intentionally omitted to keep Go/Flutter single-ABI alignment. Local validation used an ephemeral test keystore and an unsigned Windows build because production certificates were unavailable.
+- [x] Automate version/build-number updates and changelog generation (`scripts/bump-version.ps1`, release-note extraction in `scripts/release.ps1`, `SHA256SUMS.txt`); release candidate `v2.0.0-rc.1` was tagged before stable `v2.0.0`.
+- [x] Test database migrations from earlier versions and add JSON backup/restore for library state (schema `user_version` migrations v1→v2, backup v2 includes non-sensitive settings while excluding consent/secrets, v1 backups remain importable).
+- [x] Complete security/privacy/license review: loopback token, logs, dependency licenses, AGPL obligations, and third-party notices (`docs/security-privacy.md`, `THIRD_PARTY_NOTICES.md`).
+- [x] Meet startup, large-library, memory, and cache budgets in automated/local checks (`docs/performance-budgets.md`).
+- [ ] Run an opt-in beta for crash/stability feedback. (Not conducted: no external beta channel/testers were available in this environment; verification was limited to automated tests plus Windows and Android emulator smoke testing.)
+- [x] Publish user documentation (README zh/en, FAQ, platform support matrix, known issues) and a post-release patch process (`v2.0.x`).
 
-Exit criteria: stable release checklist is complete; beta P0/P1 feedback is resolved; tagged release artifacts are attached and documented.
+Exit criteria: release scripts, checks, migrations/backups, documentation, and local release artifacts are complete. Open items are tracked in `docs/known-issues.md`: iOS was not compiled on macOS, physical Android devices were not tested, production signing certificates were unavailable, and no external beta was conducted.

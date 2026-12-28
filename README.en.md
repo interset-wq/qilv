@@ -4,7 +4,7 @@ QILV is a local-first, cross-platform music app. Its Go core owns the library, m
 
 ## Status
 
-The current release supports Windows desktop library indexing, search and playback, favorites and playlists, a music toolbox (metadata/lyrics/backup/M3U export/duplicate candidates), a streaming OpenAI-compatible AI assistant, and capability-gated online playback/downloads with a download manager. Android Go-core startup, SAF library scanning, cached playback, metadata editing, and background playback have been verified on an x86_64 emulator; iOS support remains in development, so this is not yet a complete mobile release.
+`v2.0.0` combines the Windows desktop and Android clients: local library indexing, search and playback, queue/shuffle/repeat, background media session and lock-screen controls, favorites and playlists, a music toolbox (library metadata, lyrics, JSON backup, M3U export, duplicate candidates, cache and online download management), a streaming OpenAI-compatible AI assistant, and capability-gated online search/playback/lyrics/downloads. Android Go-core startup, SAF library scanning, cached playback, metadata editing, background playback, and online UI flows have been verified on an x86_64 emulator; iOS source and build scripts exist but have not been compiled on macOS/Xcode. See [`docs/platform-support.md`](docs/platform-support.md) for details.
 
 ## Stack
 
@@ -38,6 +38,18 @@ Android builds target one ABI at a time. The script applies the same architectur
 ```
 
 Supported architectures are `x86_64`, `arm64-v8a`, and `armeabi-v7a`; modes are `debug`, `profile`, and `release`. Install Go, the Android SDK, and the NDK, and accept the relevant Android SDK licenses yourself. Core startup, SAF authorization/scanning, persisted access after restart, and cached playback have been verified on a local Android 16 x86_64 emulator; physical-device verification is still needed.
+
+## Documentation and releases
+
+- FAQ: [`docs/faq.md`](docs/faq.md)
+- Platform support matrix: [`docs/platform-support.md`](docs/platform-support.md)
+- Known issues and limitations: [`docs/known-issues.md`](docs/known-issues.md)
+- Provider capability/authorization matrix: [`docs/provider-capabilities.md`](docs/provider-capabilities.md)
+- Security, privacy, and license review: [`docs/security-privacy.md`](docs/security-privacy.md)
+- Release process and signing inputs: [`docs/release-process.md`](docs/release-process.md)
+- Performance budgets: [`docs/performance-budgets.md`](docs/performance-budgets.md)
+
+Bump versions with `.\scripts\bump-version.ps1 -Version <version>`; build artifacts with `.\scripts\release.ps1` into `dist/v<version>/` with `SHA256SUMS.txt`. Android release builds require keystore environment variables and fail closed when they are missing. iOS builds run `scripts/release-ios.sh` on macOS.
 
 ## License
 

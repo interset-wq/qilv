@@ -2,6 +2,16 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v2.0.0 — Public release
+
+- Consolidated the local-first Windows, Android, and iOS-source music client: local library scanning (folder picker on desktop, SAF on Android, app-managed document import on iOS), playback queue/shuffle/repeat, background media session, favorites, playlists, search, and the music toolbox.
+- Included the streaming OpenAI-compatible AI assistant with explicit opt-in library metadata context and path redaction.
+- Included capability-gated online search/playback/lyrics/downloads with provider capability matrix, explicit consent, secure-storage provider cookies, structured provider errors, and a resumable/checksum-deduplicated download manager.
+- Added SQLite schema versioning with sequential migrations from legacy databases and JSON backup v2 (non-sensitive settings included; consent and secret-like keys excluded; v1 backups remain importable).
+- Added release automation (`scripts/bump-version.ps1`, `scripts/release.ps1`), fail-closed Android release signing, portable Windows packaging, release notes extraction, and SHA-256 artifact checksums.
+- Added FAQ, platform support matrix, known issues, performance budgets, security/privacy/license review, and release process documentation.
+- Verified with `scripts/check.ps1` (formatting, vet, Go/Flutter tests, line limits), Windows release build, and Android x86_64 emulator smoke tests. See `docs/known-issues.md` for unverified items (iOS compilation, physical Android devices, production signing certificates, external beta).
+
 ## v2.0.0-rc.1 — Release candidate
 
 - Release candidate for the v2.0.0 public release.

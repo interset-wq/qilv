@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-当前版本已打通 Windows 桌面端的本地曲库索引、搜索与播放、收藏和歌单、音乐工具箱（元数据/歌词/备份/M3U 导出/重复候选）、兼容 OpenAI API 的流式 AI 助手，以及按音源能力与授权门控的在线播放/下载与下载管理。Android 已在 x86_64 模拟器上验证 Go 核心启动、SAF 曲库扫描、缓存播放、元数据编辑与后台播放；iOS 适配仍在开发中，当前不能视为完整移动端版本。
+`v2.0.0` 已整合 Windows 桌面端与 Android 客户端：本地曲库索引、搜索与播放、播放队列/随机/循环、后台媒体会话与锁屏控制、收藏和歌单、音乐工具箱（库内元数据、歌词、JSON 备份、M3U 导出、重复候选、缓存与在线下载管理）、兼容 OpenAI API 的流式 AI 助手，以及按音源能力与授权门控的在线搜索/播放/歌词/下载。Android 在 x86_64 模拟器上验证了 Go 核心启动、SAF 曲库扫描、缓存播放、元数据编辑、后台播放与在线交互；iOS 仅完成源码与构建脚本，尚未在 macOS/Xcode 编译验证，平台支持详情见 [`docs/platform-support.md`](docs/platform-support.md)。
 
 ## 技术栈
 
@@ -38,6 +38,18 @@ Android 构建按单一 ABI 进行：脚本会用同一个架构分别构建 Flu
 ```
 
 可选架构为 `x86_64`、`arm64-v8a`、`armeabi-v7a`，模式为 `debug`、`profile`、`release`。构建需要安装 Go、Android SDK 和 NDK，并由开发者自行接受对应的 Android SDK licenses。核心启动、SAF 授权/扫描、重启后持久授权与缓存播放已在本机 Android 16 x86_64 模拟器验证，仍需在实体设备上验证。
+
+## 文档与发布
+
+- 常见问题：[`docs/faq.md`](docs/faq.md)
+- 平台支持矩阵：[`docs/platform-support.md`](docs/platform-support.md)
+- 已知问题与限制：[`docs/known-issues.md`](docs/known-issues.md)
+- 在线音源能力/授权矩阵：[`docs/provider-capabilities.md`](docs/provider-capabilities.md)
+- 安全、隐私与许可证审查：[`docs/security-privacy.md`](docs/security-privacy.md)
+- 发布流程与签名输入：[`docs/release-process.md`](docs/release-process.md)
+- 性能预算：[`docs/performance-budgets.md`](docs/performance-budgets.md)
+
+版本更新使用 `.\scripts\bump-version.ps1 -Version <版本>`；发布产物由 `.\scripts\release.ps1` 构建到 `dist/v<版本>/` 并生成 `SHA256SUMS.txt`。Android release 构建必须通过环境变量提供签名密钥库信息，缺少时脚本会直接失败；iOS 需在 macOS 上运行 `scripts/release-ios.sh`。
 
 ## 许可证
 
