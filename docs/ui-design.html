@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f9f8">
   <title>栖律 QILV — UI 概念稿</title>
   <style>
@@ -21,7 +21,7 @@
       --blue-wash: #edf1f7;
       --shadow: 0 16px 44px rgba(27, 47, 57, .07);
       --radius: 18px;
-      font-family: Inter, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Microsoft YaHei UI", "PingFang SC", sans-serif;
       font-synthesis: none;
       text-rendering: optimizeLegibility;
     }
@@ -407,7 +407,7 @@
       transition: right .24s cubic-bezier(.2,.8,.2,1), opacity .18s ease;
     }
     .playing-track { min-width: 0; display: flex; align-items: center; gap: 11px; }
-    .playing-cover { width: 43px; height: 43px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 10px; background: linear-gradient(140deg,#7f9a8d,#34474d); color: #f3c488; }
+    .playing-cover { width: 43px; height: 43px; display: grid; place-items: center; flex: 0 0 auto; padding: 0; border: 0; border-radius: 10px; background: linear-gradient(140deg,#7f9a8d,#34474d); color: #f3c488; cursor: pointer; }
     .playing-cover .icon { width: 18px; height: 18px; }
     .playing-meta { min-width: 0; }
     .playing-meta b { display: block; overflow: hidden; font-size: 11px; font-weight: 630; text-overflow: ellipsis; white-space: nowrap; }
@@ -486,29 +486,9 @@
     .toast { position: fixed; z-index: 10; right: 28px; bottom: 105px; padding: 11px 15px; border: 1px solid #d9e8e2; border-radius: 11px; background: #fff; box-shadow: var(--shadow); color: #436a61; font-size: 12px; opacity: 0; transform: translateY(8px); pointer-events: none; transition: .2s ease; }
     .toast.show { opacity: 1; transform: translateY(0); }
     .mobile-nav { display: none; }
-    .mobile-more-backdrop {
-      display: none; position: fixed; z-index: 19; inset: 0; background: rgba(23,35,51,.23);
-      opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility .2s ease;
-    }
-    .mobile-more-sheet {
-      display: none; position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; max-height: min(72vh,620px);
-      overflow-y: auto; padding: 10px 18px calc(22px + env(safe-area-inset-bottom));
-      border: 1px solid var(--line); border-bottom: 0; border-radius: 22px 22px 0 0;
-      background: #fff; box-shadow: 0 -18px 48px rgba(27,47,57,.16);
-      transform: translateY(105%); visibility: hidden; transition: transform .24s cubic-bezier(.2,.8,.2,1), visibility .24s ease;
-    }
-    .mobile-more-open .mobile-more-backdrop { opacity: 1; visibility: visible; }
-    .mobile-more-open .mobile-more-sheet { transform: translateY(0); visibility: visible; }
-    .mobile-more-handle { width: 35px; height: 4px; margin: 0 auto 15px; border-radius: 9px; background: #dce5e1; }
-    .mobile-more-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 13px; }
-    .mobile-more-head h2 { margin: 0; font-size: 17px; }
-    .mobile-more-head p { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
-    .mobile-more-close { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 12px; background: white; color: #687780; }
-    .mobile-more-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
-    .mobile-more-item { min-height: 62px; display: flex; align-items: center; gap: 10px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 13px; background: #fff; text-align: left; }
-    .mobile-more-item .stat-icon { width: 34px; height: 34px; }
-    .mobile-more-item b { display: block; font-size: 11px; }
-    .mobile-more-item small { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
+    .mobile-back { display: none; }
+    @keyframes push-screen { from { opacity: .7; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes pop-screen { from { opacity: .7; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
 
     @media (max-width: 1080px) {
       .topbar { padding: 0 25px; }
@@ -552,37 +532,45 @@
       .app { display: block; }
       .sidebar { display: none; }
       .workspace { min-height: 100vh; }
-      .topbar { position: sticky; top: 0; z-index: 5; height: 58px; flex-basis: 58px; padding: 0 14px; }
-      .crumb { font-size: 11px; }
-      .crumb .current { font-size: 13px; }
+      .topbar { position: sticky; top: 0; z-index: 5; height: calc(58px + env(safe-area-inset-top)); flex-basis: calc(58px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 14px 0; }
+      .crumb { min-width: 0; font-size: 11px; }
+      .crumb > span:not(.current) { display: none; }
+      .crumb .current { font-size: 15px; }
+      .mobile-back { width: 38px; height: 42px; display: none; place-items: center; margin-left: -7px; padding: 0; border: 0; background: transparent; color: var(--jade-dark); }
+      .mobile-back.visible { display: grid; }
+      .mobile-back .icon { width: 21px; height: 21px; }
+      body.secondary-screen .page-heading h1, body.secondary-screen .page-heading .eyebrow { display: none; }
+      body.mobile-screen-change .screen.active { animation: push-screen .22s cubic-bezier(.2,.8,.2,1) both; }
+      body.mobile-screen-pop .screen.active { animation-name: pop-screen; }
       .global-search { width: 38px; height: 38px; justify-content: center; padding: 0; border: 0; background: transparent; }
       .global-search > button { width: 40px; height: 40px; }
       .global-search input, .global-search span { display: none; }
       .topbar.search-open { gap: 6px; }
       .topbar.search-open .crumb, .topbar.search-open .top-actions > :not(.global-search) { display: none; }
+      .topbar.search-open .mobile-back { display: none; }
       .topbar.search-open .top-actions, .topbar.search-open .global-search { width: 100%; }
       .topbar.search-open .global-search { justify-content: flex-start; padding: 0 11px; border: 1px solid #dfe8e4; background: white; }
       .topbar.search-open .global-search input { display: block; }
       .topbar.search-open .global-search span { display: none; }
       .topbar.search-open .global-search > button { width: 28px; height: 36px; }
       .top-actions { gap: 5px; }
+      .top-actions > .icon-button { display: none; }
       .icon-button { width: 34px; height: 34px; border: 0; }
       .profile { width: 30px; height: 30px; }
-      main { padding: 22px 16px calc(150px + env(safe-area-inset-bottom)); }
+      main { padding: 19px 16px calc(132px + env(safe-area-inset-bottom)); }
       .page-heading { align-items: flex-start; flex-direction: column; gap: 12px; margin-bottom: 20px; }
       .page-heading h1 { font-size: 25px; }
       .page-heading p { font-size: 12px; }
       .page-heading > .button, .page-heading .screen-tools .button { min-height: 40px; padding: 0 12px; white-space: nowrap; }
-      .welcome { margin-bottom: 19px; }
-      .welcome h1 { max-width: 330px; font-size: 29px; }
-      .welcome p { max-width: 310px; font-size: 12px; line-height: 1.6; }
-      .feature-strip { min-height: 174px; padding: 22px 19px; }
-      .feature-copy { max-width: 245px; }
-      .feature-copy h2 { max-width: 205px; font-size: 18px; }
-      .feature-copy p { max-width: 205px; font-size: 11px; }
-      .feature-stats { gap: 10px; font-size: 10px; }
-      .feature-stats b { font-size: 12px; }
-      .groove-art { width: 142px; height: 142px; right: -51px; opacity: .94; }
+      .welcome { margin-bottom: 14px; }
+      .welcome h1 { max-width: 330px; font-size: 25px; }
+      .welcome p { max-width: 310px; margin-top: 6px; font-size: 11px; line-height: 1.55; }
+      .feature-strip { min-height: 126px; padding: 16px; border-radius: 16px; }
+      .feature-copy { max-width: 68%; }
+      .feature-copy .eyebrow { margin-bottom: 7px; font-size: 10px; }
+      .feature-copy h2 { max-width: 205px; font-size: 16px; }
+      .feature-copy p, .feature-stats, .record-glint { display: none; }
+      .groove-art { width: 104px; height: 104px; right: -8px; opacity: .94; }
       .groove-art::before { width: 38px; height: 38px; }
       .stats-row { gap: 7px; margin: 12px 0 24px; }
       .stat { align-items: flex-start; gap: 8px; padding: 10px 8px; }
@@ -654,12 +642,16 @@
       .parsed-preview { flex-wrap: wrap; }
       .parsed-preview .button { margin-left: 0; }
       .player {
-        right: 9px; left: 9px; bottom: calc(64px + env(safe-area-inset-bottom)); width: auto; height: 58px;
+        right: 0; left: 0; bottom: calc(58px + env(safe-area-inset-bottom)); width: auto; height: 64px;
         grid-template-columns: minmax(0, 1fr) auto auto;
-        gap: 6px; padding: 0 10px; border: 1px solid #e5ece9; border-radius: 14px;
-        box-shadow: 0 8px 24px rgba(27, 47, 57, .09);
+        gap: 8px; padding: 0 14px; border-top: 1px solid #e5ece9; border-right: 0; border-bottom: 0; border-left: 0;
+        border-radius: 0; box-shadow: none; background: rgba(255,255,255,.97);
       }
-      .player.is-mini { right: 9px; left: 9px; bottom: calc(64px + env(safe-area-inset-bottom)); width: auto; height: 58px; padding: 0 9px; }
+      .player.is-mini {
+        right: 0; left: 0; bottom: calc(58px + env(safe-area-inset-bottom)); width: auto; height: 64px; padding: 0 14px;
+        border: 0; border-top: 1px solid #e5ece9; border-radius: 0; box-shadow: none;
+        background: rgba(255,255,255,.97); backdrop-filter: blur(18px);
+      }
       .playing-cover { width: 36px; height: 36px; }
       .playing-meta b { font-size: 10px; }
       .player-controls { display: flex; gap: 6px; }
@@ -672,31 +664,39 @@
       .queue-toggle { width: 37px; height: 37px; justify-content: center; padding: 0; }
       .queue-toggle > span { display: none; }
       .queue-count { position: absolute; top: -3px; right: -3px; min-width: 14px; height: 14px; padding: 0 3px; border: 1px solid #fff; font-size: 8px; }
-      .queue-backdrop { inset: 0 0 calc(120px + env(safe-area-inset-bottom)); }
-      .queue-drawer { top: 0; right: 0; bottom: calc(120px + env(safe-area-inset-bottom)); width: 100%; max-width: 430px; border-left: 0; }
+      .queue-backdrop { inset: 0 0 calc(122px + env(safe-area-inset-bottom)); }
+      .queue-drawer {
+        top: auto; right: 0; bottom: calc(122px + env(safe-area-inset-bottom)); width: 100%; max-width: none;
+        height: min(76vh,620px); border: 0; border-radius: 20px 20px 0 0;
+        transform: translateY(102%); box-shadow: 0 -18px 42px rgba(27,47,57,.15);
+      }
+      .queue-open .queue-drawer { transform: translateY(0); }
+      .queue-drawer::before { content: ""; width: 36px; height: 4px; flex: 0 0 auto; align-self: center; margin: 8px 0 0; border-radius: 9px; background: #dce5e1; }
+      .queue-head { padding-top: 12px; }
       .queue-head { padding: 18px 18px 14px; }
       .queue-now { margin: 13px 13px 17px; }
       .queue-section { padding-right: 17px; padding-left: 17px; }
       .queue-list { padding-right: 7px; padding-left: 7px; }
       .mobile-nav {
         position: fixed; z-index: 11; right: 0; bottom: 0; left: 0; height: calc(58px + env(safe-area-inset-bottom));
-        display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); padding-bottom: env(safe-area-inset-bottom);
+        display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); padding-bottom: env(safe-area-inset-bottom);
         border-top: 1px solid var(--line); background: rgba(255,255,255,.97); backdrop-filter: blur(18px);
       }
       .mobile-nav .nav-item { width: auto; min-width: 0; min-height: 57px; display: flex; flex-direction: column; gap: 3px; border-radius: 0; color: #879391; font-size: 9px; }
       .mobile-nav .nav-item .icon { width: 18px; height: 18px; }
       .mobile-nav .nav-item.active { background: transparent; color: var(--jade-dark); }
-      .mobile-nav #moreNavToggle.active { color: var(--jade-dark); }
-      .mobile-more-backdrop { display: block; }
-      .mobile-more-sheet { display: block; }
+      .mobile-nav .nav-item:active { background: var(--jade-wash); }
       .toast { right: 16px; bottom: calc(139px + env(safe-area-inset-bottom)); left: 16px; text-align: center; }
-      .chart-feature-copy { max-width: 67%; }
-      .chart-feature h2 { font-size: 17px; }
-      .chart-feature p { max-width: 205px; font-size: 10px; }
-      .chart-disc { width: 112px; height: 112px; right: 9px; }
-      .chart-disc::after { inset: 36px; }
+      .chart-feature { min-height: 118px; padding: 15px; border-radius: 16px; }
+      .chart-feature-copy { max-width: 70%; }
+      .chart-feature h2 { font-size: 16px; }
+      .chart-feature p { max-width: 205px; margin-bottom: 7px; font-size: 9px; }
+      .chart-disc { width: 90px; height: 90px; right: 8px; }
+      .chart-disc::after { inset: 29px; }
+      .chart-feature .button { min-height: 34px; padding: 0 10px; }
+      .hot-line { min-height: 31px; }
       .hot-panel { padding: 12px; }
-      .online-shortcut { min-height: 62px; }
+      .online-shortcut { min-height: 56px; border-radius: 11px; }
       .rank-list { grid-template-columns: 1fr; }
       .rank-choice { min-height: 49px; }
       .rank-detail-top { flex-wrap: wrap; }
@@ -707,9 +707,19 @@
       .lyrics-head { align-items: flex-start; flex-direction: column; }
       .lyrics-lines { margin-top: 30px; }
       .lyrics-lines p.current { font-size: 16px; }
+      .lyrics-layout .rail-card { order: -1; display: grid; grid-template-columns: minmax(100px,.55fr) minmax(0,1fr); gap: 0 12px; align-items: center; }
+      .lyrics-layout .rail-card .now-art { grid-row: span 3; min-height: 122px; }
+      .lyrics-layout .rail-card .now-art .groove-art { width: 96px; height: 96px; }
+      .lyrics-layout .rail-card .now-info { margin: 0 0 8px; }
+      .lyrics-layout .rail-card .progress { display: block; grid-column: 2; margin: 0 0 5px; }
+      .lyrics-layout .rail-card .time-row { grid-column: 2; }
+      .lyrics-layout .rail-card .source-notice { grid-column: 1 / -1; }
       .source-card { padding: 12px; }
-      .screen-tools { width: 100%; flex-wrap: wrap; }
-      .screen-tools > * { flex: 1 1 auto; }
+      .screen-tools { width: auto; flex-wrap: wrap; justify-content: flex-start; }
+      .screen-tools > * { flex: 0 0 auto; }
+      .qr-modal { align-items: end; padding: 0; }
+      .qr-card { width: 100%; padding: 21px 20px calc(20px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; }
+      .qr-art { width: 124px; height: 124px; margin: 13px auto; }
     }
     @media (max-width: 360px) {
       .topbar { padding-right: 9px; padding-left: 11px; }
@@ -717,16 +727,15 @@
       main { padding-right: 12px; padding-left: 12px; }
       .page-heading h1 { font-size: 23px; }
       .page-heading p { font-size: 11px; }
-      .feature-copy { max-width: 225px; }
-      .feature-strip { padding-right: 14px; padding-left: 15px; }
-      .groove-art { right: -66px; }
+      .feature-copy { max-width: 68%; }
+      .feature-strip { padding-right: 13px; padding-left: 14px; }
+      .groove-art { right: -8px; }
       .stats-row { grid-template-columns: 1fr; }
       .stat { align-items: center; }
       .discovery-playlists { gap: 7px; }
       .collection-hero { grid-template-columns: 1fr; }
       .collection-art { width: 76px; }
       .lyrics-switch { flex-wrap: wrap; }
-      .mobile-more-grid { grid-template-columns: 1fr; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -760,6 +769,7 @@
     <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M9 4v5H4M15 20v-5h5M4 9l6 6M20 15l-6-6"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.4-3"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></symbol>
@@ -813,6 +823,7 @@
 
     <div class="workspace">
       <header class="topbar" id="topbar">
+        <button class="mobile-back" id="mobileBack" aria-label="返回上一页"><svg class="icon"><use href="#i-chevron-left"/></svg></button>
         <div class="crumb"><span>栖律</span><span>/</span><span class="current" id="crumbTitle">曲库</span></div>
         <div class="top-actions">
           <div class="global-search"><button id="searchToggle" aria-label="搜索本地曲库" aria-expanded="false"><svg class="icon"><use href="#i-search"/></svg></button><input id="quickSearch" type="search" placeholder="搜本地曲库"><span style="font-size:10px">⌘ K</span></div>
@@ -1111,25 +1122,9 @@
     <button class="nav-item" data-screen="discover"><svg class="icon"><use href="#i-discover"/></svg><span>发现</span></button>
     <button class="nav-item" data-screen="toolbox"><svg class="icon"><use href="#i-tools"/></svg><span>工具箱</span></button>
     <button class="nav-item" data-screen="assistant"><svg class="icon"><use href="#i-chat"/></svg><span>助手</span></button>
-    <button class="nav-item" id="moreNavToggle" aria-label="更多页面" aria-expanded="false" aria-controls="mobileMoreSheet"><svg class="icon"><use href="#i-more"/></svg><span>更多</span></button>
   </nav>
-  <div class="mobile-more-backdrop" id="mobileMoreBackdrop"></div>
-  <section class="mobile-more-sheet" id="mobileMoreSheet" role="dialog" aria-modal="true" aria-labelledby="mobileMoreTitle" aria-hidden="true">
-    <div class="mobile-more-handle" aria-hidden="true"></div>
-    <div class="mobile-more-head">
-      <div><h2 id="mobileMoreTitle">在线音乐</h2><p>浏览内容、导入链接或管理音源</p></div>
-      <button class="mobile-more-close" id="mobileMoreClose" aria-label="关闭更多页面"><svg class="icon"><use href="#i-close"/></svg></button>
-    </div>
-    <div class="mobile-more-grid">
-      <button class="mobile-more-item" data-screen="rankings"><span class="stat-icon"><svg class="icon"><use href="#i-chart"/></svg></span><span><b>榜单与热歌</b><small>按音源查看排序</small></span></button>
-      <button class="mobile-more-item" data-screen="collections"><span class="stat-icon"><svg class="icon"><use href="#i-album"/></svg></span><span><b>歌单与专辑</b><small>浏览与本地导入</small></span></button>
-      <button class="mobile-more-item" data-screen="link-import"><span class="stat-icon"><svg class="icon"><use href="#i-link"/></svg></span><span><b>链接导入</b><small>粘贴后先预览</small></span></button>
-      <button class="mobile-more-item" data-screen="lyrics"><span class="stat-icon"><svg class="icon"><use href="#i-lyrics"/></svg></span><span><b>同步歌词</b><small>歌词轨道与来源</small></span></button>
-      <button class="mobile-more-item" data-screen="sources"><span class="stat-icon"><svg class="icon"><use href="#i-source"/></svg></span><span><b>音源与账号</b><small>能力、登录与状态</small></span></button>
-    </div>
-  </section>
   <footer class="player is-mini" id="miniPlayer" aria-label="迷你播放器">
-    <div class="playing-track"><div class="playing-cover"><svg class="icon"><use href="#i-disc"/></svg></div><div class="playing-meta"><b id="playingTitle">潮汐之间</b><span id="playingArtist">林屿 · 海岸线</span></div><button class="heart liked" aria-label="取消收藏"><svg class="icon"><use href="#i-heart"/></svg></button></div>
+    <div class="playing-track"><button class="playing-cover" data-screen="lyrics" aria-label="打开正在播放歌曲"><svg class="icon"><use href="#i-disc"/></svg></button><div class="playing-meta"><b id="playingTitle">潮汐之间</b><span id="playingArtist">林屿 · 海岸线</span></div><button class="heart liked" aria-label="取消收藏"><svg class="icon"><use href="#i-heart"/></svg></button></div>
     <div class="player-controls">
       <button class="control" aria-label="随机播放"><svg class="icon"><use href="#i-shuffle"/></svg></button>
       <button class="control" aria-label="上一首"><svg class="icon"><use href="#i-prev"/></svg></button>
@@ -1187,33 +1182,44 @@
       const crumb = document.getElementById("crumbTitle");
       const screens = [...document.querySelectorAll(".screen")];
       const navItems = [...document.querySelectorAll("[data-screen]")];
-      const mobileMoreSheet = document.getElementById("mobileMoreSheet");
-      const mobileMoreToggle = document.getElementById("moreNavToggle");
-      function setMobileMoreOpen(open) {
-        document.body.classList.toggle("mobile-more-open", open);
-        mobileMoreSheet.setAttribute("aria-hidden", String(!open));
-        mobileMoreToggle.setAttribute("aria-expanded", String(open));
-        if (open) document.getElementById("mobileMoreClose").focus();
-        else mobileMoreToggle.focus();
-      }
-      function showScreen(name) {
+      const mobileBack = document.getElementById("mobileBack");
+      const primaryScreens = new Set(["library", "discover", "toolbox", "assistant"]);
+      const screenStack = ["library"];
+      function renderScreen(name, motion = "push") {
         screens.forEach((screen) => screen.classList.toggle("active", screen.id === `screen-${name}`));
-        navItems.forEach((item) => item.classList.toggle("active", item.dataset.screen === name));
-        const moreScreens = ["rankings", "collections", "link-import", "sources", "lyrics"];
-        mobileMoreToggle.classList.toggle("active", moreScreens.includes(name));
-        if (document.body.classList.contains("mobile-more-open")) {
-          document.body.classList.remove("mobile-more-open");
-          mobileMoreSheet.setAttribute("aria-hidden", "true");
-          mobileMoreToggle.setAttribute("aria-expanded", "false");
-          mobileMoreToggle.focus();
-        }
+        const secondary = !primaryScreens.has(name);
+        const mobileRoot = secondary ? screenStack[0] : name;
+        navItems.forEach((item) => {
+          const activeName = item.closest(".mobile-nav") ? mobileRoot : name;
+          item.classList.toggle("active", item.dataset.screen === activeName);
+        });
+        document.body.classList.toggle("secondary-screen", secondary);
+        document.body.classList.toggle("mobile-screen-change", motion !== "none");
+        document.body.classList.toggle("mobile-screen-pop", motion === "pop");
+        mobileBack.classList.toggle("visible", secondary);
         crumb.textContent = labels[name] || labels.library;
         window.scrollTo(0, 0);
       }
-      navItems.forEach((item) => item.addEventListener("click", () => showScreen(item.dataset.screen)));
-      mobileMoreToggle.addEventListener("click", () => setMobileMoreOpen(true));
-      document.getElementById("mobileMoreClose").addEventListener("click", () => setMobileMoreOpen(false));
-      document.getElementById("mobileMoreBackdrop").addEventListener("click", () => setMobileMoreOpen(false));
+      function navigateToScreen(name, { root = false, motion = "push" } = {}) {
+        if (root) {
+          screenStack.splice(0, screenStack.length, name);
+        } else if (screenStack.at(-1) !== name) {
+          screenStack.push(name);
+        }
+        renderScreen(name, motion);
+      }
+      function goBack() {
+        if (screenStack.length > 1) screenStack.pop();
+        const previous = screenStack.at(-1) || "discover";
+        if (screenStack.length === 0) screenStack.push(previous);
+        renderScreen(previous, "pop");
+      }
+      mobileBack.addEventListener("click", goBack);
+      navItems.forEach((item) => item.addEventListener("click", () => {
+        const name = item.dataset.screen;
+        const root = primaryScreens.has(name) && Boolean(item.closest(".mobile-nav, .sidebar"));
+        navigateToScreen(name, { root });
+      }));
       const topbar = document.getElementById("topbar");
       const searchToggle = document.getElementById("searchToggle");
       const quickSearch = document.getElementById("quickSearch");
@@ -1297,11 +1303,19 @@
           if (match) visible++;
         });
         document.querySelector(".empty-search").hidden = visible > 0;
-        if (window.innerWidth <= 620 && query) showScreen("library");
+        if (window.innerWidth <= 620 && query) navigateToScreen("library", { root: true, motion: "none" });
       });
       document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && document.body.classList.contains("mobile-more-open")) {
-          setMobileMoreOpen(false);
+        if (event.key === "Escape" && qrModal.classList.contains("open")) {
+          qrModal.classList.remove("open");
+          return;
+        }
+        if (event.key === "Escape" && document.body.classList.contains("queue-open")) {
+          setQueueOpen(false);
+          return;
+        }
+        if (event.key === "Escape" && window.innerWidth <= 620 && screenStack.length > 1) {
+          goBack();
           return;
         }
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -1342,9 +1356,6 @@
       });
       document.getElementById("queueClose").addEventListener("click", () => setQueueOpen(false));
       document.getElementById("queueBackdrop").addEventListener("click", () => setQueueOpen(false));
-      document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && document.body.classList.contains("queue-open")) setQueueOpen(false);
-      });
       document.querySelectorAll(".queue-track").forEach((item) => {
         item.addEventListener("click", () => {
           document.querySelectorAll(".queue-track").forEach((track) => track.classList.remove("current"));
