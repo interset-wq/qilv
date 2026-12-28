@@ -1,5 +1,7 @@
 # QILV Development Roadmap
 
+Post-`v2.0.0` plan toward `v3.0.0`: [`docs/roadmap-v3.md`](roadmap-v3.md). Release asset names: [`docs/asset-naming.md`](asset-naming.md).
+
 Status baseline: `v2.0.0` (Windows desktop and Android x86_64 Android 16 emulator verified; iOS source/scripts only; see `docs/platform-support.md` and `docs/known-issues.md`).
 
 Release numbering follows Semantic Versioning. Each phase ends with a version tag, updated changelog and README files, passing required checks, and a short release note. Patch releases (`v1.x.y`) are reserved for fixes that do not change the phase scope.

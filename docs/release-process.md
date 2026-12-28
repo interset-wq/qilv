@@ -54,12 +54,14 @@ Pushing a `v*` tag also triggers `.github/workflows/release.yml`, which builds r
 
 For an existing tag, run the workflow manually with `workflow_dispatch` and the tag name (for example `gh workflow run release.yml -f tag=v2.0.0`). The workflow verifies that the tag matches `backend/internal/version/version.go` and `app/pubspec.yaml` before building.
 
+All release files follow the naming convention in [`asset-naming.md`](asset-naming.md): `qilv-<version>-<platform>-<arch>[-<variant>].<ext>`, plus `RELEASE_NOTES.md` and `SHA256SUMS.txt`. Both local and GitHub Actions releases include the same asset set.
+
 Outputs from local runs are written to `dist/v<version>/` (ignored by Git):
 
 - `qilv-<version>-windows-x64-portable.zip` — Flutter Windows release bundle plus `LICENSE`, `THIRD_PARTY_NOTICES.md`, and user docs. Windows code signing is not available in the current environment; sign the executable/installer with an Authenticode certificate before public distribution if required.
 - `qilv-<version>-android-<abi>.apk` and `.aab` — single-ABI release artifacts signed with the provided keystore. Builds fail closed when signing variables are missing.
-- `RELEASE_NOTES.md` — extracted from `CHANGELOG.md`.
-- `SHA256SUMS.txt` — SHA-256 of every artifact in the folder.
+- `RELEASE_NOTES.md` — extracted from `CHANGELOG.md`; also used as the GitHub Release body.
+- `SHA256SUMS.txt` — SHA-256 of every other asset in the folder (including `RELEASE_NOTES.md`), sorted by filename.
 
 Android builds target one ABI at a time; the script and Gradle configuration intentionally reject multi-ABI targets so Go Mobile and Flutter always use the same architecture.
 

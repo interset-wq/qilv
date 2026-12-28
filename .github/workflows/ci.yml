@@ -55,6 +55,15 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - name: Install gomobile tools
+        working-directory: backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(go list -m -f '{{.Version}}' golang.org/x/mobile)"
+          go install "golang.org/x/mobile/cmd/gobind@${version}"
+          go install "golang.org/x/mobile/cmd/gomobile@${version}"
+          echo "$(go env GOPATH)/bin" >> "${GITHUB_PATH}"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

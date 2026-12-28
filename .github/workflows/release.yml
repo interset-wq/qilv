@@ -80,6 +80,15 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - name: Install gomobile tools
+        working-directory: backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(go list -m -f '{{.Version}}' golang.org/x/mobile)"
+          go install "golang.org/x/mobile/cmd/gobind@${version}"
+          go install "golang.org/x/mobile/cmd/gomobile@${version}"
+          echo "$(go env GOPATH)/bin" >> "${GITHUB_PATH}"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -198,6 +207,7 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
+          mkdir -p dist
           python3 - <<'PY'
           import os
           import re
@@ -207,7 +217,7 @@ jobs:
           text = Path("CHANGELOG.md").read_text(encoding="utf-8")
           match = re.search(rf"(?ms)^## v?{re.escape(version)}\b.*?(?=^## v|\Z)", text)
           notes = match.group(0).strip() + "\n" if match else f"# QILV v{version}\n"
-          Path("RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
+          Path("dist/RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
           PY
       - name: Write artifact checksums
         shell: bash
@@ -228,8 +238,8 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --title "QILV ${TAG}" --notes-file RELEASE_NOTES.md
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --title "QILV ${TAG}" --notes-file dist/RELEASE_NOTES.md
             gh release upload "${TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --clobber
           else
-            gh release create "${TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --title "QILV ${TAG}" --notes-file RELEASE_NOTES.md --verify-tag
+            gh release create "${TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --title "QILV ${TAG}" --notes-file dist/RELEASE_NOTES.md --verify-tag
           fi
