@@ -18,9 +18,10 @@ class SourceResults {
 }
 
 class DiscoveryController extends ChangeNotifier {
-  DiscoveryController(this._api);
+  DiscoveryController(this._api, {this.credentials});
 
   final ApiClient _api;
+  final Map<String, String> Function()? credentials;
   List<MusicSource> sources = const [];
   List<SourceResults> groups = const [];
   final Set<String> selectedSourceIds = {};
@@ -49,7 +50,11 @@ class DiscoveryController extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      final result = await _api.searchOnline(query, selectedSourceIds.toList());
+      final result = await _api.searchOnline(
+        query,
+        selectedSourceIds.toList(),
+        credentials: credentials?.call() ?? const {},
+      );
       final rawGroups = result['groups'];
       groups = rawGroups is List
           ? rawGroups.whereType<Map>().map((raw) {
@@ -81,7 +86,7 @@ class DiscoveryController extends ChangeNotifier {
             }).toList()
           : const [];
     } on ApiException catch (exception) {
-      error = exception.message;
+      error = exception.friendlyMessage;
     } finally {
       searching = false;
       notifyListeners();

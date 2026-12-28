@@ -1,0 +1,127 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:qilv/core/api_client.dart';
+import 'package:qilv/core/models.dart';
+
+void main() {
+  test('music source parses capabilities, status, and online state', () {
+    final source = MusicSource.fromJson({
+      'id': 'qq',
+      'name': 'QQ 音乐',
+      'search': true,
+      'capabilities': {
+        'id': 'qq',
+        'name': 'QQ 音乐',
+        'search': true,
+        'metadata': true,
+        'stream': true,
+        'download': true,
+        'lyrics': true,
+        'login': 'cookie-required-for-stream',
+        'region': 'region rules',
+        'rateLimit': 'interactive only',
+        'authorization': 'no DRM bypass',
+        'notes': ['needs cookie'],
+      },
+      'status': {
+        'state': 'offline',
+        'lastError': 'timeout',
+        'checkedAt': '2026-12-28T00:00:00Z',
+      },
+    });
+    expect(source.capabilities?.stream, isTrue);
+    expect(source.capabilities?.download, isTrue);
+    expect(source.capabilities?.login, 'cookie-required-for-stream');
+    expect(source.capabilities?.loginLabel, '播放/下载需要 Cookie');
+    expect(source.capabilities?.notes, ['needs cookie']);
+    expect(source.status.state, 'offline');
+    expect(source.status.label, '不可用');
+
+    final catalog = SourceCatalog(
+      sources: [source],
+      online: OnlineState.fromJson({
+        'enabled': true,
+        'acceptedAt': '2026-12-28T00:00:00Z',
+        'notice': 'notice',
+      }),
+    );
+    expect(catalog.online.enabled, isTrue);
+    expect(catalog.online.notice, 'notice');
+  });
+
+  test('remote track keeps full provider metadata when sent back', () {
+    final track = RemoteTrack.fromJson({
+      'id': 'hash-1',
+      'name': 'Song',
+      'artist': 'Artist',
+      'album': 'Album',
+      'source': 'kugou',
+      'duration': 210,
+      'ext': 'flac',
+      'is_vip': true,
+      'extra': {'hash': 'hash-1', 'sq_hash': 'sq-hash'},
+      'cover': 'https://cover.example/a.jpg',
+    }, fallbackSource: 'kugou');
+    expect(track.isVip, isTrue);
+    expect(track.ext, 'flac');
+    final payload = track.toJson();
+    expect(payload['extra'], {'hash': 'hash-1', 'sq_hash': 'sq-hash'});
+    expect(payload['cover'], 'https://cover.example/a.jpg');
+    expect(payload['source'], 'kugou');
+  });
+
+  test('download job parses progress, duplicate flag, and status label', () {
+    final job = DownloadJob.fromJson({
+      'id': 'job-1',
+      'source': 'netease',
+      'songId': 's1',
+      'name': 'Track',
+      'artist': 'Artist',
+      'album': 'Album',
+      'quality': 'high',
+      'format': 'mp3',
+      'status': 'downloading',
+      'bytes': 512 * 1024,
+      'total': 1024 * 1024,
+      'resumable': true,
+    });
+    expect(job.isActive, isTrue);
+    expect(job.progress, closeTo(0.5, 0.001));
+    expect(job.sizeLabel, '512 KB / 1.0 MB');
+    expect(job.statusLabel, '下载中 50%');
+
+    final duplicate = DownloadJob.fromJson({
+      'id': 'job-2',
+      'source': 'mock',
+      'songId': 's2',
+      'name': 'Track',
+      'artist': 'Artist',
+      'album': '',
+      'quality': 'high',
+      'format': 'mp3',
+      'status': 'completed',
+      'bytes': 10,
+      'total': 10,
+      'filePath': '/tmp/a.mp3',
+      'duplicate': true,
+      'duplicateOf': 'job-1',
+    });
+    expect(duplicate.canPlay, isTrue);
+    expect(duplicate.progress, 1);
+    expect(duplicate.statusLabel, '已完成（已去重）');
+    expect(duplicate.toLocalTrack().path, '/tmp/a.mp3');
+  });
+
+  test('provider error codes map to actionable messages', () {
+    expect(
+      const ApiException('raw', code: 'online_not_enabled').friendlyMessage,
+      contains('开启在线播放与下载'),
+    );
+    expect(onlineErrorText('login_required'), contains('Cookie'));
+    expect(onlineErrorText('region_restricted'), contains('地区'));
+    expect(onlineErrorText('copyright_restricted'), contains('版权'));
+    expect(onlineErrorText('provider_unavailable'), contains('暂时不可用'));
+    expect(onlineErrorText('quality_unavailable'), contains('音质'));
+    expect(const ApiException('raw error').friendlyMessage, 'raw error');
+  });
+}

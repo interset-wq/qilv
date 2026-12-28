@@ -2,6 +2,17 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v1.6.0 — Online sources and compliant playback/download
+
+- Published a truthful provider capability matrix (search, metadata, stream, download, lyrics, login/cookie requirements, region, rate limits, authorization notes) in `docs/provider-capabilities.md` and through `GET /api/v1/sources` with per-source reachability status.
+- Moved all `music-lib` provider differences behind source adapters; provider song metadata (including provider-specific `extra` fields) is preserved end to end.
+- Added explicit online opt-in (`POST /api/v1/sources/online`) requiring acceptance of the online usage notice; stream, quality probing, lyrics, and downloads are rejected with `online_not_enabled` until enabled.
+- Added per-source cookie handling stored only in platform secure storage and forwarded per request; QQ stream/download reports `login_required` without a Cookie.
+- Added stream resolution (`POST /api/v1/sources/stream`), quality probing (`POST /api/v1/sources/qualities`), and provider lyrics (`POST /api/v1/sources/lyrics`) with structured error codes for login, membership, region, copyright, quality, and provider availability failures.
+- Added a download manager (`/api/v1/downloads`) with provider-offered quality selection, progress, HTTP Range pause/resume where supported, `.part` atomic finalization, SHA-256 checksum deduplication, and app-data save locations; original bytes are kept without rewriting tags or embedding covers.
+- Added Flutter online consent/notice flows, source capability/cookie settings, remote-track play/download/lyrics actions, and a toolbox download list with progress and controls.
+- Added Go tests with mock providers and local HTTP servers covering capability reporting, credential forwarding, partial failures, opt-in gating, error mapping, pause/resume, deduplication, and download endpoints.
+
 ## v1.5.0 — AI assistant
 
 - Added streaming assistant responses over SSE (`POST /api/v1/assistant/chat/stream`) with a JSON fallback, incremental answer rendering, and a stop-generation control.

@@ -9,6 +9,7 @@ import '../../core/android_library_bridge.dart';
 import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
+import 'downloads_card.dart';
 
 class ToolboxPage extends StatefulWidget {
   const ToolboxPage({super.key});
@@ -205,6 +206,8 @@ class _ToolboxPageState extends State<ToolboxPage> {
           Expanded(
             child: ListView(
               children: [
+                const DownloadsCard(),
+                const SizedBox(height: 16),
                 _backupCard(context),
                 const SizedBox(height: 16),
                 if (playlists.isNotEmpty) ...[

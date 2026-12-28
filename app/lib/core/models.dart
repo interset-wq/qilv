@@ -86,22 +86,371 @@ class PlaylistInfo {
   );
 }
 
-class MusicSource {
-  const MusicSource({
+class SourceCapability {
+  const SourceCapability({
     required this.id,
     required this.name,
     required this.search,
+    required this.metadata,
+    required this.stream,
+    required this.download,
+    required this.lyrics,
+    required this.login,
+    required this.region,
+    required this.rateLimit,
+    required this.authorization,
+    required this.notes,
   });
 
   final String id;
   final String name;
   final bool search;
+  final bool metadata;
+  final bool stream;
+  final bool download;
+  final bool lyrics;
+  final String login;
+  final String region;
+  final String rateLimit;
+  final String authorization;
+  final List<String> notes;
 
-  factory MusicSource.fromJson(Map<String, dynamic> json) => MusicSource(
-    id: '${json['id'] ?? ''}',
-    name: '${json['name'] ?? ''}',
-    search: json['search'] == true,
+  factory SourceCapability.fromJson(
+    Map<String, dynamic> json, {
+    required String fallbackId,
+    required String fallbackName,
+    required bool fallbackSearch,
+  }) {
+    final rawNotes = json['notes'];
+    return SourceCapability(
+      id: '${json['id'] ?? fallbackId}',
+      name: '${json['name'] ?? fallbackName}',
+      search: json['search'] == true || fallbackSearch,
+      metadata: json['metadata'] == true,
+      stream: json['stream'] == true,
+      download: json['download'] == true,
+      lyrics: json['lyrics'] == true,
+      login: '${json['login'] ?? 'none'}',
+      region: '${json['region'] ?? ''}',
+      rateLimit: '${json['rateLimit'] ?? ''}',
+      authorization: '${json['authorization'] ?? ''}',
+      notes: rawNotes is List
+          ? rawNotes.map((note) => '$note').toList()
+          : const [],
+    );
+  }
+
+  String get loginLabel => switch (login) {
+    'cookie-required-for-stream' => '播放/下载需要 Cookie',
+    'cookie-required' => '需要 Cookie',
+    'cookie-optional' => 'Cookie 可选',
+    'none' => '无需登录',
+    _ => login,
+  };
+}
+
+class SourceStatus {
+  const SourceStatus({
+    required this.state,
+    required this.lastError,
+    required this.checkedAt,
+  });
+
+  const SourceStatus.unknown()
+    : state = 'unknown',
+      lastError = '',
+      checkedAt = '';
+
+  final String state;
+  final String lastError;
+  final String checkedAt;
+
+  String get label => switch (state) {
+    'online' => '可用',
+    'offline' => '不可用',
+    _ => '未检测',
+  };
+
+  factory SourceStatus.fromJson(Map<String, dynamic> json) => SourceStatus(
+    state: '${json['state'] ?? 'unknown'}',
+    lastError: '${json['lastError'] ?? ''}',
+    checkedAt: '${json['checkedAt'] ?? ''}',
   );
+}
+
+class MusicSource {
+  const MusicSource({
+    required this.id,
+    required this.name,
+    required this.search,
+    this.capabilities,
+    this.status = const SourceStatus.unknown(),
+  });
+
+  final String id;
+  final String name;
+  final bool search;
+  final SourceCapability? capabilities;
+  final SourceStatus status;
+
+  factory MusicSource.fromJson(Map<String, dynamic> json) {
+    final id = '${json['id'] ?? ''}';
+    final name = '${json['name'] ?? ''}';
+    final search = json['search'] == true;
+    final rawCapabilities = json['capabilities'];
+    final rawStatus = json['status'];
+    return MusicSource(
+      id: id,
+      name: name,
+      search: search,
+      capabilities: rawCapabilities is Map
+          ? SourceCapability.fromJson(
+              Map<String, dynamic>.from(rawCapabilities),
+              fallbackId: id,
+              fallbackName: name,
+              fallbackSearch: search,
+            )
+          : SourceCapability(
+              id: id,
+              name: name,
+              search: search,
+              metadata: false,
+              stream: false,
+              download: false,
+              lyrics: false,
+              login: 'none',
+              region: '',
+              rateLimit: '',
+              authorization: '',
+              notes: const [],
+            ),
+      status: rawStatus is Map
+          ? SourceStatus.fromJson(Map<String, dynamic>.from(rawStatus))
+          : const SourceStatus.unknown(),
+    );
+  }
+}
+
+class OnlineState {
+  const OnlineState({
+    required this.enabled,
+    required this.acceptedAt,
+    required this.notice,
+  });
+
+  const OnlineState.disabled() : enabled = false, acceptedAt = '', notice = '';
+
+  final bool enabled;
+  final String acceptedAt;
+  final String notice;
+
+  factory OnlineState.fromJson(Map<String, dynamic> json) => OnlineState(
+    enabled: json['enabled'] == true,
+    acceptedAt: '${json['acceptedAt'] ?? ''}',
+    notice: '${json['notice'] ?? ''}',
+  );
+}
+
+class SourceCatalog {
+  const SourceCatalog({required this.sources, required this.online});
+
+  final List<MusicSource> sources;
+  final OnlineState online;
+}
+
+class QualityOption {
+  const QualityOption({
+    required this.value,
+    required this.label,
+    required this.format,
+    required this.bitrate,
+    required this.vip,
+  });
+
+  final String value;
+  final String label;
+  final String format;
+  final int bitrate;
+  final bool vip;
+
+  String get displayLabel {
+    final parts = <String>[label.isEmpty ? value : label];
+    if (format.isNotEmpty) parts.add(format.toUpperCase());
+    if (bitrate > 0) parts.add('$bitrate kbps');
+    if (vip) parts.add('VIP');
+    return parts.join(' · ');
+  }
+
+  factory QualityOption.fromJson(Map<String, dynamic> json) => QualityOption(
+    value: '${json['value'] ?? 'auto'}',
+    label: '${json['label'] ?? ''}',
+    format: '${json['format'] ?? ''}',
+    bitrate: (json['bitrate'] as num?)?.toInt() ?? 0,
+    vip: json['vip'] == true,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'value': value,
+    'label': label,
+    'format': format,
+    'bitrate': bitrate,
+    'vip': vip,
+  };
+}
+
+class StreamInfo {
+  const StreamInfo({
+    required this.source,
+    required this.songId,
+    required this.quality,
+    required this.format,
+    required this.url,
+  });
+
+  final String source;
+  final String songId;
+  final String quality;
+  final String format;
+  final String url;
+
+  factory StreamInfo.fromJson(Map<String, dynamic> json) => StreamInfo(
+    source: '${json['source'] ?? ''}',
+    songId: '${json['songId'] ?? ''}',
+    quality: '${json['quality'] ?? ''}',
+    format: '${json['format'] ?? ''}',
+    url: '${json['url'] ?? ''}',
+  );
+}
+
+class DownloadJob {
+  const DownloadJob({
+    required this.id,
+    required this.source,
+    required this.songId,
+    required this.name,
+    required this.artist,
+    required this.album,
+    required this.quality,
+    required this.format,
+    required this.status,
+    required this.bytes,
+    required this.total,
+    required this.filePath,
+    required this.checksum,
+    required this.duplicate,
+    required this.duplicateOf,
+    required this.error,
+    required this.errorCode,
+    required this.resumable,
+  });
+
+  final String id;
+  final String source;
+  final String songId;
+  final String name;
+  final String artist;
+  final String album;
+  final String quality;
+  final String format;
+  final String status;
+  final int bytes;
+  final int total;
+  final String filePath;
+  final String checksum;
+  final bool duplicate;
+  final String duplicateOf;
+  final String error;
+  final String errorCode;
+  final bool resumable;
+
+  bool get isActive => status == 'queued' || status == 'downloading';
+  bool get isPaused => status == 'paused';
+  bool get isCompleted => status == 'completed';
+  bool get isFailed => status == 'failed';
+  bool get canPlay => isCompleted && filePath.isNotEmpty;
+
+  double get progress {
+    if (isCompleted) return 1;
+    if (total <= 0) return 0;
+    final value = bytes / total;
+    return value.clamp(0, 1).toDouble();
+  }
+
+  String get sizeLabel {
+    String formatBytes(int value) {
+      if (value < 1024) return '$value B';
+      if (value < 1024 * 1024) return '${(value / 1024).toStringAsFixed(0)} KB';
+      return '${(value / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+
+    if (total > 0) return '${formatBytes(bytes)} / ${formatBytes(total)}';
+    return formatBytes(bytes);
+  }
+
+  String get statusLabel => switch (status) {
+    'queued' => '排队中',
+    'downloading' =>
+      total > 0 ? '下载中 ${(progress * 100).toStringAsFixed(0)}%' : '下载中',
+    'paused' => '已暂停',
+    'completed' => duplicate ? '已完成（已去重）' : '已完成',
+    'failed' => '失败',
+    _ => status,
+  };
+
+  factory DownloadJob.fromJson(Map<String, dynamic> json) => DownloadJob(
+    id: '${json['id'] ?? ''}',
+    source: '${json['source'] ?? ''}',
+    songId: '${json['songId'] ?? ''}',
+    name: '${json['name'] ?? ''}',
+    artist: '${json['artist'] ?? ''}',
+    album: '${json['album'] ?? ''}',
+    quality: '${json['quality'] ?? ''}',
+    format: '${json['format'] ?? ''}',
+    status: '${json['status'] ?? ''}',
+    bytes: (json['bytes'] as num?)?.toInt() ?? 0,
+    total: (json['total'] as num?)?.toInt() ?? 0,
+    filePath: '${json['filePath'] ?? ''}',
+    checksum: '${json['checksum'] ?? ''}',
+    duplicate: json['duplicate'] == true,
+    duplicateOf: '${json['duplicateOf'] ?? ''}',
+    error: '${json['error'] ?? ''}',
+    errorCode: '${json['errorCode'] ?? ''}',
+    resumable: json['resumable'] == true,
+  );
+
+  LocalTrack toLocalTrack() => LocalTrack(
+    path: filePath,
+    title: name,
+    artist: artist,
+    album: album,
+    format: format,
+    size: bytes,
+    duration: 0,
+    favorite: false,
+  );
+}
+
+String onlineErrorText(String? code, [String? fallback]) {
+  return switch (code) {
+    'online_not_enabled' => '请先开启在线播放与下载，并同意使用说明。',
+    'terms_not_accepted' => '需要先同意在线使用说明。',
+    'login_required' => '该音源需要有效的登录 Cookie，请在音源设置中填写。',
+    'region_restricted' => '该曲目在当前地区不可用。',
+    'copyright_restricted' => '该曲目受版权限制，无法播放或下载。',
+    'vip_required' => '该曲目或音质需要会员权益，当前账号不可用。',
+    'provider_restricted' => '音源未返回可用流，可能需要登录、会员或受版权限制。',
+    'quality_unavailable' => '当前账号或该曲目不提供所选音质。',
+    'invalid_quality' => '该音源不支持所选音质。',
+    'capability_unsupported' => '该音源不支持此操作。',
+    'provider_unavailable' => '音源暂时不可用或请求超时，请稍后重试。',
+    'download_not_active' => '下载当前不在进行中。',
+    'download_not_paused' => '只有已暂停的下载可以继续。',
+    'download_not_resumable' => '该下载无法继续，请重新创建下载。',
+    'download_interrupted' => '应用重启导致下载中断，请重新创建下载。',
+    'download_not_found' => '下载记录不存在。',
+    _ =>
+      fallback != null && fallback.trim().isNotEmpty ? fallback : '操作失败，请稍后重试。',
+  };
 }
 
 class RemoteTrack {
@@ -112,6 +461,11 @@ class RemoteTrack {
     required this.album,
     required this.source,
     required this.duration,
+    this.ext = '',
+    this.cover = '',
+    this.link = '',
+    this.isVip = false,
+    this.raw = const {},
   });
 
   final String id;
@@ -120,6 +474,14 @@ class RemoteTrack {
   final String album;
   final String source;
   final int duration;
+  final String ext;
+  final String cover;
+  final String link;
+  final bool isVip;
+
+  /// Complete provider song JSON (including provider-specific `extra`) so no
+  /// provider metadata is silently dropped when requesting a stream/download.
+  final Map<String, dynamic> raw;
 
   factory RemoteTrack.fromJson(
     Map<String, dynamic> json, {
@@ -131,7 +493,22 @@ class RemoteTrack {
     album: '${json['album'] ?? ''}',
     source: '${json['source'] ?? fallbackSource}',
     duration: (json['duration'] as num?)?.toInt() ?? 0,
+    ext: '${json['ext'] ?? ''}',
+    cover: '${json['cover'] ?? ''}',
+    link: '${json['link'] ?? ''}',
+    isVip: json['is_vip'] == true,
+    raw: Map<String, dynamic>.from(json),
   );
+
+  Map<String, dynamic> toJson() => {
+    ...raw,
+    'id': id,
+    'name': name,
+    'artist': artist,
+    'album': album,
+    'source': source,
+    'duration': duration,
+  };
 }
 
 class PlaybackCacheInfo {

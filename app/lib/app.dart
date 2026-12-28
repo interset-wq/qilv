@@ -7,6 +7,7 @@ import 'core/assistant_controller.dart';
 import 'core/audio_handler.dart';
 import 'core/discovery_controller.dart';
 import 'core/library_controller.dart';
+import 'core/online_controller.dart';
 import 'core/player_controller.dart';
 import 'features/shell/app_shell.dart';
 import 'theme/app_theme.dart';
@@ -24,7 +25,16 @@ class QilvApp extends StatelessWidget {
       providers: [
         Provider<ApiClient>.value(value: api),
         ChangeNotifierProvider(create: (_) => LibraryController(api)..load()),
-        ChangeNotifierProvider(create: (_) => DiscoveryController(api)..load()),
+        ChangeNotifierProvider(create: (_) => OnlineController(api)..load()),
+        ChangeNotifierProvider(
+          create: (context) {
+            final online = context.read<OnlineController>();
+            return DiscoveryController(
+              api,
+              credentials: () => online.nonEmptyCredentials,
+            )..load();
+          },
+        ),
         ChangeNotifierProvider(create: (_) => AssistantController(api)..load()),
         ChangeNotifierProvider(
           create: (_) =>

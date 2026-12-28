@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../core/discovery_controller.dart';
 import '../../core/models.dart';
+import '../../core/online_controller.dart';
+import 'online_dialogs.dart';
+import 'remote_track_sheet.dart';
 
 class DiscoverPage extends StatefulWidget {
   const DiscoverPage({super.key});
@@ -22,8 +25,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<DiscoveryController>(
-      builder: (context, discovery, _) => Padding(
+    return Consumer2<DiscoveryController, OnlineController>(
+      builder: (context, discovery, online, _) => Padding(
         padding: EdgeInsets.fromLTRB(
           MediaQuery.sizeOf(context).width > 900 ? 36 : 20,
           28,
@@ -33,23 +36,100 @@ class _DiscoverPageState extends State<DiscoverPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('去外面的曲库找找', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 6),
-            Text(
-              '跨源搜索由 music-lib 提供。搜索结果会保留各音源自己的顺序和信息。',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '去外面的曲库找找',
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '跨源搜索由 music-lib 提供，搜索结果会保留各音源自己的顺序、元数据和错误。',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: '在线与音源设置',
+                  onPressed: () => showSourceSettingsSheet(context),
+                  icon: const Icon(Icons.cloud_outlined),
+                ),
+              ],
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 12),
+            _onlineBanner(context, online),
+            const SizedBox(height: 14),
             _searchBox(context, discovery),
             const SizedBox(height: 12),
-            _sources(context, discovery),
+            _sources(context, discovery, online),
             if (discovery.error != null) _error(context, discovery.error!),
+            if (online.error != null && !online.online.enabled)
+              _error(context, online.error!),
             const SizedBox(height: 14),
             Expanded(child: _results(context, discovery)),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _onlineBanner(BuildContext context, OnlineController online) {
+    final theme = Theme.of(context);
+    if (online.online.enabled) {
+      return Row(
+        children: [
+          Icon(
+            Icons.verified_user_outlined,
+            size: 17,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '在线播放与下载已开启；仅用于你有权访问的内容。',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => showSourceSettingsSheet(context),
+            child: const Text('管理音源'),
+          ),
+        ],
+      );
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer.withValues(alpha: .55),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lock_outline_rounded, size: 19),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '在线播放、歌词与下载未开启；开启前需阅读并同意使用说明。搜索仍可使用。',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.tonal(
+            onPressed: () => showOnlineConsentDialog(context, online),
+            child: const Text('查看说明'),
+          ),
+        ],
       ),
     );
   }
@@ -78,13 +158,20 @@ class _DiscoverPageState extends State<DiscoverPage> {
     );
   }
 
-  Widget _sources(BuildContext context, DiscoveryController discovery) {
-    if (discovery.sources.isEmpty) return const SizedBox.shrink();
+  Widget _sources(
+    BuildContext context,
+    DiscoveryController discovery,
+    OnlineController online,
+  ) {
+    final sources = online.sources.isNotEmpty
+        ? online.sources.where((source) => source.search).toList()
+        : discovery.sources;
+    if (sources.isEmpty) return const SizedBox.shrink();
     return Wrap(
       spacing: 8,
       runSpacing: 4,
       children: [
-        for (final source in discovery.sources)
+        for (final source in sources)
           FilterChip(
             label: Text(source.name),
             selected: discovery.selectedSourceIds.contains(source.id),
@@ -130,14 +217,16 @@ class _DiscoverPageState extends State<DiscoverPage> {
               children: [
                 Text(group.name, style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(width: 8),
-                Text(
-                  group.error.isNotEmpty
-                      ? group.error
-                      : '${group.tracks.length} 首',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: group.error.isNotEmpty
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                Expanded(
+                  child: Text(
+                    group.error.isNotEmpty
+                        ? group.error
+                        : '${group.tracks.length} 首',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: group.error.isNotEmpty
+                          ? Theme.of(context).colorScheme.error
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],
@@ -153,6 +242,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
   }
 
   Widget _remoteTrack(BuildContext context, RemoteTrack track) {
+    final theme = Theme.of(context);
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
       leading: Container(
@@ -160,7 +250,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         height: 40,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.secondaryContainer,
+          color: theme.colorScheme.secondaryContainer,
           borderRadius: BorderRadius.circular(11),
         ),
         child: const Icon(Icons.music_note_rounded, size: 19),
@@ -174,34 +264,28 @@ class _DiscoverPageState extends State<DiscoverPage> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: const Icon(Icons.open_in_new_rounded, size: 17),
-      onTap: () => _showInfo(context, track),
-    );
-  }
-
-  void _showInfo(BuildContext context, RemoteTrack track) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 26),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(track.name, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
-              Text('${track.artist} · ${track.album}'.trim()),
-              const SizedBox(height: 16),
-              Text(
-                '来源：${track.source}。此版本用于发现与筛选结果；播放和下载能力将按音源授权及可用接口逐步接入。',
-                style: Theme.of(context).textTheme.bodySmall,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (track.isVip)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.tertiaryContainer,
+                borderRadius: BorderRadius.circular(6),
               ),
-            ],
-          ),
-        ),
+              child: Text(
+                'VIP',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onTertiaryContainer,
+                ),
+              ),
+            ),
+          const SizedBox(width: 4),
+          const Icon(Icons.more_horiz_rounded, size: 19),
+        ],
       ),
+      onTap: () => showRemoteTrackSheet(context, track),
     );
   }
 }

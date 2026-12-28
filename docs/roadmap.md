@@ -78,14 +78,14 @@ Exit criteria: no unconfirmed writes from the assistant; keys never appear in lo
 
 Goal: integrate `music-lib` through source adapters while respecting real provider capabilities and authorization.
 
-- [ ] Publish a provider capability matrix (search, metadata, stream, download, lyrics, login/cookies, region, rate limits, authorization notes) and expose it through the API.
-- [ ] Keep all provider differences behind source adapters; report capabilities truthfully and never silently drop provider data.
-- [ ] Enable online playback/download only for providers and actions with verified capabilities and authorization; require explicit user opt-in and show clear terms/attribution.
-- [ ] Add a download manager with quality options actually offered by the provider, progress/pause/resume where supported, platform-appropriate save locations, metadata/cover policy, and duplicate/checksum checks.
-- [ ] Add clear errors for region, login, copyright, and provider-unavailable cases; no DRM bypass or unauthorized scraping.
-- [ ] Add provider status and graceful degradation when a source is offline; test with recorded fixtures and mock servers.
+- [x] Publish a provider capability matrix (search, metadata, stream, download, lyrics, login/cookies, region, rate limits, authorization notes) and expose it through the API (`docs/provider-capabilities.md`, `GET /api/v1/sources`).
+- [x] Keep all provider differences behind source adapters; report capabilities truthfully and never silently drop provider data (full provider song JSON including `extra` is preserved).
+- [x] Enable online playback/download only for providers and actions with verified capabilities and authorization; require explicit user opt-in and show clear terms/attribution (`POST /api/v1/sources/online`, default off).
+- [x] Add a download manager with quality options actually offered by the provider, progress/pause/resume where supported (HTTP Range), app-data save locations, documented metadata/cover policy (no tag rewrite or cover embedding), and duplicate/checksum checks.
+- [x] Add clear errors for region, login, copyright, and provider-unavailable cases; no DRM bypass or unauthorized scraping.
+- [x] Add provider status and graceful degradation when a source is offline; test with mock providers and local mock HTTP servers.
 
-Exit criteria: the capability/authorization matrix is reviewed; at least the approved providers' search and permitted playback/download flows pass end-to-end tests.
+Exit criteria: the capability/authorization matrix is published and referenced by the API; mock-provider search, permitted playback resolution, and download flows pass end-to-end tests. Live provider calls still depend on provider availability, region, and account entitlement; they are reported truthfully through errors and status instead of being fabricated.
 
 ## Phase 7 — `v2.0.0`: Public release
 

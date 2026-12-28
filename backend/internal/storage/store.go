@@ -12,11 +12,13 @@ import (
 )
 
 type Store struct {
-	db *sql.DB
+	db  *sql.DB
+	dir string
 }
 
 func Open(path string) (*Store, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, fmt.Errorf("create data directory: %w", err)
 	}
 	db, err := sql.Open(sqliteDriverName, path)
@@ -24,7 +26,7 @@ func Open(path string) (*Store, error) {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	db.SetMaxOpenConns(1)
-	store := &Store{db: db}
+	store := &Store{db: db, dir: dir}
 	if err := store.migrate(context.Background()); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -34,6 +36,30 @@ func Open(path string) (*Store, error) {
 
 func (s *Store) Close() error {
 	return s.db.Close()
+}
+
+// DataDir returns the directory that holds the database and app data files.
+func (s *Store) DataDir() string {
+	return s.dir
+}
+
+// Setting reads a persisted key/value setting. Missing keys return an empty
+// value and no error.
+func (s *Store) Setting(ctx context.Context, key string) (string, error) {
+	var value string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return value, err
+}
+
+// SetSetting stores or replaces a persisted key/value setting.
+func (s *Store) SetSetting(ctx context.Context, key, value string) error {
+	_, err := s.db.ExecContext(ctx, `
+INSERT INTO settings(key, value) VALUES(?, ?)
+ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
+	return err
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -65,6 +91,10 @@ CREATE TABLE IF NOT EXISTS playlist_tracks (
   track_path TEXT NOT NULL REFERENCES tracks(path) ON DELETE CASCADE,
   position INTEGER NOT NULL,
   PRIMARY KEY (playlist_id, track_path)
+);
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
 );
 `
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {

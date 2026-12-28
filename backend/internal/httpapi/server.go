@@ -7,9 +7,11 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"path/filepath"
 	"time"
 
 	"github.com/interset-wq/qilv/backend/internal/assistant"
+	"github.com/interset-wq/qilv/backend/internal/downloads"
 	"github.com/interset-wq/qilv/backend/internal/library"
 	"github.com/interset-wq/qilv/backend/internal/sources"
 	"github.com/interset-wq/qilv/backend/internal/storage"
@@ -17,18 +19,18 @@ import (
 )
 
 type Server struct {
-	store     *storage.Store
-	scanner   *library.Scanner
-	sources   *sources.Service
-	assistant *assistant.Service
-	token     string
+	store        *storage.Store
+	scanner      *library.Scanner
+	sources      *sources.Service
+	assistant    *assistant.Service
+	downloads    *downloads.Manager
+	downloadsErr error
+	token        string
 }
 
 func NewServer(store *storage.Store, token string) *Server {
-	return &Server{
-		store: store, scanner: library.NewScanner(store), sources: sources.NewService(),
-		assistant: assistant.NewService(store), token: token,
-	}
+	return NewServerWithServices(store, token, library.NewScanner(store),
+		sources.NewService(), assistant.NewService(store))
 }
 
 func NewServerWithServices(
@@ -38,9 +40,11 @@ func NewServerWithServices(
 	sourceService *sources.Service,
 	assistantService *assistant.Service,
 ) *Server {
+	downloadManager, downloadErr := downloads.NewManager(filepath.Join(store.DataDir(), "downloads"))
 	return &Server{
 		store: store, scanner: scanner, sources: sourceService,
-		assistant: assistantService, token: token,
+		assistant: assistantService, downloads: downloadManager,
+		downloadsErr: downloadErr, token: token,
 	}
 }
 
@@ -67,7 +71,17 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/backup", s.exportBackup)
 	mux.HandleFunc("POST /api/v1/backup", s.importBackup)
 	mux.HandleFunc("GET /api/v1/sources", s.sourceList)
+	mux.HandleFunc("POST /api/v1/sources/online", s.setOnline)
+	mux.HandleFunc("POST /api/v1/sources/qualities", s.sourceQualities)
+	mux.HandleFunc("POST /api/v1/sources/stream", s.sourceStream)
+	mux.HandleFunc("POST /api/v1/sources/lyrics", s.sourceLyrics)
 	mux.HandleFunc("POST /api/v1/search", s.search)
+	mux.HandleFunc("GET /api/v1/downloads", s.listDownloads)
+	mux.HandleFunc("POST /api/v1/downloads", s.createDownload)
+	mux.HandleFunc("GET /api/v1/downloads/{id}", s.getDownload)
+	mux.HandleFunc("POST /api/v1/downloads/{id}/pause", s.pauseDownload)
+	mux.HandleFunc("POST /api/v1/downloads/{id}/resume", s.resumeDownload)
+	mux.HandleFunc("DELETE /api/v1/downloads/{id}", s.deleteDownload)
 	mux.HandleFunc("POST /api/v1/assistant/chat", s.chat)
 	mux.HandleFunc("POST /api/v1/assistant/chat/stream", s.chatStream)
 	return s.securityHeaders(s.authenticate(mux))
@@ -110,10 +124,6 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, summary)
-}
-
-func (s *Server) sourceList(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"sources": s.sources.Sources()})
 }
 
 func (s *Server) logRequest(next http.Handler) http.Handler {

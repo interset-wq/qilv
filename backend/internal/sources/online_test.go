@@ -1,0 +1,184 @@
+package sources
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/guohuiyuan/music-lib/model"
+)
+
+type fakeProvider struct {
+	search    func(query, cookie string) ([]model.Song, error)
+	qualities func(cookie string) ([]model.AudioQualityOption, error)
+	stream    func(song *model.Song, quality, cookie string) (string, error)
+	lyrics    func(song *model.Song, cookie string) (string, error)
+}
+
+func (f fakeProvider) Search(query, cookie string) ([]model.Song, error) {
+	if f.search == nil {
+		return nil, errors.New("search not configured")
+	}
+	return f.search(query, cookie)
+}
+
+func (f fakeProvider) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	if f.qualities == nil {
+		return nil, errors.New("qualities not configured")
+	}
+	return f.qualities(cookie)
+}
+
+func (f fakeProvider) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	if f.stream == nil {
+		return "", errors.New("stream not configured")
+	}
+	return f.stream(song, quality, cookie)
+}
+
+func (f fakeProvider) Lyrics(song *model.Song, cookie string) (string, error) {
+	if f.lyrics == nil {
+		return "", errors.New("lyrics not configured")
+	}
+	return f.lyrics(song, cookie)
+}
+
+func fullCapability(id, name string) *Capability {
+	return &Capability{
+		ID: id, Name: name, Search: true, Metadata: true, Stream: true,
+		Download: true, Lyrics: true, Login: "cookie-optional",
+		Authorization: authorizationNote,
+	}
+}
+
+func TestCapabilityMatrixListsTruthfulProviderRequirements(t *testing.T) {
+	catalog := NewService().Catalog()
+	if len(catalog) != 4 {
+		t.Fatalf("catalog length = %d, want 4", len(catalog))
+	}
+	byID := map[string]SourceInfo{}
+	for _, info := range catalog {
+		byID[info.ID] = info
+		if !info.Capabilities.Search || !info.Capabilities.Stream || !info.Capabilities.Download || !info.Capabilities.Lyrics {
+			t.Fatalf("source %s is missing expected capabilities: %#v", info.ID, info.Capabilities)
+		}
+		if info.Capabilities.Authorization == "" || info.Capabilities.Login == "" || info.Capabilities.Region == "" {
+			t.Fatalf("source %s is missing authorization notes: %#v", info.ID, info.Capabilities)
+		}
+		if info.Status.State != "unknown" {
+			t.Fatalf("source %s initial status = %q", info.ID, info.Status.State)
+		}
+	}
+	if byID["qq"].Capabilities.Login != "cookie-required-for-stream" {
+		t.Fatalf("qq login requirement = %q", byID["qq"].Capabilities.Login)
+	}
+	if !strings.Contains(OnlineNotice, "DRM") {
+		t.Fatalf("online notice should mention DRM policy: %q", OnlineNotice)
+	}
+}
+
+func TestSearchWithCredentialsTracksStatusAndPartialFailures(t *testing.T) {
+	var seenCookie string
+	service := NewWithSources([]Source{
+		{ID: "good", Name: "Good", Provider: fakeProvider{search: func(query, cookie string) ([]model.Song, error) {
+			seenCookie = cookie
+			return []model.Song{{ID: "a", Source: "good"}, {ID: "b", Source: "good"}}, nil
+		}}, Capabilities: fullCapability("good", "Good")},
+		{ID: "bad", Name: "Bad", Provider: fakeProvider{search: func(query, cookie string) ([]model.Song, error) {
+			return nil, errors.New("provider offline")
+		}}, Capabilities: fullCapability("bad", "Bad")},
+	})
+	result := service.SearchWithCredentials(context.Background(), "query", nil, map[string]string{"good": "session=abc"})
+	if result.Total != 2 || len(result.Groups) != 2 {
+		t.Fatalf("unexpected search result: %#v", result)
+	}
+	if seenCookie != "session=abc" {
+		t.Fatalf("provider cookie = %q", seenCookie)
+	}
+	if result.Groups[0].Error != "" || result.Groups[1].Error != "provider offline" {
+		t.Fatalf("group errors = %#v", result.Groups)
+	}
+	statuses := map[string]SourceStatus{}
+	for _, info := range service.Catalog() {
+		statuses[info.ID] = info.Status
+	}
+	if statuses["good"].State != "online" {
+		t.Fatalf("good status = %#v", statuses["good"])
+	}
+	if statuses["bad"].State != "offline" || statuses["bad"].LastError == "" {
+		t.Fatalf("bad status = %#v", statuses["bad"])
+	}
+}
+
+func TestStreamQualitiesAndLyricsUseAdapterWithoutSilentDowngrade(t *testing.T) {
+	var qualitySeen, cookieSeen string
+	provider := fakeProvider{
+		qualities: func(cookie string) ([]model.AudioQualityOption, error) {
+			cookieSeen = cookie
+			return []model.AudioQualityOption{{Value: model.AudioQualityHigh, Label: "High", Format: "mp3", Bitrate: 320}}, nil
+		},
+		stream: func(song *model.Song, quality, cookie string) (string, error) {
+			qualitySeen = quality
+			cookieSeen = cookie
+			song.Ext = "flac"
+			return "https://provider.example/stream", nil
+		},
+		lyrics: func(song *model.Song, cookie string) (string, error) {
+			cookieSeen = cookie
+			return "[00:00]line", nil
+		},
+	}
+	service := NewWithSources([]Source{
+		{ID: "mock", Name: "Mock", Provider: provider, Capabilities: fullCapability("mock", "Mock")},
+		{ID: "nos", Name: "No Stream", Capabilities: &Capability{ID: "nos", Name: "No Stream", Search: true}},
+	})
+	ctx := context.Background()
+	options, err := service.Qualities(ctx, "mock", "c=1")
+	if err != nil || len(options) != 1 || options[0].Value != model.AudioQualityHigh {
+		t.Fatalf("qualities = %#v, err = %v", options, err)
+	}
+	result, err := service.Stream(ctx, "mock", model.Song{ID: "s1", Name: "Song", Source: "mock"}, "high", "c=2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if qualitySeen != "high" || cookieSeen != "c=2" || result.URL != "https://provider.example/stream" || result.Format != "flac" {
+		t.Fatalf("stream result = %#v, quality = %q, cookie = %q", result, qualitySeen, cookieSeen)
+	}
+	if _, err := service.Stream(ctx, "mock", model.Song{ID: "s1", Source: "mock"}, "bogus", ""); !errors.Is(err, ErrInvalidQuality) {
+		t.Fatalf("invalid quality err = %v", err)
+	}
+	if _, err := service.Stream(ctx, "nos", model.Song{ID: "s1", Source: "nos"}, "auto", ""); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("unsupported stream err = %v", err)
+	}
+	lyrics, err := service.Lyrics(ctx, "mock", model.Song{ID: "s1", Source: "mock"}, "c=3")
+	if err != nil || lyrics != "[00:00]line" || cookieSeen != "c=3" {
+		t.Fatalf("lyrics = %q, cookie = %q, err = %v", lyrics, cookieSeen, err)
+	}
+}
+
+func TestClassifyErrorCoversProviderFailures(t *testing.T) {
+	cases := []struct {
+		err  error
+		code string
+	}{
+		{ErrOnlineDisabled, "online_not_enabled"},
+		{ErrTermsNotAccepted, "terms_not_accepted"},
+		{ErrLoginRequired, "login_required"},
+		{ErrUnsupported, "capability_unsupported"},
+		{ErrInvalidQuality, "invalid_quality"},
+		{errors.New("download url not found (might be vip or copyright restricted)"), "provider_restricted"},
+		{errors.New("copyright restricted track"), "copyright_restricted"},
+		{errors.New("not available in your region"), "region_restricted"},
+		{errors.New("vip required for this quality"), "vip_required"},
+		{errors.New("qq returned 128 instead of 320 bitrate"), "quality_unavailable"},
+		{errors.New("dial tcp: connection refused"), "provider_unavailable"},
+		{context.Canceled, "provider_unavailable"},
+	}
+	for _, tc := range cases {
+		code, message := ClassifyError(tc.err)
+		if code != tc.code || message == "" {
+			t.Errorf("ClassifyError(%v) = %q, %q; want %q", tc.err, code, message, tc.code)
+		}
+	}
+}

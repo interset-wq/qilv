@@ -1,0 +1,207 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'api_client.dart';
+import 'models.dart';
+
+/// Coordinates provider catalog, opt-in consent, per-source cookies, and the
+/// online download queue. Provider cookies live only in OS secure storage and
+/// are forwarded per request; they are never persisted by the Go core.
+class OnlineController extends ChangeNotifier {
+  OnlineController(this._api);
+
+  final ApiClient _api;
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+
+  List<MusicSource> sources = const [];
+  OnlineState online = const OnlineState.disabled();
+  List<DownloadJob> downloads = const [];
+  final Map<String, String> _cookies = {};
+  bool loading = false;
+  String? error;
+  Timer? _pollTimer;
+  bool _refreshing = false;
+
+  MusicSource? sourceById(String id) {
+    for (final source in sources) {
+      if (source.id == id) return source;
+    }
+    return null;
+  }
+
+  String cookieFor(String sourceId) => _cookies[sourceId] ?? '';
+
+  Map<String, String> get nonEmptyCredentials => {
+    for (final entry in _cookies.entries)
+      if (entry.value.trim().isNotEmpty) entry.key: entry.value.trim(),
+  };
+
+  Future<void> load() async {
+    loading = true;
+    error = null;
+    notifyListeners();
+    try {
+      final catalog = await _api.sourceCatalog();
+      sources = catalog.sources;
+      online = catalog.online;
+      await _loadCookies();
+      downloads = await _api.downloads();
+      _syncPolling();
+    } on ApiException catch (exception) {
+      error = exception.friendlyMessage;
+    } catch (exception) {
+      error = '$exception';
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _loadCookies() async {
+    try {
+      for (final source in sources) {
+        final value = await _secureStorage.read(
+          key: 'online.cookie.${source.id}',
+        );
+        if (value != null && value.trim().isNotEmpty) {
+          _cookies[source.id] = value.trim();
+        }
+      }
+    } catch (_) {
+      // Secure storage failures should not block catalog loading.
+    }
+  }
+
+  Future<void> refreshSources() async {
+    try {
+      final catalog = await _api.sourceCatalog();
+      sources = catalog.sources;
+      online = catalog.online;
+      error = null;
+    } on ApiException catch (exception) {
+      error = exception.friendlyMessage;
+    }
+    notifyListeners();
+  }
+
+  Future<void> refreshDownloads() async {
+    if (_refreshing) return;
+    _refreshing = true;
+    try {
+      downloads = await _api.downloads();
+      error = null;
+    } on ApiException catch (exception) {
+      error = exception.friendlyMessage;
+    } finally {
+      _refreshing = false;
+      _syncPolling();
+      notifyListeners();
+    }
+  }
+
+  void _syncPolling() {
+    final hasActive = downloads.any((job) => job.isActive);
+    if (hasActive && _pollTimer == null) {
+      _pollTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        unawaited(refreshDownloads());
+      });
+    } else if (!hasActive && _pollTimer != null) {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+    }
+  }
+
+  Future<bool> enableOnline() async {
+    try {
+      online = await _api.setOnlineEnabled(enabled: true, accepted: true);
+      error = null;
+      notifyListeners();
+      return true;
+    } on ApiException catch (exception) {
+      error = exception.friendlyMessage;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> disableOnline() async {
+    try {
+      online = await _api.setOnlineEnabled(enabled: false);
+      error = null;
+    } on ApiException catch (exception) {
+      error = exception.friendlyMessage;
+    }
+    notifyListeners();
+  }
+
+  Future<void> saveCookie(String sourceId, String value) async {
+    final trimmed = value.trim();
+    try {
+      if (trimmed.isEmpty) {
+        _cookies.remove(sourceId);
+        await _secureStorage.delete(key: 'online.cookie.$sourceId');
+      } else {
+        _cookies[sourceId] = trimmed;
+        await _secureStorage.write(
+          key: 'online.cookie.$sourceId',
+          value: trimmed,
+        );
+      }
+      error = null;
+    } catch (exception) {
+      error = '无法保存 Cookie：$exception';
+    }
+    notifyListeners();
+  }
+
+  Future<List<QualityOption>> fetchQualities(String sourceId) =>
+      _api.sourceQualities(sourceId, cookie: cookieFor(sourceId));
+
+  Future<StreamInfo> resolveStream(RemoteTrack track, String quality) =>
+      _api.resolveStream(
+        source: track.source,
+        track: track,
+        quality: quality,
+        cookie: cookieFor(track.source),
+      );
+
+  Future<String> fetchLyrics(RemoteTrack track) => _api.fetchSourceLyrics(
+    source: track.source,
+    track: track,
+    cookie: cookieFor(track.source),
+  );
+
+  Future<DownloadJob> startDownload(RemoteTrack track, String quality) async {
+    final job = await _api.createDownload(
+      source: track.source,
+      track: track,
+      quality: quality,
+      cookie: cookieFor(track.source),
+    );
+    await refreshDownloads();
+    return job;
+  }
+
+  Future<void> pauseDownload(String id) async {
+    await _api.pauseDownload(id);
+    await refreshDownloads();
+  }
+
+  Future<void> resumeDownload(String id) async {
+    await _api.resumeDownload(id);
+    await refreshDownloads();
+  }
+
+  Future<void> removeDownload(String id) async {
+    await _api.deleteDownload(id);
+    await refreshDownloads();
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+}

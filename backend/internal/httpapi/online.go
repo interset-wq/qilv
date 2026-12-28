@@ -1,0 +1,194 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/guohuiyuan/music-lib/model"
+	"github.com/interset-wq/qilv/backend/internal/sources"
+)
+
+const (
+	settingOnlineEnabled    = "online.enabled"
+	settingOnlineAcceptedAt = "online.acceptedAt"
+)
+
+type onlineState struct {
+	Enabled    bool   `json:"enabled"`
+	AcceptedAt string `json:"acceptedAt,omitempty"`
+	Notice     string `json:"notice"`
+}
+
+func (s *Server) onlineState(ctx context.Context) (onlineState, error) {
+	enabled, err := s.store.Setting(ctx, settingOnlineEnabled)
+	if err != nil {
+		return onlineState{}, err
+	}
+	acceptedAt, err := s.store.Setting(ctx, settingOnlineAcceptedAt)
+	if err != nil {
+		return onlineState{}, err
+	}
+	return onlineState{
+		Enabled:    enabled == "true",
+		AcceptedAt: acceptedAt,
+		Notice:     sources.OnlineNotice,
+	}, nil
+}
+
+func (s *Server) requireOnline(ctx context.Context) error {
+	state, err := s.onlineState(ctx)
+	if err != nil {
+		return err
+	}
+	if !state.Enabled {
+		return sources.ErrOnlineDisabled
+	}
+	return nil
+}
+
+func (s *Server) sourceList(w http.ResponseWriter, r *http.Request) {
+	state, err := s.onlineState(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"sources": s.sources.Catalog(),
+		"online":  state,
+	})
+}
+
+func (s *Server) setOnline(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Enabled  bool `json:"enabled"`
+		Accepted bool `json:"accepted"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	if request.Enabled {
+		if !request.Accepted {
+			writeSourceError(w, sources.ErrTermsNotAccepted)
+			return
+		}
+		if err := s.store.SetSetting(r.Context(), settingOnlineEnabled, "true"); err != nil {
+			writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+			return
+		}
+		if err := s.store.SetSetting(r.Context(), settingOnlineAcceptedAt, time.Now().UTC().Format(time.RFC3339)); err != nil {
+			writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+			return
+		}
+	} else {
+		if err := s.store.SetSetting(r.Context(), settingOnlineEnabled, "false"); err != nil {
+			writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+			return
+		}
+		if err := s.store.SetSetting(r.Context(), settingOnlineAcceptedAt, ""); err != nil {
+			writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+			return
+		}
+	}
+	state, err := s.onlineState(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, state)
+}
+
+type onlineSongRequest struct {
+	Source  string     `json:"source"`
+	Song    model.Song `json:"song"`
+	Quality string     `json:"quality"`
+	Cookie  string     `json:"cookie"`
+}
+
+func (s *Server) sourceQualities(w http.ResponseWriter, r *http.Request) {
+	if err := s.requireOnline(r.Context()); err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	var request struct {
+		Source string `json:"source"`
+		Cookie string `json:"cookie"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+	defer cancel()
+	options, err := s.sources.Qualities(ctx, request.Source, strings.TrimSpace(request.Cookie))
+	if err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"source": request.Source, "options": options})
+}
+
+func (s *Server) sourceStream(w http.ResponseWriter, r *http.Request) {
+	if err := s.requireOnline(r.Context()); err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	var request onlineSongRequest
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	result, err := s.sources.Stream(ctx, request.Source, request.Song, request.Quality, strings.TrimSpace(request.Cookie))
+	if err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) sourceLyrics(w http.ResponseWriter, r *http.Request) {
+	if err := s.requireOnline(r.Context()); err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	var request onlineSongRequest
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	lyrics, err := s.sources.Lyrics(ctx, request.Source, request.Song, strings.TrimSpace(request.Cookie))
+	if err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"lyrics": lyrics})
+}
+
+func writeSourceError(w http.ResponseWriter, err error) {
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		writeError(w, http.StatusGatewayTimeout, "provider_unavailable", "The provider request timed out. Try again later.")
+		return
+	}
+	code, message := sources.ClassifyError(err)
+	status := http.StatusBadGateway
+	switch code {
+	case "online_not_enabled", "login_required", "vip_required", "provider_restricted":
+		status = http.StatusForbidden
+	case "terms_not_accepted", "capability_unsupported", "invalid_quality", "quality_unavailable":
+		status = http.StatusUnprocessableEntity
+	case "source_not_found":
+		status = http.StatusNotFound
+	case "copyright_restricted", "region_restricted":
+		status = http.StatusUnavailableForLegalReasons
+	case "provider_unavailable", "provider_error":
+		status = http.StatusBadGateway
+	}
+	writeError(w, status, code, message)
+}

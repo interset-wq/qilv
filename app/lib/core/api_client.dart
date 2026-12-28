@@ -6,13 +6,18 @@ import 'package:http/http.dart' as http;
 import 'models.dart';
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.status = 0});
+  const ApiException(this.message, {this.status = 0, this.code = ''});
 
   final String message;
   final int status;
+  final String code;
 
   @override
   String toString() => message;
+
+  /// Returns a user-facing message that prefers known API error codes.
+  String get friendlyMessage =>
+      code.isEmpty ? message : onlineErrorText(code, message);
 }
 
 class ApiClient {
@@ -143,21 +148,137 @@ class ApiClient {
   Future<String> exportPlaylistM3u(int playlistId) =>
       _requestText('/api/v1/playlists/$playlistId/export?format=m3u');
 
-  Future<List<MusicSource>> sources() async {
+  Future<List<MusicSource>> sources() async =>
+      (await sourceCatalog()).sources.where((source) => source.search).toList();
+
+  Future<SourceCatalog> sourceCatalog() async {
     final data = await _request('GET', '/api/v1/sources');
-    return _list(
-      data,
-      'sources',
-    ).map(MusicSource.fromJson).where((source) => source.search).toList();
+    final rawOnline = data['online'];
+    return SourceCatalog(
+      sources: _list(data, 'sources').map(MusicSource.fromJson).toList(),
+      online: rawOnline is Map
+          ? OnlineState.fromJson(Map<String, dynamic>.from(rawOnline))
+          : const OnlineState.disabled(),
+    );
+  }
+
+  Future<OnlineState> setOnlineEnabled({
+    required bool enabled,
+    bool accepted = false,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/online',
+      body: {'enabled': enabled, 'accepted': accepted},
+    );
+    return OnlineState.fromJson(data);
+  }
+
+  Future<List<QualityOption>> sourceQualities(
+    String source, {
+    String cookie = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/qualities',
+      body: {'source': source, if (cookie.trim().isNotEmpty) 'cookie': cookie},
+      timeout: const Duration(seconds: 50),
+    );
+    final raw = data['options'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((item) => QualityOption.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  Future<StreamInfo> resolveStream({
+    required String source,
+    required RemoteTrack track,
+    required String quality,
+    String cookie = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/stream',
+      body: {
+        'source': source,
+        'song': track.toJson(),
+        'quality': quality,
+        if (cookie.trim().isNotEmpty) 'cookie': cookie,
+      },
+      timeout: const Duration(seconds: 35),
+    );
+    return StreamInfo.fromJson(data);
+  }
+
+  Future<String> fetchSourceLyrics({
+    required String source,
+    required RemoteTrack track,
+    String cookie = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/lyrics',
+      body: {
+        'source': source,
+        'song': track.toJson(),
+        if (cookie.trim().isNotEmpty) 'cookie': cookie,
+      },
+      timeout: const Duration(seconds: 35),
+    );
+    return '${data['lyrics'] ?? ''}';
+  }
+
+  Future<List<DownloadJob>> downloads() async {
+    final data = await _request('GET', '/api/v1/downloads');
+    return _list(data, 'downloads').map(DownloadJob.fromJson).toList();
+  }
+
+  Future<DownloadJob> createDownload({
+    required String source,
+    required RemoteTrack track,
+    required String quality,
+    String cookie = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/downloads',
+      body: {
+        'source': source,
+        'song': track.toJson(),
+        'quality': quality,
+        if (cookie.trim().isNotEmpty) 'cookie': cookie,
+      },
+      timeout: const Duration(seconds: 40),
+    );
+    return DownloadJob.fromJson(data);
+  }
+
+  Future<DownloadJob> pauseDownload(String id) async => DownloadJob.fromJson(
+    await _request('POST', '/api/v1/downloads/$id/pause'),
+  );
+
+  Future<DownloadJob> resumeDownload(String id) async => DownloadJob.fromJson(
+    await _request('POST', '/api/v1/downloads/$id/resume'),
+  );
+
+  Future<void> deleteDownload(String id) async {
+    await _request('DELETE', '/api/v1/downloads/$id');
   }
 
   Future<Map<String, dynamic>> searchOnline(
     String query,
-    List<String> sourceIds,
-  ) async => _request(
+    List<String> sourceIds, {
+    Map<String, String> credentials = const {},
+  }) async => _request(
     'POST',
     '/api/v1/search',
-    body: {'query': query, 'sources': sourceIds},
+    body: {
+      'query': query,
+      'sources': sourceIds,
+      if (credentials.isNotEmpty) 'credentials': credentials,
+    },
     timeout: const Duration(seconds: 25),
   );
 
@@ -219,14 +340,22 @@ class ApiClient {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final body = await response.stream.bytesToString();
         String message = '请求失败 (${response.statusCode})';
+        String errorCode = '';
         try {
           final decoded = jsonDecode(body);
           final error = decoded is Map ? decoded['error'] : null;
           if (error is Map && error['message'] is String) {
             message = error['message'] as String;
           }
+          if (error is Map && error['code'] is String) {
+            errorCode = error['code'] as String;
+          }
         } catch (_) {}
-        throw ApiException(message, status: response.statusCode);
+        throw ApiException(
+          message,
+          status: response.statusCode,
+          code: errorCode,
+        );
       }
       final lines = response.stream
           .transform(utf8.decoder)
@@ -278,6 +407,8 @@ class ApiClient {
         response = await _client
             .post(uri, headers: headers, body: jsonEncode(body))
             .timeout(timeout);
+      } else if (method == 'DELETE') {
+        response = await _client.delete(uri, headers: headers).timeout(timeout);
       } else {
         response = await _client.get(uri, headers: headers).timeout(timeout);
       }
@@ -295,9 +426,13 @@ class ApiClient {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final error = decoded is Map ? decoded['error'] : null;
       final message = error is Map ? error['message'] : error;
+      final code = error is Map && error['code'] is String
+          ? error['code'] as String
+          : '';
       throw ApiException(
         message is String ? message : '请求失败 (${response.statusCode})',
         status: response.statusCode,
+        code: code,
       );
     }
     if (decoded is Map<String, dynamic>) return decoded;
@@ -316,14 +451,18 @@ class ApiClient {
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       String message = '请求失败 (${response.statusCode})';
+      String code = '';
       try {
         final decoded = jsonDecode(utf8.decode(response.bodyBytes));
         final error = decoded is Map ? decoded['error'] : null;
         if (error is Map && error['message'] is String) {
           message = error['message'] as String;
         }
+        if (error is Map && error['code'] is String) {
+          code = error['code'] as String;
+        }
       } catch (_) {}
-      throw ApiException(message, status: response.statusCode);
+      throw ApiException(message, status: response.statusCode, code: code);
     }
     return utf8.decode(response.bodyBytes);
   }

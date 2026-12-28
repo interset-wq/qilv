@@ -13,8 +13,9 @@ import (
 
 func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	var request struct {
-		Query   string   `json:"query"`
-		Sources []string `json:"sources"`
+		Query       string            `json:"query"`
+		Sources     []string          `json:"sources"`
+		Credentials map[string]string `json:"credentials,omitempty"`
 	}
 	if err := decodeJSON(r, &request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
@@ -26,7 +27,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	result := s.sources.Search(ctx, request.Query, request.Sources)
+	result := s.sources.SearchWithCredentials(ctx, request.Query, request.Sources, request.Credentials)
 	writeJSON(w, http.StatusOK, result)
 }
 
