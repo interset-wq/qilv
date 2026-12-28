@@ -1,0 +1,101 @@
+# QILV Development Roadmap
+
+Status baseline: `v1.0.0+1` (Windows local MVP; Android embedded core, SAF scan, and cached playback verified on an x86_64 Android 16 emulator).
+
+Release numbering follows Semantic Versioning. Each phase ends with a version tag, updated changelog and README files, passing required checks, and a short release note. Patch releases (`v1.x.y`) are reserved for fixes that do not change the phase scope.
+
+## Phase 1 — `v1.1.0`: Cross-platform foundation
+
+Goal: make the current Windows + Android MVP safe and repeatable to build, test, and install.
+
+- [ ] Verify an `arm64-v8a` build on a physical Android device: install, cold start, SAF picker, scan, rescan after restart, persisted permission, and cached playback.
+- [ ] Verify Android lifecycle transitions (background/return, rotation, task removal) and idempotent core start/stop behavior.
+- [ ] Replace the development API token with a per-install random token stored in platform secure storage; pass it to the embedded core without logging it.
+- [ ] Avoid fixed-port conflicts by choosing a free loopback port (or equivalent) and returning the active port to Flutter.
+- [ ] Expose the application/core version consistently in `pubspec.yaml`, the Go core, and `/api/v1/health`.
+- [ ] Add one local check command and CI workflow covering `gofmt`, `go vet`, Go tests, `dart format`, `flutter analyze`, Flutter tests, and a single-ABI Android build smoke check.
+- [ ] Document single-ABI build matrix, signing inputs, version bump/changelog process, and third-party license notices (AGPL-3.0-only, SQLite drivers, media_kit, music-lib).
+- [ ] Keep `docs/ui-design.html` and `reference/` out of release commits.
+
+Exit criteria: CI is green; Windows and a physical Android device pass the smoke checklist; no open P0/P1 issues.
+
+## Phase 2 — `v1.2.0`: Local library and playback
+
+Goal: make local scanning and playback reliable and pleasant on both Android phones/tablets and Windows.
+
+- [ ] Add Android background playback with a foreground service, media notification, lock-screen controls, audio focus, headset/Bluetooth controls, and interruption handling.
+- [ ] Add queue persistence/restore, shuffle/repeat, and a complete mini-player + expandable queue on phones, tablets, and desktop.
+- [ ] Handle playback failures and revoked/missing `content://` permissions with clear UI and recovery actions.
+- [ ] Make SAF scanning incremental and robust: progress reporting, cancel, removed-file cleanup, duplicate handling, revoked-permission handling, and batched background metadata reads.
+- [ ] Stress-test large libraries (thousands of tracks) for scan time, memory, battery, and UI responsiveness.
+- [ ] Enforce and test the 512 MB cache cap; add cache usage display and a clear-cache action.
+- [ ] Complete responsive and accessibility passes for narrow phones, tablets, and desktop; add semantics labels and keyboard navigation where applicable.
+- [ ] Ensure favorites, playlists, search, and queue operations have the same semantics across platforms.
+
+Exit criteria: Android phone/tablet background playback works; a large-library scan completes without ANR; Windows regression passes.
+
+## Phase 3 — `v1.3.0`: iOS local-first client
+
+Goal: bring the local-first experience to iPhone and iPad without forking core business logic.
+
+- [ ] Add a macOS build script for a gomobile XCFramework and verify embedded core start/stop in the iOS simulator.
+- [ ] Implement iOS file access with the document picker and security-scoped bookmarks or app-managed import; index tracks and cache playback files with the same Go use cases.
+- [ ] Add iOS playback with `AVAudioSession`, background audio mode, Now Playing/lock-screen controls, and interruption/route-change handling.
+- [ ] Validate media_kit behavior on iOS; fall back to a platform playback bridge only if the chosen stack cannot meet background requirements.
+- [ ] Configure `Info.plist` and entitlements; keep signing credentials out of the repository.
+- [ ] Add a macOS CI job for formatting, analysis, tests, and unsigned simulator build.
+- [ ] Complete responsive iPhone/iPad UI review.
+
+Exit criteria: iOS simulator and at least one signed internal device build scan and play local tracks; background playback checklist passes.
+
+## Phase 4 — `v1.4.0`: Music toolbox
+
+Goal: turn the toolbox into a complete, safe set of shared Go use cases exposed through API/CLI/Flutter.
+
+- [ ] Finish duplicate inspection: group candidates with explainable reasons, preview/compare, keep/ignore actions, and confirmation before any deletion (never auto-delete).
+- [ ] Add a metadata editor for supported formats with validation, atomic writes, and rollback/backup on failure; verify Android SAF write support before exposing it on mobile.
+- [ ] Add local lyrics and cover reading/display, with cover caching and optional online lookup only after provider/authorization review.
+- [ ] Add playlist/bookmark import and export (M3U/M3U8 and JSON backup) with platform save/open flows and conflict handling.
+- [ ] Add previewed batch rename/organize rules with sanitized paths and an undo path; require explicit confirmation for file changes.
+- [ ] Build the toolbox UI with progress, cancellation, and actionable error states; keep all business logic in Go use cases reusable by API and CLI.
+
+Exit criteria: filesystem-changing tools have dry-run/confirmation/rollback tests; API and Flutter reuse the same Go use cases.
+
+## Phase 5 — `v1.5.0`: AI assistant
+
+Goal: make the assistant useful with local library context while keeping user data and file changes under explicit control.
+
+- [ ] Finish OpenAI-compatible provider settings: endpoint/model/api-key validation, key in OS secure storage, connection test, and a clear disabled state when unconfigured.
+- [ ] Add streaming chat UX with cancel, retry, local conversation history, safe Markdown rendering, and timeout/error states.
+- [ ] Expose read-only tools first (search library, inspect metadata/playlists/duplicates, library statistics); add write tools (playlist/favorite/metadata actions) only with explicit UI confirmation and an audit log.
+- [ ] Add privacy controls: explicit consent for what metadata is sent, path redaction by default, request limits, and prompt-injection defenses for tool calls.
+- [ ] Add mocked-provider tests for streaming, tool calls, errors, and confirmation flows; verify on Windows and mobile.
+- [ ] Ensure the assistant degrades gracefully when offline or when the provider is unavailable.
+
+Exit criteria: no unconfirmed writes from the assistant; keys never appear in logs; mocked and manual provider tests pass.
+
+## Phase 6 — `v1.6.0`: Online sources and compliant playback
+
+Goal: integrate `music-lib` through source adapters while respecting real provider capabilities and authorization.
+
+- [ ] Publish a provider capability matrix (search, metadata, stream, download, lyrics, login/cookies, region, rate limits, authorization notes) and expose it through the API.
+- [ ] Keep all provider differences behind source adapters; report capabilities truthfully and never silently drop provider data.
+- [ ] Enable online playback/download only for providers and actions with verified capabilities and authorization; require explicit user opt-in and show clear terms/attribution.
+- [ ] Add a download manager with quality options actually offered by the provider, progress/pause/resume where supported, platform-appropriate save locations, metadata/cover policy, and duplicate/checksum checks.
+- [ ] Add clear errors for region, login, copyright, and provider-unavailable cases; no DRM bypass or unauthorized scraping.
+- [ ] Add provider status and graceful degradation when a source is offline; test with recorded fixtures and mock servers.
+
+Exit criteria: the capability/authorization matrix is reviewed; at least the approved providers' search and permitted playback/download flows pass end-to-end tests.
+
+## Phase 7 — `v2.0.0`: Public release
+
+Goal: ship a supported cross-platform release with a repeatable release process.
+
+- [ ] Produce signed Windows installer/portable build, Android signed APK/AAB (single-ABI variants plus optional universal), and iOS archive/TestFlight build through scripts.
+- [ ] Automate version/build-number updates and changelog generation; run a release candidate (`v2.0.0-rc.1`) before stable.
+- [ ] Test database migrations from earlier versions and add JSON backup/restore for library state.
+- [ ] Complete security/privacy/license review: loopback token, logs, dependency licenses, AGPL obligations, and third-party notices.
+- [ ] Meet startup, large-library, memory, and cache budgets; run an opt-in beta for crash/stability feedback.
+- [ ] Publish user documentation (README zh/en, FAQ, platform support matrix, known issues) and a post-release patch process (`v2.0.x`).
+
+Exit criteria: stable release checklist is complete; beta P0/P1 feedback is resolved; tagged release artifacts are attached and documented.
