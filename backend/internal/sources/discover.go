@@ -168,3 +168,68 @@ func (s *Service) AlbumSongs(ctx context.Context, sourceID, albumID, cookie stri
 	}
 	return songs, nil
 }
+
+type parseLinkClient interface {
+	ParseLink(link string) ([]model.Song, error)
+}
+
+// ParseLink resolves a provider-specific share URL into tracks.
+func (s *Service) ParseLink(ctx context.Context, sourceID, link, cookie string) ([]model.Song, error) {
+	source, ok := s.findSource(sourceID)
+	if !ok {
+		return nil, osErrSourceNotFound(sourceID)
+	}
+	capability := s.capabilityFor(source)
+	if !capability.ParseLink && source.Provider == nil {
+		return nil, ErrUnsupported
+	}
+	link = strings.TrimSpace(link)
+	if link == "" {
+		return nil, errors.New("link is required")
+	}
+	// Prefer explicit adapter contract.
+	if provider, ok := source.Provider.(ParseLinkProvider); ok {
+		rt, err := s.beginSourceCall(ctx, source.ID)
+		if err != nil {
+			return nil, err
+		}
+		songs, err := runWithContext(ctx, func() ([]model.Song, error) {
+			return provider.ParseLink(link, cookie)
+		})
+		rt.end()
+		s.noteSourceOutcome(source.ID, err)
+		s.recordStatus(source.ID, err)
+		if err != nil {
+			return nil, err
+		}
+		if songs == nil {
+			songs = []model.Song{}
+		}
+		return songs, nil
+	}
+	client, ok := s.nativeClient(source, cookie)
+	if !ok {
+		return nil, ErrUnsupported
+	}
+	parser, ok := client.(parseLinkClient)
+	if !ok {
+		return nil, ErrUnsupported
+	}
+	rt, err := s.beginSourceCall(ctx, source.ID)
+	if err != nil {
+		return nil, err
+	}
+	songs, err := runWithContext(ctx, func() ([]model.Song, error) {
+		return parser.ParseLink(link)
+	})
+	rt.end()
+	s.noteSourceOutcome(source.ID, err)
+	s.recordStatus(source.ID, err)
+	if err != nil {
+		return nil, err
+	}
+	if songs == nil {
+		songs = []model.Song{}
+	}
+	return songs, nil
+}

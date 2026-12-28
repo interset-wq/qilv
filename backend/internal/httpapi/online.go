@@ -283,3 +283,29 @@ func (s *Server) sourceAlbumSongs(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"source": request.Source, "id": request.ID, "songs": songs})
 }
+
+type sourceParseLinkRequest struct {
+	Source string `json:"source"`
+	Link   string `json:"link"`
+	Cookie string `json:"cookie"`
+}
+
+func (s *Server) sourceParseLink(w http.ResponseWriter, r *http.Request) {
+	if err := s.requireOnline(r.Context()); err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	var request sourceParseLinkRequest
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+	defer cancel()
+	songs, err := s.sources.ParseLink(ctx, request.Source, request.Link, strings.TrimSpace(request.Cookie))
+	if err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"source": request.Source, "link": strings.TrimSpace(request.Link), "songs": songs})
+}
