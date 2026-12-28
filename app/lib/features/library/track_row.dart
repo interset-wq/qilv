@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
@@ -103,6 +104,10 @@ class TrackRow extends StatelessWidget {
                   await library.toggleFavorite(track);
                 } else if (value == 2) {
                   _choosePlaylist(context, track);
+                } else if (value == 3) {
+                  _editMetadata(context, track, library);
+                } else if (value == 4) {
+                  _showLyrics(context, track);
                 }
               },
               itemBuilder: (context) => [
@@ -111,9 +116,117 @@ class TrackRow extends StatelessWidget {
                   child: Text(track.favorite ? '取消收藏' : '加入收藏'),
                 ),
                 const PopupMenuItem(value: 2, child: Text('加入歌单')),
+                const PopupMenuItem(value: 3, child: Text('编辑曲目信息')),
+                const PopupMenuItem(value: 4, child: Text('查看歌词')),
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editMetadata(
+    BuildContext context,
+    LocalTrack track,
+    LibraryController library,
+  ) async {
+    final result = await showDialog<_TrackMetadata>(
+      context: context,
+      builder: (_) => _MetadataDialog(track: track),
+    );
+    if (result == null || !context.mounted) return;
+    try {
+      await library.updateTrackMetadata(
+        track,
+        title: result.title,
+        artist: result.artist,
+        album: result.album,
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('曲目信息已更新')));
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('更新曲目信息失败：$error')));
+      }
+    }
+  }
+
+  void _showLyrics(BuildContext context, LocalTrack track) {
+    final api = context.read<ApiClient>();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SizedBox(
+          height: 460,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${track.title} · 歌词',
+                        style: Theme.of(context).textTheme.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: '关闭歌词',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: FutureBuilder<String>(
+                  future: api.trackLyrics(track.path),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    if (snapshot.hasError) {
+                      return Center(child: Text('读取歌词失败：${snapshot.error}'));
+                    }
+                    final lyrics = (snapshot.data ?? '').trim();
+                    if (lyrics.isEmpty) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            '未找到本地歌词。\n请把同名 .lrc 文件放在音频文件旁；Android 的 content:// 曲目暂不支持读取同目录歌词。',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          ),
+                        ),
+                      );
+                    }
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                      child: SelectableText(
+                        lyrics,
+                        style: const TextStyle(height: 1.7),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -151,5 +264,111 @@ class TrackRow extends StatelessWidget {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('已加入「${selected.name}」')));
     }
+  }
+}
+
+class _TrackMetadata {
+  const _TrackMetadata({
+    required this.title,
+    required this.artist,
+    required this.album,
+  });
+
+  final String title;
+  final String artist;
+  final String album;
+}
+
+class _MetadataDialog extends StatefulWidget {
+  const _MetadataDialog({required this.track});
+
+  final LocalTrack track;
+
+  @override
+  State<_MetadataDialog> createState() => _MetadataDialogState();
+}
+
+class _MetadataDialogState extends State<_MetadataDialog> {
+  late final TextEditingController _title;
+  late final TextEditingController _artist;
+  late final TextEditingController _album;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _title = TextEditingController(text: widget.track.title);
+    _artist = TextEditingController(text: widget.track.artist);
+    _album = TextEditingController(text: widget.track.album);
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _artist.dispose();
+    _album.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final title = _title.text.trim();
+    if (title.isEmpty) {
+      setState(() => _error = '曲目名称不能为空');
+      return;
+    }
+    Navigator.of(context).pop(
+      _TrackMetadata(
+        title: title,
+        artist: _artist.text.trim(),
+        album: _album.text.trim(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('编辑曲目信息'),
+      content: SingleChildScrollView(
+        child: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _title,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: '曲目名称',
+                  errorText: _error,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _artist,
+                decoration: const InputDecoration(labelText: '歌手'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _album,
+                decoration: const InputDecoration(labelText: '专辑'),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '只修改栖律曲库里的显示信息，不会改写原始音频文件；之后重新扫描会以音频内嵌标签为准更新显示信息。',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('保存')),
+      ],
+    );
   }
 }

@@ -1,0 +1,139 @@
+package httpapi
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/interset-wq/qilv/backend/internal/storage"
+)
+
+func (s *Server) updateTrackMetadata(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Path   string `json:"path"`
+		Title  string `json:"title"`
+		Artist string `json:"artist"`
+		Album  string `json:"album"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	track, err := s.store.UpdateTrackMetadata(r.Context(), request.Path, request.Title, request.Artist, request.Album)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "track_not_found", "Track is not in the library")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "metadata_invalid", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, track)
+}
+
+func (s *Server) trackLyrics(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimSpace(r.URL.Query().Get("path"))
+	if path == "" {
+		writeError(w, http.StatusBadRequest, "invalid_path", "A track path is required")
+		return
+	}
+	if strings.HasPrefix(path, "content://") || !filepath.IsAbs(path) {
+		writeJSON(w, http.StatusOK, map[string]any{"lyrics": "", "found": false})
+		return
+	}
+	sidecar := strings.TrimSuffix(path, filepath.Ext(path)) + ".lrc"
+	info, err := os.Stat(sidecar)
+	if err != nil || info.IsDir() || info.Size() > 512*1024 {
+		writeJSON(w, http.StatusOK, map[string]any{"lyrics": "", "found": false})
+		return
+	}
+	content, err := os.ReadFile(sidecar)
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"lyrics": "", "found": false})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"lyrics": string(content), "found": true})
+}
+
+func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
+	backup, err := s.store.ExportBackup(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "backup_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, backup)
+}
+
+func (s *Server) importBackup(w http.ResponseWriter, r *http.Request) {
+	var backup storage.Backup
+	if err := decodeJSON(r, &backup); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	summary, err := s.store.ImportBackup(r.Context(), backup)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "backup_invalid", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, summary)
+}
+
+func (s *Server) exportPlaylist(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusBadRequest, "invalid_playlist", "Playlist id is invalid")
+		return
+	}
+	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
+	if format == "" {
+		format = "m3u"
+	}
+	if format != "m3u" && format != "m3u8" {
+		writeError(w, http.StatusBadRequest, "invalid_format", "Only m3u and m3u8 exports are supported")
+		return
+	}
+	playlists, err := s.store.Playlists(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	found := false
+	for _, playlist := range playlists {
+		if playlist.ID == id {
+			found = true
+			break
+		}
+	}
+	if !found {
+		writeError(w, http.StatusNotFound, "playlist_not_found", "Playlist does not exist")
+		return
+	}
+	tracks, err := s.store.PlaylistTracks(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	var builder strings.Builder
+	builder.WriteString("#EXTM3U\n")
+	for _, track := range tracks {
+		label := track.Title
+		if track.Artist != "" {
+			label = track.Artist + " - " + track.Title
+		}
+		fmt.Fprintf(&builder, "#EXTINF:%d,%s\n%s\n", track.Duration,
+			singleLine(label), singleLine(track.Path))
+	}
+	w.Header().Set("Content-Type", "audio/x-mpegurl; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"qilv-playlist-%d.%s\"", id, format))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(builder.String()))
+}
+
+func singleLine(value string) string {
+	return strings.NewReplacer("\r", " ", "\n", " ").Replace(value)
+}

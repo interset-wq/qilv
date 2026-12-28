@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -111,6 +114,120 @@ func TestPruneRemovesStaleContentTracks(t *testing.T) {
 	handler.ServeHTTP(invalidResponse, invalidRequest)
 	if invalidResponse.Code != http.StatusBadRequest {
 		t.Fatalf("invalid root status = %d, want 400", invalidResponse.Code)
+	}
+}
+
+func TestToolboxMetadataLyricsBackupAndPlaylistExport(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	handler := NewServer(store, "").Handler()
+
+	songDir := t.TempDir()
+	songPath := filepath.Join(songDir, "Evening.mp3")
+	if err := os.WriteFile(songPath, []byte("not real audio"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(songDir, "Evening.lrc"), []byte("[00:00.00]Evening line\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertTrack(t.Context(), storage.Track{
+		Path: songPath, Title: "Evening", Artist: "Old Artist", Format: "mp3", Size: 14, Duration: 180,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	body, _ := json.Marshal(map[string]string{
+		"path": songPath, "title": "Evening Light", "artist": "QILV", "album": "First Light",
+	})
+	metadataRequest := httptest.NewRequest(http.MethodPost, "/api/v1/tracks/metadata", strings.NewReader(string(body)))
+	metadataResponse := httptest.NewRecorder()
+	handler.ServeHTTP(metadataResponse, metadataRequest)
+	if metadataResponse.Code != http.StatusOK {
+		t.Fatalf("metadata status = %d, body = %s", metadataResponse.Code, metadataResponse.Body)
+	}
+	var updated storage.Track
+	if err := json.NewDecoder(metadataResponse.Body).Decode(&updated); err != nil {
+		t.Fatal(err)
+	}
+	if updated.Title != "Evening Light" || updated.Artist != "QILV" || updated.Album != "First Light" {
+		t.Fatalf("updated track = %+v", updated)
+	}
+
+	lyricsRequest := httptest.NewRequest(http.MethodGet,
+		"/api/v1/tracks/lyrics?path="+url.QueryEscape(songPath), nil)
+	lyricsResponse := httptest.NewRecorder()
+	handler.ServeHTTP(lyricsResponse, lyricsRequest)
+	if lyricsResponse.Code != http.StatusOK {
+		t.Fatalf("lyrics status = %d", lyricsResponse.Code)
+	}
+	var lyrics struct {
+		Lyrics string `json:"lyrics"`
+		Found  bool   `json:"found"`
+	}
+	if err := json.NewDecoder(lyricsResponse.Body).Decode(&lyrics); err != nil {
+		t.Fatal(err)
+	}
+	if !lyrics.Found || !strings.Contains(lyrics.Lyrics, "Evening line") {
+		t.Fatalf("lyrics = %+v", lyrics)
+	}
+
+	createPlaylist := httptest.NewRequest(http.MethodPost, "/api/v1/playlists", strings.NewReader(`{"name":"Night"}`))
+	createPlaylistResponse := httptest.NewRecorder()
+	handler.ServeHTTP(createPlaylistResponse, createPlaylist)
+	var playlist storage.Playlist
+	if err := json.NewDecoder(createPlaylistResponse.Body).Decode(&playlist); err != nil {
+		t.Fatal(err)
+	}
+	addBody, _ := json.Marshal(map[string]any{"paths": []string{songPath}})
+	addRequest := httptest.NewRequest(http.MethodPost,
+		"/api/v1/playlists/"+strconv.FormatInt(playlist.ID, 10)+"/tracks", strings.NewReader(string(addBody)))
+	addResponse := httptest.NewRecorder()
+	handler.ServeHTTP(addResponse, addRequest)
+	if addResponse.Code != http.StatusOK {
+		t.Fatalf("add playlist tracks status = %d, body = %s", addResponse.Code, addResponse.Body)
+	}
+	exportRequest := httptest.NewRequest(http.MethodGet,
+		"/api/v1/playlists/"+strconv.FormatInt(playlist.ID, 10)+"/export?format=m3u", nil)
+	exportResponse := httptest.NewRecorder()
+	handler.ServeHTTP(exportResponse, exportRequest)
+	if exportResponse.Code != http.StatusOK {
+		t.Fatalf("export status = %d, body = %s", exportResponse.Code, exportResponse.Body)
+	}
+	exported := exportResponse.Body.String()
+	if !strings.Contains(exported, "#EXTM3U") || !strings.Contains(exported, songPath) || !strings.Contains(exported, "QILV - Evening Light") {
+		t.Fatalf("m3u export = %q", exported)
+	}
+
+	backupRequest := httptest.NewRequest(http.MethodGet, "/api/v1/backup", nil)
+	backupResponse := httptest.NewRecorder()
+	handler.ServeHTTP(backupResponse, backupRequest)
+	if backupResponse.Code != http.StatusOK {
+		t.Fatalf("backup status = %d", backupResponse.Code)
+	}
+	backupBytes := backupResponse.Body.Bytes()
+
+	restoredStore, err := storage.Open(filepath.Join(t.TempDir(), "restored.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restoredStore.Close()
+	restoredHandler := NewServer(restoredStore, "").Handler()
+	importRequest := httptest.NewRequest(http.MethodPost, "/api/v1/backup", strings.NewReader(string(backupBytes)))
+	importResponse := httptest.NewRecorder()
+	restoredHandler.ServeHTTP(importResponse, importRequest)
+	if importResponse.Code != http.StatusOK {
+		t.Fatalf("import backup status = %d, body = %s", importResponse.Code, importResponse.Body)
+	}
+	restoredTracks, err := restoredStore.Tracks(t.Context(), "Evening Light", 10)
+	if err != nil || len(restoredTracks) != 1 {
+		t.Fatalf("restored tracks = %#v, %v", restoredTracks, err)
+	}
+	restoredPlaylists, err := restoredStore.Playlists(t.Context())
+	if err != nil || len(restoredPlaylists) != 1 || restoredPlaylists[0].TrackCount != 1 {
+		t.Fatalf("restored playlists = %#v, %v", restoredPlaylists, err)
 	}
 }
 

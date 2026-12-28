@@ -151,6 +151,192 @@ ORDER BY artist COLLATE NOCASE, title COLLATE NOCASE`)
 	return scanTracks(rows)
 }
 
+// UpdateTrackMetadata updates the library-side display metadata without
+// touching the original audio file. It is safe for content:// and local paths.
+func (s *Store) UpdateTrackMetadata(ctx context.Context, path, title, artist, album string) (Track, error) {
+	path = strings.TrimSpace(path)
+	title = strings.TrimSpace(title)
+	artist = strings.TrimSpace(artist)
+	album = strings.TrimSpace(album)
+	if path == "" {
+		return Track{}, errors.New("track path is required")
+	}
+	if title == "" {
+		return Track{}, errors.New("track title is required")
+	}
+	if len(title) > 300 || len(artist) > 300 || len(album) > 300 {
+		return Track{}, errors.New("track metadata is too long")
+	}
+	now := time.Now().UTC()
+	result, err := s.db.ExecContext(ctx, `
+UPDATE tracks SET title = ?, artist = ?, album = ?, updated_at = ? WHERE path = ?`,
+		title, artist, album, now.Format(time.RFC3339Nano), path)
+	if err != nil {
+		return Track{}, err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return Track{}, err
+	}
+	if changed == 0 {
+		return Track{}, sql.ErrNoRows
+	}
+	var track Track
+	var favorite int
+	var updated string
+	err = s.db.QueryRowContext(ctx, `
+SELECT path, title, artist, album, format, size, duration, favorite, updated_at
+FROM tracks WHERE path = ?`, path).Scan(
+		&track.Path, &track.Title, &track.Artist, &track.Album, &track.Format,
+		&track.Size, &track.Duration, &favorite, &updated)
+	if err != nil {
+		return Track{}, err
+	}
+	track.Favorite = favorite != 0
+	track.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	return track, nil
+}
+
+// ExportBackup snapshots roots, tracks, favorites, and playlists into a
+// portable JSON structure.
+func (s *Store) ExportBackup(ctx context.Context) (Backup, error) {
+	backup := Backup{Version: 1, ExportedAt: time.Now().UTC(), Tracks: []Track{}, Playlists: []BackupPlaylist{}}
+	roots, err := s.Roots(ctx)
+	if err != nil {
+		return Backup{}, err
+	}
+	backup.Roots = roots
+	rows, err := s.db.QueryContext(ctx, `
+SELECT path, title, artist, album, format, size, duration, favorite, updated_at
+FROM tracks ORDER BY path`)
+	if err != nil {
+		return Backup{}, err
+	}
+	tracks, err := scanTracks(rows)
+	rows.Close()
+	if err != nil {
+		return Backup{}, err
+	}
+	backup.Tracks = tracks
+	playlists, err := s.Playlists(ctx)
+	if err != nil {
+		return Backup{}, err
+	}
+	for _, playlist := range playlists {
+		pathRows, err := s.db.QueryContext(ctx,
+			`SELECT track_path FROM playlist_tracks WHERE playlist_id = ? ORDER BY position`, playlist.ID)
+		if err != nil {
+			return Backup{}, err
+		}
+		paths := make([]string, 0)
+		for pathRows.Next() {
+			var path string
+			if err := pathRows.Scan(&path); err != nil {
+				pathRows.Close()
+				return Backup{}, err
+			}
+			paths = append(paths, path)
+		}
+		if err := pathRows.Close(); err != nil {
+			return Backup{}, err
+		}
+		if err := pathRows.Err(); err != nil {
+			return Backup{}, err
+		}
+		backup.Playlists = append(backup.Playlists, BackupPlaylist{Name: playlist.Name, Tracks: paths})
+	}
+	return backup, nil
+}
+
+// ImportBackup merges a backup additively: missing roots, tracks, and playlist
+// entries are added; existing tracks keep their identity while metadata and
+// favorites come from the backup. Tracks missing from the backup are untouched.
+func (s *Store) ImportBackup(ctx context.Context, backup Backup) (BackupSummary, error) {
+	if backup.Version != 1 {
+		return BackupSummary{}, fmt.Errorf("unsupported backup version %d", backup.Version)
+	}
+	if len(backup.Tracks) > 100000 {
+		return BackupSummary{}, errors.New("backup contains too many tracks")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return BackupSummary{}, err
+	}
+	defer tx.Rollback()
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	var summary BackupSummary
+	for _, root := range backup.Roots {
+		rootPath := strings.TrimSpace(root.Path)
+		if rootPath == "" {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO library_roots(path, added_at) VALUES(?, ?) ON CONFLICT(path) DO NOTHING`,
+			rootPath, now); err != nil {
+			return BackupSummary{}, err
+		}
+		summary.Roots++
+	}
+	for _, track := range backup.Tracks {
+		path := strings.TrimSpace(track.Path)
+		title := strings.TrimSpace(track.Title)
+		if path == "" || title == "" || track.Format == "" {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `
+INSERT INTO tracks(path, title, artist, album, format, size, duration, favorite, updated_at)
+VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(path) DO UPDATE SET
+  title=excluded.title, artist=excluded.artist, album=excluded.album,
+  format=excluded.format, size=excluded.size, duration=excluded.duration,
+  favorite=excluded.favorite, updated_at=excluded.updated_at`,
+			path, title, strings.TrimSpace(track.Artist), strings.TrimSpace(track.Album),
+			track.Format, track.Size, track.Duration, track.Favorite, now); err != nil {
+			return BackupSummary{}, err
+		}
+		summary.Tracks++
+	}
+	for _, playlist := range backup.Playlists {
+		name := strings.TrimSpace(playlist.Name)
+		if name == "" {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO playlists(name, created_at) VALUES(?, ?) ON CONFLICT(name) DO NOTHING`,
+			name, now); err != nil {
+			return BackupSummary{}, err
+		}
+		var playlistID int64
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM playlists WHERE name = ?`, name).Scan(&playlistID); err != nil {
+			return BackupSummary{}, err
+		}
+		var position int
+		if err := tx.QueryRowContext(ctx,
+			`SELECT COALESCE(MAX(position) + 1, 0) FROM playlist_tracks WHERE playlist_id = ?`,
+			playlistID).Scan(&position); err != nil {
+			return BackupSummary{}, err
+		}
+		for _, trackPath := range playlist.Tracks {
+			result, err := tx.ExecContext(ctx, `
+INSERT INTO playlist_tracks(playlist_id, track_path, position)
+SELECT ?, path, ? FROM tracks WHERE path = ?
+ON CONFLICT(playlist_id, track_path) DO NOTHING`, playlistID, position, trackPath)
+			if err != nil {
+				return BackupSummary{}, err
+			}
+			added, _ := result.RowsAffected()
+			if added > 0 {
+				position++
+			}
+		}
+		summary.Playlists++
+	}
+	if err := tx.Commit(); err != nil {
+		return BackupSummary{}, err
+	}
+	return summary, nil
+}
+
 func (s *Store) ToggleFavorite(ctx context.Context, path string) (bool, error) {
 	result, err := s.db.ExecContext(ctx, `
 UPDATE tracks SET favorite = CASE favorite WHEN 1 THEN 0 ELSE 1 END

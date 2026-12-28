@@ -1,8 +1,13 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/android_library_bridge.dart';
 import '../../core/api_client.dart';
+import '../../core/library_controller.dart';
 import '../../core/models.dart';
 
 class ToolboxPage extends StatefulWidget {
@@ -16,6 +21,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
   late Future<List<List<LocalTrack>>> _duplicates;
   late Future<PlaybackCacheInfo> _cache;
   bool _clearing = false;
+  bool _backupBusy = false;
 
   @override
   void initState() {
@@ -35,6 +41,103 @@ class _ToolboxPageState extends State<ToolboxPage> {
     setState(() {
       _cache = const AndroidLibraryBridge().cacheInfo();
     });
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _exportBackup() async {
+    setState(() => _backupBusy = true);
+    try {
+      final backup = await context.read<ApiClient>().exportBackup();
+      if (!mounted) return;
+      final payload = const JsonEncoder.withIndent('  ').convert(backup);
+      final date = DateTime.now().toIso8601String().split('T').first;
+      final uri = await FilePicker.saveFile(
+        fileName: 'qilv-backup-$date.json',
+        bytes: Uint8List.fromList(utf8.encode(payload)),
+        mimeType: 'application/json',
+        dialogTitle: '导出栖律备份',
+      );
+      if (uri != null) _showMessage('备份已导出');
+    } catch (error) {
+      _showMessage('导出备份失败：$error');
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  Future<void> _importBackup() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
+    if (picked.isEmpty || !mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('导入备份？'),
+        content: const Text('备份会以合并方式导入：新增目录、曲目、收藏和歌单，不会删除本机已有的内容。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('导入'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _backupBusy = true);
+    try {
+      final bytes = await picked.first.readAsBytes();
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is! Map) {
+        throw const FormatException('备份文件格式不正确');
+      }
+      if (!mounted) return;
+      final summary = await context.read<ApiClient>().importBackup(
+        Map<String, dynamic>.from(decoded),
+      );
+      if (!mounted) return;
+      await context.read<LibraryController>().refresh();
+      if (!mounted) return;
+      _reload();
+      _showMessage(
+        '已导入：${summary['tracks'] ?? 0} 首曲目、${summary['playlists'] ?? 0} 个歌单、${summary['roots'] ?? 0} 个目录',
+      );
+    } catch (error) {
+      _showMessage('导入备份失败：$error');
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  Future<void> _exportPlaylist(PlaylistInfo playlist) async {
+    try {
+      final content = await context.read<ApiClient>().exportPlaylistM3u(
+        playlist.id,
+      );
+      if (!mounted) return;
+      final safeName = playlist.name
+          .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')
+          .trim();
+      final uri = await FilePicker.saveFile(
+        fileName: '${safeName.isEmpty ? 'playlist' : safeName}.m3u',
+        bytes: Uint8List.fromList(utf8.encode(content)),
+        mimeType: 'audio/x-mpegurl',
+        dialogTitle: '导出歌单',
+      );
+      if (uri != null) _showMessage('歌单「${playlist.name}」已导出');
+    } catch (error) {
+      _showMessage('导出歌单失败：$error');
+    }
   }
 
   Future<void> _clearCache() async {
@@ -81,6 +184,9 @@ class _ToolboxPageState extends State<ToolboxPage> {
     final theme = Theme.of(context);
     final padding = MediaQuery.sizeOf(context).width > 900 ? 36.0 : 20.0;
     final isAndroid = const AndroidLibraryBridge().isAndroid;
+    final playlists = context.select<LibraryController, List<PlaylistInfo>>(
+      (library) => library.playlists,
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(padding, 28, padding, 14),
       child: Column(
@@ -99,6 +205,12 @@ class _ToolboxPageState extends State<ToolboxPage> {
           Expanded(
             child: ListView(
               children: [
+                _backupCard(context),
+                const SizedBox(height: 16),
+                if (playlists.isNotEmpty) ...[
+                  _playlistsCard(context, playlists),
+                  const SizedBox(height: 16),
+                ],
                 _duplicateCard(context),
                 const SizedBox(height: 16),
                 FutureBuilder<List<List<LocalTrack>>>(
@@ -159,6 +271,126 @@ class _ToolboxPageState extends State<ToolboxPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _backupCard(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(Icons.inventory_2_outlined),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('备份与恢复', style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(
+                        '把目录、收藏、曲目信息和歌单导出为 JSON；导入时只做合并，不会删除本机内容。',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _backupBusy ? null : _exportBackup,
+                  icon: const Icon(Icons.file_upload_outlined, size: 18),
+                  label: const Text('导出备份'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: _backupBusy ? null : _importBackup,
+                  icon: const Icon(Icons.file_download_outlined, size: 18),
+                  label: const Text('导入备份'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _playlistsCard(BuildContext context, List<PlaylistInfo> playlists) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 10, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(Icons.playlist_play_rounded),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('导出歌单', style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(
+                        '导出为 M3U 播放列表，可在其他播放器中打开。',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final playlist in playlists)
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 4, right: 4),
+                leading: const Icon(Icons.queue_music_rounded),
+                title: Text(playlist.name),
+                subtitle: Text('${playlist.trackCount} 首曲目'),
+                trailing: IconButton(
+                  tooltip: '导出歌单 ${playlist.name} 为 M3U',
+                  onPressed: () => _exportPlaylist(playlist),
+                  icon: const Icon(Icons.download_rounded),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -94,6 +94,21 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateTrackMetadata(
+    LocalTrack track, {
+    required String title,
+    required String artist,
+    required String album,
+  }) async {
+    await _api.updateTrackMetadata(
+      path: track.path,
+      title: title,
+      artist: artist,
+      album: album,
+    );
+    await refresh();
+  }
+
   Future<void> createPlaylist(String name) async {
     await _api.createPlaylist(name);
     playlists = await _api.playlists();

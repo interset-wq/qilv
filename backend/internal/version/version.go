@@ -1,4 +1,4 @@
 package version
 
 // Version is the shared desktop/core application version.
-const Version = "1.3.0"
+const Version = "1.4.0"

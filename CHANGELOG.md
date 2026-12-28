@@ -2,6 +2,14 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v1.4.0 — Music toolbox (phase 1)
+
+- Added library-side metadata editing for title, artist, and album without touching original audio files (`POST /api/v1/tracks/metadata`).
+- Added local lyrics sidecar reading (`.lrc` next to local files) with a track-row lyrics sheet (`GET /api/v1/tracks/lyrics`).
+- Added JSON backup export and additive merge import for roots, tracks, favorites, and playlists (`GET/POST /api/v1/backup`), exposed in the toolbox with native file save/open dialogs.
+- Added M3U playlist export (`GET /api/v1/playlists/{id}/export?format=m3u`) and toolbox export actions.
+- Added clearer duplicate-candidate explanations in the toolbox; duplicate handling remains inspection-only.
+
 ## v1.3.0 — iOS local-first client
 
 - Added `scripts/build-ios.sh` to build the Go core as `QilvCore.xcframework` with gomobile on macOS.

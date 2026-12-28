@@ -31,3 +31,22 @@ type Summary struct {
 	FavoriteCount int `json:"favoriteCount"`
 	RootCount     int `json:"rootCount"`
 }
+
+type BackupPlaylist struct {
+	Name   string   `json:"name"`
+	Tracks []string `json:"tracks"`
+}
+
+type Backup struct {
+	Version    int              `json:"version"`
+	ExportedAt time.Time        `json:"exportedAt"`
+	Roots      []Root           `json:"roots"`
+	Tracks     []Track          `json:"tracks"`
+	Playlists  []BackupPlaylist `json:"playlists"`
+}
+
+type BackupSummary struct {
+	Roots     int `json:"roots"`
+	Tracks    int `json:"tracks"`
+	Playlists int `json:"playlists"`
+}

@@ -111,6 +111,37 @@ class ApiClient {
         .toList();
   }
 
+  Future<LocalTrack> updateTrackMetadata({
+    required String path,
+    required String title,
+    required String artist,
+    required String album,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/tracks/metadata',
+      body: {'path': path, 'title': title, 'artist': artist, 'album': album},
+    );
+    return LocalTrack.fromJson(data);
+  }
+
+  Future<String> trackLyrics(String path) async {
+    final data = await _request(
+      'GET',
+      '/api/v1/tracks/lyrics?path=${Uri.encodeQueryComponent(path)}',
+    );
+    return '${data['lyrics'] ?? ''}';
+  }
+
+  Future<Map<String, dynamic>> exportBackup() =>
+      _request('GET', '/api/v1/backup');
+
+  Future<Map<String, dynamic>> importBackup(Map<String, dynamic> backup) =>
+      _request('POST', '/api/v1/backup', body: backup);
+
+  Future<String> exportPlaylistM3u(int playlistId) =>
+      _requestText('/api/v1/playlists/$playlistId/export?format=m3u');
+
   Future<List<MusicSource>> sources() async {
     final data = await _request('GET', '/api/v1/sources');
     return _list(
@@ -189,6 +220,30 @@ class ApiClient {
     }
     if (decoded is Map<String, dynamic>) return decoded;
     return <String, dynamic>{};
+  }
+
+  Future<String> _requestText(String path) async {
+    final uri = Uri.parse('$baseUrl$path');
+    late http.Response response;
+    try {
+      response = await _client
+          .get(uri, headers: {'Accept': '*/*', 'X-Qilv-Token': token})
+          .timeout(const Duration(seconds: 30));
+    } catch (error) {
+      throw ApiException('无法连接栖律核心：$error');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      String message = '请求失败 (${response.statusCode})';
+      try {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        final error = decoded is Map ? decoded['error'] : null;
+        if (error is Map && error['message'] is String) {
+          message = error['message'] as String;
+        }
+      } catch (_) {}
+      throw ApiException(message, status: response.statusCode);
+    }
+    return utf8.decode(response.bodyBytes);
   }
 
   List<Map<String, dynamic>> _list(Map<String, dynamic> data, String key) {
