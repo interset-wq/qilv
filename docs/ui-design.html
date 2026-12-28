@@ -152,7 +152,12 @@
     .record-glint { position: absolute; right: 126px; top: 24px; width: 1px; height: 35px; transform: rotate(38deg); background: rgba(242,182,109,.72); }
     .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0 29px; }
     .library-filters { display: none; }
-    .library-shuffle { display: none; }
+    .library-actions { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
+    .library-actions .section-heading { margin: 0; min-width: 0; }
+    .library-action-buttons { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+    .library-play-all { min-height: 40px; }
+    .library-shuffle { width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 1px solid #dbe8e3; border-radius: 50%; background: #fff; color: var(--jade-dark); cursor: pointer; }
+    .library-shuffle .icon { width: 18px; height: 18px; }
     .stat { display: flex; align-items: center; gap: 12px; padding: 14px 15px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.72); }
     .stat-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: #f0f5f3; color: #55887d; }
     .stat-icon .icon { width: 17px; height: 17px; }
@@ -164,9 +169,19 @@
     .track-table { overflow: hidden; border: 1px solid var(--line); border-radius: 15px; background: #fff; }
     .track-head, .track-row { display: grid; grid-template-columns: 32px minmax(160px, 1.7fr) minmax(100px, 1fr) 68px 42px; align-items: center; gap: 12px; }
     .track-head { min-height: 37px; padding: 0 13px; border-bottom: 1px solid #edf1ef; color: #9aa5a8; font-size: 10px; }
-    .track-row { min-height: 61px; padding: 0 13px; border-bottom: 1px solid #f0f3f2; transition: background .15s ease; }
+    .track-row { min-height: 61px; padding: 0 13px; border-bottom: 1px solid #f0f3f2; cursor: pointer; transition: background .15s ease; }
     .track-row:last-child { border-bottom: 0; }
-    .track-index { color: #a2acad; font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
+    .track-row.is-playing { background: #f3faf8; }
+    .track-row.is-playing .track-title b, .track-row.is-playing .track-index { color: var(--jade-dark); }
+    .track-index { position: relative; color: #a2acad; font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
+    .playing-bars { display: none; width: 14px; height: 14px; margin: 0 auto; align-items: flex-end; justify-content: center; gap: 2px; }
+    .playing-bars i { width: 2px; border-radius: 2px; background: var(--jade); animation: eq 1s ease-in-out infinite; }
+    .playing-bars i:nth-child(2) { height: 12px; animation-delay: .15s; }
+    .playing-bars i:nth-child(1) { height: 7px; }
+    .playing-bars i:nth-child(3) { height: 9px; animation-delay: .3s; }
+    .track-row.is-playing .playing-bars { display: inline-flex; }
+    .track-row.is-playing .index-num { display: none; }
+    @keyframes eq { 0%,100% { transform: scaleY(.35); opacity: .55; } 50% { transform: scaleY(1); opacity: 1; } }
     .track-name { display: flex; min-width: 0; align-items: center; gap: 10px; }
     .cover {
       width: 36px; height: 36px; flex: 0 0 auto; display: grid; place-items: center; overflow: hidden;
@@ -606,9 +621,11 @@
       .page-heading > .button, .page-heading .screen-tools .button { min-height: 44px; padding: 0 12px; white-space: nowrap; }
       .welcome, .feature-strip { display: none; }
       .stats-row { display: none; }
-      .screen#screen-library .section-heading { margin: 2px 0 10px; }
-      .screen#screen-library .section-heading h2 { font-size: 20px; letter-spacing: -.025em; }
-      .screen#screen-library .section-heading span { display: none; }
+      .library-actions { align-items: center; gap: 12px; margin: 4px 0 14px; }
+      .screen#screen-library .section-heading { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+      .screen#screen-library .section-heading h2 { font-size: 22px; letter-spacing: -.03em; }
+      .screen#screen-library .section-heading span { display: block; color: #8d9a96; font-size: 12px; }
+      .library-play-all { min-height: 44px; padding: 0 16px; border-radius: 22px; box-shadow: 0 8px 18px rgba(66,184,167,.18); }
       .library-shuffle { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--jade-wash); color: var(--jade-dark); }
       .library-shuffle .icon { width: 19px; height: 19px; }
       .track-table { overflow: visible; border: 0; border-radius: 0; background: transparent; }
@@ -939,11 +956,17 @@
                 <div class="stat"><div class="stat-icon"><svg class="icon"><use href="#i-heart"/></svg></div><div><span>我的收藏</span><b>24 首</b></div></div>
                 <div class="stat"><div class="stat-icon"><svg class="icon"><use href="#i-disc"/></svg></div><div><span>已整理歌单</span><b>6 个</b></div></div>
               </div>
-              <div class="section-heading"><h2 id="libraryListTitle">最近添加</h2><span>按加入曲库时间排序</span><button class="library-shuffle" data-toast="已开始随机播放当前列表" aria-label="随机播放当前列表"><svg class="icon"><use href="#i-shuffle"/></svg></button></div>
+              <div class="library-actions">
+                <div class="section-heading"><h2 id="libraryListTitle">最近添加</h2><span id="libraryListMeta">按加入曲库时间排序</span></div>
+                <div class="library-action-buttons">
+                  <button class="button primary library-play-all" data-toast="已开始播放当前列表"><svg class="icon"><use href="#i-play"/></svg>播放全部</button>
+                  <button class="library-shuffle" data-toast="已开始随机播放当前列表" aria-label="随机播放当前列表"><svg class="icon"><use href="#i-shuffle"/></svg></button>
+                </div>
+              </div>
               <div class="track-table" id="libraryTracks">
                 <div class="track-head"><span></span><span>曲目</span><span class="album-head">专辑</span><span>时长</span><span></span></div>
-                <div class="track-row" data-search="潮汐之间 林屿 海岸线" data-recent="true">
-                  <span class="track-index">01</span><div class="track-name"><div class="cover cover-one"><svg class="icon"><use href="#i-music"/></svg></div><div class="track-title"><b>潮汐之间</b><span>林屿</span></div></div><span class="track-album">海岸线</span><span class="track-duration">04:12</span><button class="heart liked" aria-label="取消收藏"><svg class="icon"><use href="#i-heart"/></svg></button>
+                <div class="track-row is-playing" data-search="潮汐之间 林屿 海岸线" data-recent="true">
+                  <span class="track-index"><span class="playing-bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="index-num">01</span></span><div class="track-name"><div class="cover cover-one"><svg class="icon"><use href="#i-music"/></svg></div><div class="track-title"><b>潮汐之间</b><span>林屿</span></div></div><span class="track-album">海岸线</span><span class="track-duration">04:12</span><button class="heart liked" aria-label="取消收藏"><svg class="icon"><use href="#i-heart"/></svg></button>
                 </div>
                 <div class="track-row" data-search="给明天的信 陈粒 房间里的月光" data-recent="true">
                   <span class="track-index">02</span><div class="track-name"><div class="cover cover-two"><svg class="icon"><use href="#i-music"/></svg></div><div class="track-title"><b>给明天的信</b><span>陈粒</span></div></div><span class="track-album">房间里的月光</span><span class="track-duration">03:48</span><button class="heart" aria-label="收藏"><svg class="icon"><use href="#i-heart"/></svg></button>
@@ -1350,7 +1373,8 @@
       });
 
       document.querySelectorAll(".heart").forEach((button) => {
-        button.addEventListener("click", () => {
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
           const liked = button.classList.toggle("liked");
           button.setAttribute("aria-label", liked ? "取消收藏" : "收藏");
           if (button.closest(".track-row")) applyLibraryFilters();
@@ -1396,6 +1420,25 @@
       });
 
       const rows = [...document.querySelectorAll(".track-row")];
+      rows.forEach((row) => {
+        row.tabIndex = 0;
+        row.setAttribute("role", "button");
+        row.addEventListener("click", (event) => {
+          if (event.target.closest(".heart")) return;
+          rows.forEach((item) => item.classList.toggle("is-playing", item === row));
+          const title = row.querySelector(".track-title b")?.textContent || "歌曲";
+          const artist = row.querySelector(".track-title span")?.textContent || "";
+          document.getElementById("playingTitle").textContent = title;
+          document.getElementById("playingArtist").textContent = artist + " · 本地曲库";
+          notify(`正在播放「${title}」`);
+        });
+        row.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            row.click();
+          }
+        });
+      });
       let selectedLibraryFilter = "recent";
       const filterTitles = {
         recent: "最近添加",
@@ -1415,6 +1458,8 @@
           if (!row.hidden) visible++;
         });
         document.getElementById("libraryListTitle").textContent = query ? "搜索结果" : filterTitles[selectedLibraryFilter];
+        const meta = document.getElementById("libraryListMeta");
+        if (meta) meta.textContent = query ? `${visible} 首匹配` : `${visible} 首歌曲`;
         const emptySearch = document.querySelector(".empty-search");
         emptySearch.textContent = query ? "没有找到匹配的曲目" : "这里还没有歌曲";
         emptySearch.hidden = visible > 0;
