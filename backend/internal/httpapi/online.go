@@ -302,10 +302,113 @@ func (s *Server) sourceParseLink(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
-	songs, err := s.sources.ParseLink(ctx, request.Source, request.Link, strings.TrimSpace(request.Cookie))
+	detectedSource, _ := s.sources.DetectSource(request.Link)
+	source := request.Source
+	if strings.TrimSpace(source) == "" {
+		source = detectedSource
+	}
+	songs, err := s.sources.ParseLink(ctx, source, request.Link, strings.TrimSpace(request.Cookie))
 	if err != nil {
 		writeSourceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"source": request.Source, "link": strings.TrimSpace(request.Link), "songs": songs})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"source":         source,
+		"detectedSource": detectedSource,
+		"link":           strings.TrimSpace(request.Link),
+		"songs":          songs,
+	})
+}
+
+type sourceCategoryRequest struct {
+	Source string `json:"source"`
+	Cookie string `json:"cookie"`
+}
+
+func (s *Server) sourcePlaylistCategories(w http.ResponseWriter, r *http.Request) {
+	if err := s.requireOnline(r.Context()); err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	var request sourceCategoryRequest
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	items, err := s.sources.PlaylistCategories(ctx, request.Source, strings.TrimSpace(request.Cookie))
+	if err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"source": request.Source, "categories": items})
+}
+
+type sourceCategoryPlaylistsRequest struct {
+	Source     string `json:"source"`
+	CategoryID string `json:"categoryId"`
+	Page       int    `json:"page"`
+	Limit      int    `json:"limit"`
+	Cookie     string `json:"cookie"`
+}
+
+func (s *Server) sourceCategoryPlaylists(w http.ResponseWriter, r *http.Request) {
+	if err := s.requireOnline(r.Context()); err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	var request sourceCategoryPlaylistsRequest
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	items, err := s.sources.CategoryPlaylists(ctx, request.Source, request.CategoryID, request.Page, request.Limit, strings.TrimSpace(request.Cookie))
+	if err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"source": request.Source, "categoryId": request.CategoryID, "playlists": items})
+}
+
+type sourceRecommendedRequest struct {
+	Source string `json:"source"`
+	Limit  int    `json:"limit"`
+	Cookie string `json:"cookie"`
+}
+
+func (s *Server) sourceRecommendedPlaylists(w http.ResponseWriter, r *http.Request) {
+	if err := s.requireOnline(r.Context()); err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	var request sourceRecommendedRequest
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	items, err := s.sources.RecommendedPlaylists(ctx, request.Source, request.Limit, strings.TrimSpace(request.Cookie))
+	if err != nil {
+		writeSourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"source": request.Source, "playlists": items})
+}
+
+type sourceDetectLinkRequest struct {
+	Link string `json:"link"`
+}
+
+func (s *Server) sourceDetectLink(w http.ResponseWriter, r *http.Request) {
+	var request sourceDetectLinkRequest
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	sourceID, name := s.sources.DetectSource(request.Link)
+	writeJSON(w, http.StatusOK, map[string]any{"link": strings.TrimSpace(request.Link), "source": sourceID, "name": name, "supported": sourceID != ""})
 }

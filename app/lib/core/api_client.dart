@@ -332,6 +332,115 @@ class ApiClient {
         .toList();
   }
 
+  Future<List<RemoteTrack>> parseSourceLink(
+    String link, {
+    String source = '',
+    String cookie = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/parse-link',
+      body: {
+        if (source.trim().isNotEmpty) 'source': source,
+        'link': link,
+        if (cookie.trim().isNotEmpty) 'cookie': cookie,
+      },
+      timeout: const Duration(seconds: 50),
+    );
+    final raw = data['songs'];
+    final detected = (data['source'] ?? source).toString();
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map(
+          (item) => RemoteTrack.fromJson(
+            Map<String, dynamic>.from(item),
+            fallbackSource: detected,
+          ),
+        )
+        .toList();
+  }
+
+  Future<String> detectSourceLink(String link) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/detect-link',
+      body: {'link': link},
+      timeout: const Duration(seconds: 15),
+    );
+    return (data['source'] ?? '').toString();
+  }
+
+  Future<List<PlaylistCategory>> sourcePlaylistCategories(
+    String source, {
+    String cookie = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/playlist-categories',
+      body: {'source': source, if (cookie.trim().isNotEmpty) 'cookie': cookie},
+      timeout: const Duration(seconds: 30),
+    );
+    final raw = data['categories'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map(
+          (item) => PlaylistCategory.fromJson(Map<String, dynamic>.from(item)),
+        )
+        .toList();
+  }
+
+  Future<List<RemotePlaylist>> sourceCategoryPlaylists(
+    String source, {
+    String categoryId = '',
+    int page = 1,
+    int limit = 30,
+    String cookie = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/category-playlists',
+      body: {
+        'source': source,
+        'categoryId': categoryId,
+        'page': page,
+        'limit': limit,
+        if (cookie.trim().isNotEmpty) 'cookie': cookie,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+    final raw = data['playlists'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((item) => RemotePlaylist.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  Future<List<RemotePlaylist>> sourceRecommendedPlaylists(
+    String source, {
+    int limit = 20,
+    String cookie = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/sources/recommended-playlists',
+      body: {
+        'source': source,
+        'limit': limit,
+        if (cookie.trim().isNotEmpty) 'cookie': cookie,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+    final raw = data['playlists'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((item) => RemotePlaylist.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
   Future<List<DownloadJob>> downloads() async {
     final data = await _request('GET', '/api/v1/downloads');
     return _list(data, 'downloads').map(DownloadJob.fromJson).toList();

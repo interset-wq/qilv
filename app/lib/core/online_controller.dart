@@ -13,6 +13,7 @@ class OnlineController extends ChangeNotifier {
   OnlineController(this._api);
 
   final ApiClient _api;
+  ApiClient get api => _api;
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
   List<MusicSource> sources = const [];

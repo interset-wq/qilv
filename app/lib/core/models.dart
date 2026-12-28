@@ -317,6 +317,67 @@ class RemoteTopList {
   );
 }
 
+class RemotePlaylist {
+  const RemotePlaylist({
+    required this.id,
+    required this.name,
+    required this.source,
+    this.cover = '',
+    this.trackCount = 0,
+    this.playCount = 0,
+    this.creator = '',
+    this.description = '',
+    this.link = '',
+  });
+
+  factory RemotePlaylist.fromJson(Map<String, dynamic> json) => RemotePlaylist(
+    id: (json['id'] ?? '').toString(),
+    name: (json['name'] ?? '').toString(),
+    source: (json['source'] ?? '').toString(),
+    cover: (json['cover'] ?? '').toString(),
+    trackCount: (json['track_count'] as num?)?.toInt() ?? 0,
+    playCount: (json['play_count'] as num?)?.toInt() ?? 0,
+    creator: (json['creator'] ?? '').toString(),
+    description: (json['description'] ?? '').toString(),
+    link: (json['link'] ?? '').toString(),
+  );
+
+  final String id;
+  final String name;
+  final String source;
+  final String cover;
+  final int trackCount;
+  final int playCount;
+  final String creator;
+  final String description;
+  final String link;
+}
+
+class PlaylistCategory {
+  const PlaylistCategory({
+    required this.id,
+    required this.name,
+    this.group = '',
+    this.source = '',
+    this.hot = false,
+  });
+
+  factory PlaylistCategory.fromJson(Map<String, dynamic> json) =>
+      PlaylistCategory(
+        id: (json['id'] ?? '').toString(),
+        name: (json['name'] ?? '').toString(),
+        group: (json['group'] ?? '').toString(),
+        source: (json['source'] ?? '').toString(),
+        hot: json['hot'] == true,
+      );
+
+  final String id;
+  final String name;
+  final String group;
+  final String source;
+  final bool hot;
+}
+
 class QualityOption {
   const QualityOption({
     required this.value,

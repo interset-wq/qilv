@@ -35,10 +35,16 @@ type SearchResult struct {
 }
 
 type Service struct {
-	sources  []Source
-	mu       sync.RWMutex
-	status   map[string]SourceStatus
-	runtimes map[string]*sourceRuntime
+	sources       []Source
+	mu            sync.RWMutex
+	status        map[string]SourceStatus
+	runtimes      map[string]*sourceRuntime
+	discoverCache map[string]discoverCacheEntry
+}
+
+type discoverCacheEntry struct {
+	value     any
+	expiresAt time.Time
 }
 
 func NewService() *Service {

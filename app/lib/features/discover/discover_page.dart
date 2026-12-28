@@ -16,11 +16,81 @@ class DiscoverPage extends StatefulWidget {
 
 class _DiscoverPageState extends State<DiscoverPage> {
   final _query = TextEditingController();
+  final _link = TextEditingController();
+  bool _importingLink = false;
+  String? _linkError;
 
   @override
   void dispose() {
     _query.dispose();
+    _link.dispose();
     super.dispose();
+  }
+
+  Future<void> _importLink() async {
+    final link = _link.text.trim();
+    if (link.isEmpty || _importingLink) return;
+    setState(() {
+      _importingLink = true;
+      _linkError = null;
+    });
+    try {
+      final api = context.read<OnlineController>().api;
+      final tracks = await api.parseSourceLink(link);
+      if (!mounted) return;
+      if (tracks.isEmpty) {
+        setState(() => _linkError = 'No tracks found for this link.');
+      } else if (tracks.length == 1) {
+        await showRemoteTrackSheet(context, tracks.first);
+      } else {
+        await showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          builder: (sheetContext) => SafeArea(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              itemCount: tracks.length + 1,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (_, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Imported ${tracks.length} tracks',
+                      style: Theme.of(sheetContext).textTheme.titleMedium,
+                    ),
+                  );
+                }
+                final track = tracks[index - 1];
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    track.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    '${track.artist}${track.album.isEmpty ? '' : ' · ${track.album}'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    showRemoteTrackSheet(context, track);
+                  },
+                );
+              },
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _linkError = e.toString());
+    } finally {
+      if (mounted) setState(() => _importingLink = false);
+    }
   }
 
   @override
@@ -68,6 +138,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
             _onlineBanner(context, online),
             const SizedBox(height: 14),
             _searchBox(context, discovery),
+            const SizedBox(height: 10),
+            _linkImport(context),
             const SizedBox(height: 12),
             _sources(context, discovery, online),
             if (discovery.error != null) _error(context, discovery.error!),
@@ -131,6 +203,50 @@ class _DiscoverPageState extends State<DiscoverPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _linkImport(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _link,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _importLink(),
+                decoration: const InputDecoration(
+                  hintText: 'Paste a song/playlist/album link to import',
+                  prefixIcon: Icon(Icons.link_rounded),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonal(
+              onPressed: _importingLink ? null : _importLink,
+              child: _importingLink
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Open'),
+            ),
+          ],
+        ),
+        if (_linkError != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            _linkError!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ],
+      ],
     );
   }
 
