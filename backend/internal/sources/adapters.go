@@ -4,10 +4,15 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/guohuiyuan/music-lib/bilibili"
+	"github.com/guohuiyuan/music-lib/fivesing"
+	"github.com/guohuiyuan/music-lib/jamendo"
 	"github.com/guohuiyuan/music-lib/kugou"
 	"github.com/guohuiyuan/music-lib/kuwo"
+	"github.com/guohuiyuan/music-lib/migu"
 	"github.com/guohuiyuan/music-lib/model"
 	"github.com/guohuiyuan/music-lib/netease"
+	"github.com/guohuiyuan/music-lib/qianqian"
 	"github.com/guohuiyuan/music-lib/qq"
 )
 
@@ -169,5 +174,185 @@ func (a *kuwoAdapter) ResolveStream(song *model.Song, quality, cookie string) (s
 }
 
 func (a *kuwoAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
+}
+
+type miguAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*migu.Migu
+}
+
+func (a *miguAdapter) client(cookie string) *migu.Migu {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*migu.Migu{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := migu.New(cookie)
+	a.clients[key] = client
+	return client
+}
+
+func (a *miguAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
+}
+
+func (a *miguAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	return a.client(cookie).AvailableQualityOptions()
+}
+
+func (a *miguAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	return a.client(cookie).GetDownloadURLWithQuality(song, quality)
+}
+
+func (a *miguAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
+}
+
+type qianqianAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*qianqian.Qianqian
+}
+
+func (a *qianqianAdapter) client(cookie string) *qianqian.Qianqian {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*qianqian.Qianqian{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := qianqian.New(cookie)
+	a.clients[key] = client
+	return client
+}
+
+func (a *qianqianAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
+}
+
+func (a *qianqianAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	return a.client(cookie).AvailableQualityOptions()
+}
+
+func (a *qianqianAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	return a.client(cookie).GetDownloadURLWithQuality(song, quality)
+}
+
+func (a *qianqianAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
+}
+
+type jamendoAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*jamendo.Jamendo
+}
+
+func (a *jamendoAdapter) client(cookie string) *jamendo.Jamendo {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*jamendo.Jamendo{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := jamendo.New(cookie)
+	a.clients[key] = client
+	return client
+}
+
+func (a *jamendoAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
+}
+
+func (a *jamendoAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	return a.client(cookie).AvailableQualityOptions()
+}
+
+func (a *jamendoAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	return a.client(cookie).GetDownloadURLWithQuality(song, quality)
+}
+
+func (a *jamendoAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
+}
+
+type fivesingAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*fivesing.Fivesing
+}
+
+func (a *fivesingAdapter) client(cookie string) *fivesing.Fivesing {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*fivesing.Fivesing{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := fivesing.New(cookie)
+	a.clients[key] = client
+	return client
+}
+
+func (a *fivesingAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
+}
+
+func (a *fivesingAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	return a.client(cookie).AvailableQualityOptions()
+}
+
+func (a *fivesingAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	return a.client(cookie).GetDownloadURLWithQuality(song, quality)
+}
+
+func (a *fivesingAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
+}
+
+type bilibiliAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*bilibili.Bilibili
+}
+
+func (a *bilibiliAdapter) client(cookie string) *bilibili.Bilibili {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*bilibili.Bilibili{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := bilibili.New(cookie)
+	a.clients[key] = client
+	return client
+}
+
+func (a *bilibiliAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
+}
+
+func (a *bilibiliAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	return a.client(cookie).AvailableQualityOptions()
+}
+
+func (a *bilibiliAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	return a.client(cookie).GetDownloadURLWithQuality(song, quality)
+}
+
+func (a *bilibiliAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
 	return a.client(cookie).GetLyrics(song)
 }

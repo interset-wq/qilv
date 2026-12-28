@@ -47,6 +47,11 @@ func NewService() *Service {
 		{ID: "qq", Name: "QQ 音乐", SearchEnabled: true, Provider: &qqAdapter{}},
 		{ID: "kugou", Name: "酷狗音乐", SearchEnabled: true, Provider: &kugouAdapter{}},
 		{ID: "kuwo", Name: "酷我音乐", SearchEnabled: true, Provider: &kuwoAdapter{}},
+		{ID: "migu", Name: "咪咕音乐", SearchEnabled: true, Provider: &miguAdapter{}},
+		{ID: "qianqian", Name: "千千音乐", SearchEnabled: true, Provider: &qianqianAdapter{}},
+		{ID: "jamendo", Name: "Jamendo", SearchEnabled: true, Provider: &jamendoAdapter{}},
+		{ID: "fivesing", Name: "5sing", SearchEnabled: true, Provider: &fivesingAdapter{}},
+		{ID: "bilibili", Name: "Bilibili", SearchEnabled: true, Provider: &bilibiliAdapter{}},
 	})
 }
 

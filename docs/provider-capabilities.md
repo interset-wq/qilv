@@ -1,6 +1,6 @@
 # Provider Capability Matrix
 
-QILV wraps `music-lib` behind source adapters in `backend/internal/sources`. The same matrix is exposed at runtime through `GET /api/v1/sources` (each entry has `capabilities` and `status`). Only the four providers wired in this release are listed; unused `music-lib` packages are not advertised.
+QILV wraps `music-lib` behind source adapters in `backend/internal/sources`. The same matrix is exposed at runtime through `GET /api/v1/sources` (each entry has `capabilities` and `status`). Only providers wired by QILV adapters are listed; unused `music-lib` packages are not advertised.
 
 ## Capabilities
 
@@ -10,10 +10,15 @@ QILV wraps `music-lib` behind source adapters in `backend/internal/sources`. The
 | `qq` (QQ 音乐) | Yes | Yes | Yes (requires Cookie) | Yes (requires Cookie) | Yes | Cookie required for stream/download. `music-lib` reports no playable stream tier for anonymous requests; search/metadata still work anonymously. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Unofficial `music-lib` endpoint; use only for content you are authorized to access. No DRM bypass or unauthorized scraping. |
 | `kugou` (酷狗音乐) | Yes | Yes | Yes | Yes | Yes | Cookie optional. Higher/VIP tiers depend on track privilege and account Cookie. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Unofficial `music-lib` endpoint; use only for content you are authorized to access. No DRM bypass or unauthorized scraping. |
 | `kuwo` (酷我音乐) | Yes | Yes | Yes | Yes | Yes | Cookie optional. Lossless/VIP tiers depend on account entitlement. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Unofficial `music-lib` endpoint; use only for content you are authorized to access. No DRM bypass or unauthorized scraping. |
+| `migu` (咪咕音乐) | Yes | Yes | Yes | Yes | Yes | Cookie optional. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Unofficial `music-lib` endpoint; use only for content you are authorized to access. No DRM bypass or unauthorized scraping. |
+| `qianqian` (千千音乐) | Yes | Yes | Yes | Yes | Yes | Cookie optional. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Unofficial `music-lib` endpoint; some upstream endpoints can be unstable. Use only for authorized content. |
+| `jamendo` (Jamendo) | Yes | Yes | Yes | Yes | Yes | No login required. | Depends on Jamendo catalog/network access. | Interactive use only; provider may throttle or change endpoints. | Public Jamendo catalog via `music-lib`; respect each track's license before downloading or reuse. |
+| `fivesing` (5sing) | Yes | Yes | Yes | Yes | Yes | Cookie optional. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Unofficial `music-lib` endpoint; use only for content you are authorized to access. No DRM bypass or unauthorized scraping. |
+| `bilibili` (Bilibili) | Yes | Yes | Yes | Yes | Yes | Cookie optional; some content may require login/membership. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Unofficial `music-lib` endpoint; audio comes from Bilibili content and may be restricted. Use only for authorized content. |
 
 Provider data is preserved end to end: `model.Song` fields (including provider-specific `extra` metadata, `album_id`, `cover`, `link`, and `is_vip`) are returned by search, kept in the Flutter `RemoteTrack.raw` map, and sent back unchanged when resolving a stream, download, or lyrics request.
 
-The runtime capability matrix also exposes forward-compatible flags for upcoming `music-lib` features (`parseLink`, `album`, `playlist`, `ranking`, `category`, `userPlaylist`, `qrLogin`, `accountStatus`, `previewOnly`). Current v2.0.0 providers report these as `false` until the corresponding adapter and UI flows are implemented.
+The runtime capability matrix also exposes forward-compatible flags for upcoming `music-lib` features (`parseLink`, `album`, `playlist`, `ranking`, `category`, `userPlaylist`, `qrLogin`, `accountStatus`, `previewOnly`). Providers report these as `false` until the corresponding adapter and UI flows are implemented and verified.
 
 ## Consent and gating
 

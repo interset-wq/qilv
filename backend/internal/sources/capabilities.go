@@ -104,6 +104,66 @@ func defaultCapabilities() map[string]Capability {
 				"Lossless and VIP quality tiers depend on account entitlement; every selected quality is validated per track.",
 			},
 		},
+		"migu": {
+			ID: "migu", Name: "咪咕音乐",
+			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Login:         "cookie-optional",
+			Region:        regionNote,
+			RateLimit:     rateLimitNote,
+			Authorization: authorizationNote,
+			Notes: []string{
+				"Catalog, lyrics, and stream resolution are provided through music-lib; availability may vary by track and region.",
+				"Higher quality tiers depend on provider response and account entitlement.",
+			},
+		},
+		"qianqian": {
+			ID: "qianqian", Name: "千千音乐",
+			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Login:         "cookie-optional",
+			Region:        regionNote,
+			RateLimit:     rateLimitNote,
+			Authorization: authorizationNote,
+			Notes: []string{
+				"Catalog and stream resolution are provided through music-lib; some endpoints may be unstable.",
+				"Playlist search/import behavior can be inconsistent upstream; QILV reports provider errors instead of fabricating results.",
+			},
+		},
+		"jamendo": {
+			ID: "jamendo", Name: "Jamendo",
+			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Login:         "none",
+			Region:        "Availability depends on Jamendo catalog and network access.",
+			RateLimit:     rateLimitNote,
+			Authorization: "Uses Jamendo's public catalog through music-lib. Respect Jamendo license terms for each track before downloading or reusing audio.",
+			Notes: []string{
+				"Jamendo focuses on independent/Creative Commons-licensed catalog; track availability and metadata differ from commercial providers.",
+				"Playlist search behavior can be inconsistent upstream; unsupported actions return explicit errors.",
+			},
+		},
+		"fivesing": {
+			ID: "fivesing", Name: "5sing",
+			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Login:         "cookie-optional",
+			Region:        regionNote,
+			RateLimit:     rateLimitNote,
+			Authorization: authorizationNote,
+			Notes: []string{
+				"Community/original-music catalog provided through music-lib; some tracks may have limited quality options.",
+				"Only capabilities verified by the QILV adapter are exposed.",
+			},
+		},
+		"bilibili": {
+			ID: "bilibili", Name: "Bilibili",
+			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
+			Login:         "cookie-optional",
+			Region:        regionNote,
+			RateLimit:     rateLimitNote,
+			Authorization: authorizationNote,
+			Notes: []string{
+				"Audio is resolved through Bilibili's music/video endpoints via music-lib; availability depends on the source video and account permissions.",
+				"Some content may require login, membership, or be region-restricted; QILV reports provider errors explicitly.",
+			},
+		},
 	}
 }
 

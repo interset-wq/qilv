@@ -54,8 +54,8 @@ func fullCapability(id, name string) *Capability {
 
 func TestCapabilityMatrixListsTruthfulProviderRequirements(t *testing.T) {
 	catalog := NewService().Catalog()
-	if len(catalog) != 4 {
-		t.Fatalf("catalog length = %d, want 4", len(catalog))
+	if len(catalog) != 9 {
+		t.Fatalf("catalog length = %d, want 9", len(catalog))
 	}
 	byID := map[string]SourceInfo{}
 	for _, info := range catalog {
@@ -72,6 +72,14 @@ func TestCapabilityMatrixListsTruthfulProviderRequirements(t *testing.T) {
 	}
 	if byID["qq"].Capabilities.Login != "cookie-required-for-stream" {
 		t.Fatalf("qq login requirement = %q", byID["qq"].Capabilities.Login)
+	}
+	if byID["jamendo"].Capabilities.Login != "none" {
+		t.Fatalf("jamendo login requirement = %q", byID["jamendo"].Capabilities.Login)
+	}
+	for _, id := range []string{"migu", "qianqian", "jamendo", "fivesing", "bilibili"} {
+		if _, ok := byID[id]; !ok {
+			t.Fatalf("missing provider %s", id)
+		}
 	}
 	if !strings.Contains(OnlineNotice, "DRM") {
 		t.Fatalf("online notice should mention DRM policy: %q", OnlineNotice)
