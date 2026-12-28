@@ -20,9 +20,17 @@ texts ship with each dependency and must be included in binary distributions.
 - `media_kit` / `media_kit_libs_audio` — MIT; the bundled libmpv and platform
   audio libraries retain their own licenses (LGPL-2.1-or-later / GPL where
   applicable) and notices from the upstream projects.
+- `audio_service`, `audio_session` — MIT/BSD-style licenses as listed in
+  `app/pubspec.lock`; used for background media sessions and audio focus.
 - `provider`, `http`, `path_provider`, `file_picker`, `flutter_secure_storage`,
-  `flutter_svg`, `cupertino_icons` — their respective MIT/BSD licenses as listed
-  in `app/pubspec.lock`.
+  `flutter_svg`, `shared_preferences`, `material_ui`, `cupertino_icons` — their
+  respective MIT/BSD licenses as listed in `app/pubspec.lock`.
+
+QILV's download manager uses only the Go standard library and does not add a
+third-party download dependency. `music-lib` is AGPL-3.0; because QILV is also
+AGPL-3.0-only, binary distributions must accompany the corresponding source and
+license texts and preserve the AGPL/GPL/LGPL relinking and notice obligations.
+See `docs/security-privacy.md` for the license and privacy review.
 
 Before publishing a release artifact, verify the exact dependency versions in
 `backend/go.mod` and `app/pubspec.lock` and include the corresponding license

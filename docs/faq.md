@@ -1,0 +1,47 @@
+# Frequently Asked Questions
+
+## Is QILV a cloud music service?
+
+No. QILV is local-first: your library, playlists, favorites, lyrics sidecars, and backups stay on your device. Online search and optional online playback/download use third-party provider endpoints through `music-lib`; they are disabled until you explicitly accept the online usage notice.
+
+## Where does QILV store my data?
+
+- Desktop core: the Go core stores `qilv.db` and downloaded files in the platform config directory (`QILV` by default; override with `QILV_DATA_DIR`).
+- Android/iOS: the embedded core stores data in app-private storage. Android library tracks keep their SAF `content://` URIs; playback stages a temporary copy in the app-private cache (capped at 512 MB).
+- Secrets: the local API token (mobile), AI API key, AI history, online opt-in consent, and provider cookies live in platform secure storage (`flutter_secure_storage`) or the local SQLite settings table (online opt-in only).
+
+## Why do some online sources show errors or no results?
+
+Providers are unofficial endpoints that can rate-limit, require login, impose regional/copyright restrictions, or change APIs. QILV reports each source's real status and errors separately. For example, QQ Music playback/download needs a valid QQ Music Cookie saved in the source settings; membership quality tiers require a matching account entitlement.
+
+## How do I enable online playback and downloads?
+
+Open Discover, tap "查看说明" to read the online usage notice, and accept it. You can disable online features again from the same page or the source settings sheet. Only use online features for content you are authorized to access and follow provider terms and local law.
+
+## Why is my downloaded file in app storage instead of my Music folder?
+
+Downloads are saved under `<core data dir>/downloads/` to avoid overwriting originals and to keep checksum/deduplication state consistent. QILV does not rewrite tags or embed cover art; the original provider bytes are preserved. You can play completed downloads from the toolbox's download card.
+
+## Does metadata editing change my audio files?
+
+No. The toolbox metadata editor updates QILV's library display metadata only. Original files (including Android SAF `content://` documents) are untouched; rescanning a folder refreshes display metadata from embedded tags.
+
+## Does the AI assistant send my library to the provider?
+
+Not by default. The "发送曲库元数据作为上下文" switch is off by default. When enabled, only track titles, artists, and albums are sent; file paths are never sent. Your API key is stored in device secure storage and is not logged.
+
+## How do backups work?
+
+Export JSON from the toolbox, then import on the same or another install. Import merges roots, tracks, favorites, playlists, and non-sensitive settings without deleting existing local content. Online consent and credentials are intentionally excluded and must be granted again on the new install.
+
+## How do I verify release artifacts?
+
+Run `scripts/release.ps1`; it writes `SHA256SUMS.txt` next to the artifacts. Android artifacts are signed with the keystore provided via environment variables. See `docs/release-process.md` for the full checklist.
+
+## Is iOS supported?
+
+Source, configuration, and build scripts exist, but the iOS target was not compiled or verified on macOS/Xcode in this development environment. See `docs/platform-support.md` and `docs/known-issues.md`.
+
+## Where is the license?
+
+QILV is licensed under AGPL-3.0-only. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.

@@ -1,0 +1,56 @@
+# Security, Privacy, and License Review
+
+This review covers the v2.0.0 codebase and its release inputs. No production signing keys, provider cookies, or AI API keys are stored in this repository.
+
+## Local API and token handling
+
+- The desktop core binds to `127.0.0.1` only; the mobile embedded core binds to an ephemeral loopback port (`127.0.0.1:0`) and returns the active port to Flutter.
+- Android/iOS generate a random 256-bit URL-safe token per install and keep it in `flutter_secure_storage`. The Go core requires `X-Qilv-Token` on every authenticated endpoint using constant-time comparison (`crypto/subtle`).
+- The desktop development fallback token (`qilv-local-dev`) is only for local development. Production desktop packaging should pass `QILV_API_TOKEN` from a per-install secret.
+- Request logging records only the HTTP method and path (`log.Printf("%s %s", r.Method, r.URL.Path)`); tokens, cookies, API keys, and request bodies are never logged.
+- JSON responses use `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+- Request bodies are capped at 4 MiB and JSON decoding rejects unknown fields.
+
+## Provider cookies and online consent
+
+- Online playback, quality probing, lyrics, and downloads are disabled until the user accepts the online usage notice (`POST /api/v1/sources/online` with `accepted: true`).
+- Provider cookies are entered in the source settings sheet, stored only in platform secure storage, and forwarded per request to the local Go core over the loopback API. They are not written to SQLite, sent to other providers, or included in backups.
+- Search credentials are sent only for the selected matching source.
+- Provider data such as `extra` metadata and `is_vip` flags is preserved rather than dropped, so capability decisions remain truthful.
+- QILV does not bypass DRM, scrape unauthorized endpoints, or embed provider credentials in the repository.
+
+## AI assistant
+
+- The assistant uses a user-configured OpenAI-compatible endpoint. The endpoint, model, API key, opt-in flag, and local history are stored in `flutter_secure_storage`.
+- Library context is opt-in (`includeLibrary`, default off). When enabled, only track titles, artists, and albums are sent; file paths are never included.
+- History is capped (40 stored messages, 12 sent per request), and users can clear history or stop generation.
+- The assistant is read-only: it has no tools that modify files, playlists, favorites, or metadata.
+
+## Downloads
+
+- Downloads are saved only inside `<core data dir>/downloads/`; file names are sanitized and all removals are restricted to that directory.
+- Provider stream URLs are short-lived secrets: they are held in memory only and are not persisted to `jobs.json` or returned in job listings.
+- Download records store SHA-256 checksums and deduplicate identical content. Partial files are written to `.part` files and finalized only on completion.
+- Original audio bytes are kept as-is: QILV does not rewrite tags, embed covers, or alter downloaded media.
+
+## Backups and database
+
+- JSON backups include library roots, tracks (including favorites), playlists, and non-sensitive settings.
+- Backup import and export explicitly exclude online consent (`online.*`) and any setting containing `token`, `secret`, `cookie`, `password`, `credential`, `key`, or `auth`. Restoring a backup never enables online features without a new explicit consent.
+- SQLite schema migrations use `PRAGMA user_version` with sequential migrations and refuse databases from newer, unsupported schemas.
+- Android uses `/data/data/<package>/...` app-private storage; SAF tracks remain `content://` URIs and are never modified.
+
+## Dependency and license review
+
+- QILV is licensed `AGPL-3.0-only`.
+- `github.com/guohuiyuan/music-lib` is AGPL-3.0; it is enclosed behind `backend/internal/sources` adapters. Binary distributions must include the AGPL license and provide corresponding source access/relink information as required by AGPL/GPL terms.
+- `media_kit` bundles `libmpv` and platform audio libraries under LGPL-2.1-or-later/GPL-compatible terms; include upstream notices and license texts in distributions and preserve relinking rights for LGPL components.
+- Go SQLite drivers: `modernc.org/sqlite` (BSD-3-Clause) on desktop, `github.com/mattn/go-sqlite3` (MIT, SQLite public domain) on Android.
+- Flutter packages (`audio_service`, `audio_session`, `file_picker`, `flutter_secure_storage`, `flutter_svg`, `http`, `material_ui`, `path_provider`, `provider`, `shared_preferences`, `cupertino_icons`) are listed with their licenses in `app/pubspec.lock`; see `THIRD_PARTY_NOTICES.md` and include the authoritative license texts with release artifacts.
+- No telemetry, analytics, or crash-reporting SDK is included.
+
+## Release verification
+
+- `scripts/check.ps1` runs `gofmt`, `go vet`, Go tests (including migrations, backups, capability gating, downloads, and scale budgets), `dart format`, `flutter analyze`, Flutter tests, and the 1,000-line source limit check.
+- Release builds are produced by `scripts/release.ps1`; Android release tasks fail closed when signing environment variables are missing, preventing accidentally shipping debug-signed APKs.
+- Remaining limitations are tracked in `docs/known-issues.md`: iOS was not compiled on Windows, no physical Android device was available, and public release signing certificates/Windows Authenticode certificates were not available in this environment.

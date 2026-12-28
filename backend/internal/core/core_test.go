@@ -54,6 +54,42 @@ func TestStartServesHealthAndStops(t *testing.T) {
 	}
 }
 
+func TestStartupAndHealthWithinBudget(t *testing.T) {
+	started := time.Now()
+	runtime, err := Start(Config{
+		DataDir: t.TempDir(),
+		Address: "127.0.0.1:0",
+		Token:   "budget-token",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_ = runtime.Close(ctx)
+	}()
+	client := &http.Client{Timeout: time.Second}
+	request, err := http.NewRequest(http.MethodGet, "http://"+runtime.Address()+"/api/v1/health", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("X-Qilv-Token", "budget-token")
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	elapsed := time.Since(started)
+	t.Logf("core startup + health round trip: %s", elapsed)
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("health status = %d", response.StatusCode)
+	}
+	if elapsed > 2*time.Second {
+		t.Fatalf("startup budget exceeded: %s > 2s", elapsed)
+	}
+}
+
 func TestStartRequiresDataDirectory(t *testing.T) {
 	_, err := Start(Config{})
 	if err == nil || !strings.Contains(err.Error(), "data directory") {

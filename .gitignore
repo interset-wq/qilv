@@ -15,11 +15,15 @@ app/.flutter-plugins-dependencies
 *.aar
 *.xcframework/
 
-# Local configuration and secrets
+# Release artifacts and local configuration/secrets
+/dist/
 .env
 .env.*
 !.env.example
 **/*.local
+*.keystore
+*.jks
+key.properties
 
 # IDE and OS files
 .idea/

@@ -55,6 +55,17 @@ val generateGoCore by tasks.registering(Exec::class) {
     )
 }
 
+val releaseKeystore = System.getenv("QILV_ANDROID_KEYSTORE")?.trim().orEmpty()
+val releaseStorePassword = System.getenv("QILV_ANDROID_KEYSTORE_PASSWORD")?.trim().orEmpty()
+val releaseKeyAlias = System.getenv("QILV_ANDROID_KEY_ALIAS")?.trim().orEmpty()
+val releaseKeyPassword = System.getenv("QILV_ANDROID_KEY_PASSWORD")?.trim().orEmpty()
+val releaseSigningReady = listOf(
+    releaseKeystore,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+).all { it.isNotEmpty() }
+
 android {
     namespace = "io.github.intersetwq.qilv"
     compileSdk = flutter.compileSdkVersion
@@ -91,12 +102,40 @@ android {
         }
     }
 
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Release signing credentials come from environment variables and
+            // are never committed. The task graph guard below blocks release
+            // tasks when they are missing instead of shipping debug-signed APKs.
+            signingConfig = if (releaseSigningReady) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val hasReleaseTask = allTasks.any { task ->
+        task.name.contains("Release") || task.name.contains("release")
+    }
+    if (hasReleaseTask && !releaseSigningReady) {
+        throw GradleException(
+            "Release builds require QILV_ANDROID_KEYSTORE, QILV_ANDROID_KEYSTORE_PASSWORD, " +
+                "QILV_ANDROID_KEY_ALIAS, and QILV_ANDROID_KEY_PASSWORD.",
+        )
     }
 }
 

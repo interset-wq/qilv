@@ -62,48 +62,6 @@ ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
 	return err
 }
 
-func (s *Store) migrate(ctx context.Context) error {
-	const schema = `
-CREATE TABLE IF NOT EXISTS library_roots (
-  path TEXT PRIMARY KEY,
-  added_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS tracks (
-  path TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  artist TEXT NOT NULL DEFAULT '',
-  album TEXT NOT NULL DEFAULT '',
-  format TEXT NOT NULL,
-  size INTEGER NOT NULL,
-  duration INTEGER NOT NULL DEFAULT 0,
-  favorite INTEGER NOT NULL DEFAULT 0,
-  updated_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_tracks_title ON tracks(title COLLATE NOCASE);
-CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist COLLATE NOCASE);
-CREATE TABLE IF NOT EXISTS playlists (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL UNIQUE,
-  created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS playlist_tracks (
-  playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
-  track_path TEXT NOT NULL REFERENCES tracks(path) ON DELETE CASCADE,
-  position INTEGER NOT NULL,
-  PRIMARY KEY (playlist_id, track_path)
-);
-CREATE TABLE IF NOT EXISTS settings (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL
-);
-`
-	if _, err := s.db.ExecContext(ctx, schema); err != nil {
-		return fmt.Errorf("apply database schema: %w", err)
-	}
-	_, err := s.db.ExecContext(ctx, "PRAGMA foreign_keys = ON")
-	return err
-}
-
 func (s *Store) AddRoot(ctx context.Context, path string) (Root, error) {
 	now := time.Now().UTC()
 	_, err := s.db.ExecContext(ctx,
@@ -230,7 +188,7 @@ FROM tracks WHERE path = ?`, path).Scan(
 // ExportBackup snapshots roots, tracks, favorites, and playlists into a
 // portable JSON structure.
 func (s *Store) ExportBackup(ctx context.Context) (Backup, error) {
-	backup := Backup{Version: 1, ExportedAt: time.Now().UTC(), Tracks: []Track{}, Playlists: []BackupPlaylist{}}
+	backup := Backup{Version: 2, ExportedAt: time.Now().UTC(), Tracks: []Track{}, Playlists: []BackupPlaylist{}}
 	roots, err := s.Roots(ctx)
 	if err != nil {
 		return Backup{}, err
@@ -275,6 +233,29 @@ FROM tracks ORDER BY path`)
 		}
 		backup.Playlists = append(backup.Playlists, BackupPlaylist{Name: playlist.Name, Tracks: paths})
 	}
+	settingRows, err := s.db.QueryContext(ctx, `SELECT key, value FROM settings ORDER BY key`)
+	if err != nil {
+		return Backup{}, err
+	}
+	for settingRows.Next() {
+		var key, value string
+		if err := settingRows.Scan(&key, &value); err != nil {
+			settingRows.Close()
+			return Backup{}, err
+		}
+		if safeBackupSetting(key) {
+			if backup.Settings == nil {
+				backup.Settings = map[string]string{}
+			}
+			backup.Settings[key] = value
+		}
+	}
+	if err := settingRows.Close(); err != nil {
+		return Backup{}, err
+	}
+	if err := settingRows.Err(); err != nil {
+		return Backup{}, err
+	}
 	return backup, nil
 }
 
@@ -282,11 +263,11 @@ FROM tracks ORDER BY path`)
 // entries are added; existing tracks keep their identity while metadata and
 // favorites come from the backup. Tracks missing from the backup are untouched.
 func (s *Store) ImportBackup(ctx context.Context, backup Backup) (BackupSummary, error) {
-	if backup.Version != 1 {
+	if backup.Version != 1 && backup.Version != 2 {
 		return BackupSummary{}, fmt.Errorf("unsupported backup version %d", backup.Version)
 	}
-	if len(backup.Tracks) > 100000 {
-		return BackupSummary{}, errors.New("backup contains too many tracks")
+	if len(backup.Tracks) > 100000 || len(backup.Playlists) > 10000 || len(backup.Settings) > 1000 {
+		return BackupSummary{}, errors.New("backup contains too many entries")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -361,10 +342,40 @@ ON CONFLICT(playlist_id, track_path) DO NOTHING`, playlistID, position, trackPat
 		}
 		summary.Playlists++
 	}
+	for key, value := range backup.Settings {
+		key = strings.TrimSpace(key)
+		if !safeBackupSetting(key) {
+			continue
+		}
+		if len(value) > 4096 {
+			return BackupSummary{}, errors.New("backup setting value is too long")
+		}
+		if _, err := tx.ExecContext(ctx, `
+INSERT INTO settings(key, value) VALUES(?, ?)
+ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value); err != nil {
+			return BackupSummary{}, err
+		}
+		summary.Settings++
+	}
 	if err := tx.Commit(); err != nil {
 		return BackupSummary{}, err
 	}
 	return summary, nil
+}
+
+// safeBackupSetting keeps secrets, credentials, and online consent out of
+// portable backups. Consent must always be granted explicitly on each install.
+func safeBackupSetting(key string) bool {
+	key = strings.ToLower(strings.TrimSpace(key))
+	if key == "" || len(key) > 128 {
+		return false
+	}
+	for _, forbidden := range []string{"token", "secret", "cookie", "password", "credential", "key", "auth", "online."} {
+		if strings.Contains(key, forbidden) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Store) ToggleFavorite(ctx context.Context, path string) (bool, error) {

@@ -2,6 +2,15 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v2.0.0-rc.1 — Release candidate
+
+- Release candidate for the v2.0.0 public release.
+- Added schema versioning and sequential SQLite migrations (v1 legacy databases are upgraded in place with existing library data preserved).
+- Extended JSON backups to version 2 with non-sensitive settings while excluding online consent and secret-like keys; legacy version 1 backups remain importable.
+- Added release automation: `scripts/bump-version.ps1`, fail-closed Android release signing, `scripts/release.ps1` artifact packaging with `SHA256SUMS.txt`, and iOS release script.
+- Added security/privacy review, release process, platform support, FAQ, known issues, and performance budget documentation.
+- Added large-library scale tests and a core startup budget test.
+
 ## v1.6.0 — Online sources and compliant playback/download
 
 - Published a truthful provider capability matrix (search, metadata, stream, download, lyrics, login/cookie requirements, region, rate limits, authorization notes) in `docs/provider-capabilities.md` and through `GET /api/v1/sources` with per-source reachability status.

@@ -38,15 +38,17 @@ type BackupPlaylist struct {
 }
 
 type Backup struct {
-	Version    int              `json:"version"`
-	ExportedAt time.Time        `json:"exportedAt"`
-	Roots      []Root           `json:"roots"`
-	Tracks     []Track          `json:"tracks"`
-	Playlists  []BackupPlaylist `json:"playlists"`
+	Version    int               `json:"version"`
+	ExportedAt time.Time         `json:"exportedAt"`
+	Roots      []Root            `json:"roots"`
+	Tracks     []Track           `json:"tracks"`
+	Playlists  []BackupPlaylist  `json:"playlists"`
+	Settings   map[string]string `json:"settings,omitempty"`
 }
 
 type BackupSummary struct {
 	Roots     int `json:"roots"`
 	Tracks    int `json:"tracks"`
 	Playlists int `json:"playlists"`
+	Settings  int `json:"settings,omitempty"`
 }
