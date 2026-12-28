@@ -290,6 +290,33 @@ class SourceCatalog {
   final OnlineState online;
 }
 
+class RemoteTopList {
+  const RemoteTopList({
+    required this.id,
+    required this.name,
+    required this.source,
+    required this.cover,
+    required this.updateTime,
+    required this.description,
+  });
+
+  final String id;
+  final String name;
+  final String source;
+  final String cover;
+  final String updateTime;
+  final String description;
+
+  factory RemoteTopList.fromJson(Map<String, dynamic> json) => RemoteTopList(
+    id: '',
+    name: '',
+    source: '',
+    cover: '',
+    updateTime: '',
+    description: '',
+  );
+}
+
 class QualityOption {
   const QualityOption({
     required this.value,
