@@ -2,6 +2,14 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v2.5.0 - Playback, lyrics, and download-to-library polish
+
+- Added timed-lyrics parsing (LRC/enhanced LRC/QRC/KRC-style tags) and synced lyrics view for local and remote playback.
+- Made remote tracks first-class queue items with metadata for stream re-resolution, automatic retry on expired/failed playback, and explicit retry UX.
+- Improved playback UX with queue search and drag reordering, clearer playback error actions, and remote cover art display in discover results.
+- Documented remote cover/download cache policy and kept download files metadata-safe (no audio tag rewriting).
+- Verified with `scripts/check.ps1` and Android debug build/install smoke earlier in this session.
+
 ## v2.4.0 - Account, QR login, and personal playlists
 
 - Added QR login create/check endpoints for netease, qq (QQ/WeChat), kugou, and bilibili with expiry/polling/cancel/error handling and no cookie logging.

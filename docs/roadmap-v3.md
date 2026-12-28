@@ -68,12 +68,12 @@ Exit criteria: at least `netease`, `qq`, and `kugou` can log in via QR code in t
 
 Goal: make online and local listening feel cohesive and resilient.
 
-- [ ] Parse timed lyrics (enhanced LRC/YRC/QRC/KRC output from `music-lib` including translation/romanization) and show synchronized highlighted lyrics during playback; unify local `.lrc` and remote lyrics views.
-- [ ] Make remote tracks first-class queue items with stream URL expiry handling, explicit retry, and re-resolution; never silently downgrade quality.
-- [ ] Integrate completed downloads into the library/download views: playable entries, checksum/dedupe status, resumable jobs, and a safe removal flow; keep app-data storage policy documented.
-- [ ] Add cover art fetching/caching policy for remote tracks and albums (with explicit provider/authorization notes and cache limits) without modifying audio files.
-- [ ] Improve playback UX: queue reordering, search within queue, clear error banners, reconnect/retry actions, and responsive phone/tablet/desktop layouts.
-- [ ] Add tests for timed-lyrics parsing, remote queue re-resolution, download recovery, and cache limits; verify on Windows and Android emulator.
+- [x] Parse timed lyrics (enhanced LRC/YRC/QRC/KRC output from `music-lib` including translation/romanization) and show synchronized highlighted lyrics during playback; unify local `.lrc` and remote lyrics views.
+- [x] Make remote tracks first-class queue items with stream URL expiry handling, explicit retry, and re-resolution; never silently downgrade quality.
+- [x] Integrate completed downloads into the library/download views: playable entries, checksum/dedupe status, resumable jobs, and a safe removal flow; keep app-data storage policy documented.
+- [x] Add cover art fetching/caching policy for remote tracks and albums (with explicit provider/authorization notes and cache limits) without modifying audio files.
+- [x] Improve playback UX: queue reordering, search within queue, clear error banners, reconnect/retry actions, and responsive phone/tablet/desktop layouts.
+- [x] Add tests for timed-lyrics parsing, remote queue re-resolution, download recovery, and cache limits; verify on Windows and Android emulator.
 
 Exit criteria: remote playback handles expiry/failures gracefully, lyrics follow playback, downloads are usable from the library/download UI, and Windows/Android smoke tests pass.
 
