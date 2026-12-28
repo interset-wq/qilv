@@ -23,6 +23,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
   String? _hotError;
   List<RemoteTrack> _hotSongs = const [];
   String? _hotSource;
+  bool _loadingCategories = false;
+  String? _categoryError;
+  List<PlaylistCategory> _categories = const [];
+  PlaylistCategory? _selectedCategory;
+  bool _loadingPlaylists = false;
+  String? _playlistError;
+  List<RemotePlaylist> _playlists = const [];
 
   @override
   void dispose() {
@@ -56,6 +63,155 @@ class _DiscoverPageState extends State<DiscoverPage> {
       setState(() => _hotError = e.toString());
     } finally {
       if (mounted) setState(() => _loadingHot = false);
+    }
+  }
+
+  String? _pickSource(DiscoveryController discovery) {
+    if (discovery.selectedSourceIds.isNotEmpty) {
+      return discovery.selectedSourceIds.first;
+    }
+    if (discovery.sources.isNotEmpty) {
+      return discovery.sources.first.id;
+    }
+    return null;
+  }
+
+  Future<void> _loadCategories({String? source}) async {
+    final discovery = context.read<DiscoveryController>();
+    final online = context.read<OnlineController>();
+    final picked = source ?? _pickSource(discovery);
+    if (picked == null || _loadingCategories) return;
+    setState(() {
+      _loadingCategories = true;
+      _categoryError = null;
+      _hotSource = picked;
+    });
+    try {
+      final items = await online.api.sourcePlaylistCategories(picked);
+      if (!mounted) return;
+      setState(() {
+        _categories = items;
+        _selectedCategory = items.isNotEmpty ? items.first : null;
+      });
+      if (items.isNotEmpty) {
+        await _loadCategoryPlaylists(category: items.first, source: picked);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _categoryError = e.toString());
+    } finally {
+      if (mounted) setState(() => _loadingCategories = false);
+    }
+  }
+
+  Future<void> _loadCategoryPlaylists({
+    PlaylistCategory? category,
+    String? source,
+  }) async {
+    final discovery = context.read<DiscoveryController>();
+    final online = context.read<OnlineController>();
+    final picked = source ?? _pickSource(discovery);
+    if (picked == null || _loadingPlaylists) return;
+    setState(() {
+      _loadingPlaylists = true;
+      _playlistError = null;
+      _selectedCategory = category ?? _selectedCategory;
+    });
+    try {
+      final items = await online.api.sourceCategoryPlaylists(
+        picked,
+        categoryId: (category ?? _selectedCategory)?.id ?? '',
+      );
+      if (!mounted) return;
+      setState(() => _playlists = items);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _playlistError = e.toString());
+    } finally {
+      if (mounted) setState(() => _loadingPlaylists = false);
+    }
+  }
+
+  Future<void> _openRemotePlaylist(RemotePlaylist playlist) async {
+    final online = context.read<OnlineController>();
+    final source = playlist.source.isNotEmpty
+        ? playlist.source
+        : (_pickSource(context.read<DiscoveryController>()) ?? '');
+    if (source.isEmpty) return;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    try {
+      final songs = await online.api.sourcePlaylistSongs(source, playlist.id);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      if (songs.isEmpty) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Playlist is empty')));
+        return;
+      }
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(context).size.height * 0.7,
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              itemCount: songs.length + 1,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (_, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            playlist.name,
+                            style: Theme.of(sheetContext).textTheme.titleMedium,
+                          ),
+                        ),
+                        Text(
+                          '${songs.length} tracks',
+                          style: Theme.of(sheetContext).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final track = songs[index - 1];
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    track.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    '${track.artist}${track.album.isEmpty ? '' : ' · ${track.album}'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    showRemoteTrackSheet(context, track);
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -393,9 +549,97 @@ class _DiscoverPageState extends State<DiscoverPage> {
               ),
             ),
           ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Playlists / categories',
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: _loadingCategories ? null : () => _loadCategories(),
+              icon: _loadingCategories
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.grid_view_rounded, size: 18),
+              label: Text(_categories.isEmpty ? 'Load' : 'Refresh'),
+            ),
+          ],
+        ),
+        if (_categoryError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              _categoryError!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+        if (_categories.isNotEmpty)
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _categories.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, i) {
+                final c = _categories[i];
+                final selected = _selectedCategory?.id == c.id;
+                return ChoiceChip(
+                  label: Text(c.name),
+                  selected: selected,
+                  onSelected: (_) => _loadCategoryPlaylists(category: c),
+                );
+              },
+            ),
+          ),
+        if (_playlistError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _playlistError!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+        if (_loadingPlaylists)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        if (!_loadingPlaylists && _playlists.isNotEmpty)
+          ..._playlists
+              .take(20)
+              .map(
+                (p) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.queue_music_rounded),
+                  title: Text(
+                    p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    p.creator.isNotEmpty ? p.creator : p.source,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _openRemotePlaylist(p),
+                ),
+              ),
+        const SizedBox(height: 12),
+        Text('Hot songs', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 6),
         if (!_loadingHot && _hotSongs.isEmpty && _hotError == null)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
+            padding: const EdgeInsets.symmetric(vertical: 16),
             child: Center(
               child: Text(
                 'Load hot songs from the selected source, or search above.',
