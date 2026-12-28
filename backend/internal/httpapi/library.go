@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/interset-wq/qilv/backend/internal/storage"
 )
 
 func (s *Server) roots(w http.ResponseWriter, r *http.Request) {
@@ -52,6 +54,23 @@ func (s *Server) scan(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "scan_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"indexed": count})
+}
+
+func (s *Server) importTracks(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Root   string          `json:"root"`
+		Tracks []storage.Track `json:"tracks"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	count, err := s.scanner.Import(r.Context(), request.Root, request.Tracks)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "import_failed", err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]int{"indexed": count})

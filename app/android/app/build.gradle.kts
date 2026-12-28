@@ -4,6 +4,52 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val flutterTargetPlatform = providers.gradleProperty("target-platform").orNull
+    ?: throw org.gradle.api.GradleException(
+        "Build Android with one --target-platform value, e.g. android-x64. " +
+            "Use scripts/build-android.ps1 to select a matching Go ABI.",
+    )
+val (goTarget, androidAbi) = when (flutterTargetPlatform) {
+    "android-x64" -> "android/amd64" to "x86_64"
+    "android-arm64" -> "android/arm64" to "arm64-v8a"
+    "android-arm" -> "android/arm" to "armeabi-v7a"
+    else -> throw org.gradle.api.GradleException(
+        "Unsupported or multi-ABI target '$flutterTargetPlatform'. " +
+            "Choose android-x64, android-arm64, or android-arm.",
+    )
+}
+val goCoreAar = layout.buildDirectory.file(
+    "generated/go-core/$flutterTargetPlatform/qilvcore.aar",
+)
+val generateGoCore by tasks.registering(Exec::class) {
+    val backendDirectory = rootProject.file("../../backend")
+    val aarFile = goCoreAar.get().asFile
+    inputs.property("flutterTargetPlatform", flutterTargetPlatform)
+    inputs.files(fileTree(backendDirectory) {
+        include("internal/**/*.go", "mobile/**/*.go", "go.mod", "go.sum")
+    })
+    outputs.file(aarFile)
+    workingDir(backendDirectory)
+    environment("ANDROID_HOME", android.sdkDirectory.absolutePath)
+    environment(
+        "ANDROID_NDK_HOME",
+        file("${android.sdkDirectory}/ndk/${android.ndkVersion}").absolutePath,
+    )
+    doFirst {
+        aarFile.parentFile.mkdirs()
+    }
+    commandLine(
+        "go",
+        "tool",
+        "gomobile",
+        "bind",
+        "-target=$goTarget",
+        "-javapkg=io.github.intersetwq.qilv.core",
+        "-o=${aarFile.absolutePath}",
+        "./mobile",
+    )
+}
+
 android {
     namespace = "io.github.intersetwq.qilv"
     compileSdk = flutter.compileSdkVersion
@@ -27,6 +73,17 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        ndk {
+            abiFilters += androidAbi
+        }
+    }
+
+    packaging {
+        jniLibs {
+            excludes += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+                .filter { it != androidAbi }
+                .map { "lib/$it/**" }
+        }
     }
 
     buildTypes {
@@ -36,6 +93,14 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+}
+
+dependencies {
+    implementation(files(goCoreAar).builtBy(generateGoCore))
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(generateGoCore)
 }
 
 kotlin {

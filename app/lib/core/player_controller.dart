@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'android_library_bridge.dart';
 import 'models.dart';
 
 class PlayerController extends ChangeNotifier {
@@ -61,7 +62,10 @@ class PlayerController extends ChangeNotifier {
     final track = current;
     if (track == null) return;
     try {
-      await _player.open(Media(track.path));
+      final path = track.path.startsWith('content://')
+          ? await const AndroidLibraryBridge().materializeTrack(track.path)
+          : track.path;
+      await _player.open(Media(path));
       await _player.play();
       error = null;
     } catch (exception) {

@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -81,6 +82,44 @@ func (s *Scanner) Scan(ctx context.Context, path string) (int, error) {
 		return count, walkErr
 	}
 	return count, nil
+}
+
+func (s *Scanner) Import(ctx context.Context, rootURI string, tracks []storage.Track) (int, error) {
+	rootURI = strings.TrimSpace(rootURI)
+	root, err := url.Parse(rootURI)
+	if err != nil || root.Scheme != "content" || root.Host == "" {
+		return 0, errors.New("a valid Android content directory is required")
+	}
+	if len(tracks) > 100 {
+		return 0, errors.New("an import batch cannot exceed 100 tracks")
+	}
+	for index := range tracks {
+		track := &tracks[index]
+		trackURI, parseErr := url.Parse(strings.TrimSpace(track.Path))
+		if parseErr != nil || trackURI.Scheme != "content" || trackURI.Host != root.Host {
+			return 0, errors.New("track URI must belong to the selected content provider")
+		}
+		track.Format = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(track.Format)), ".")
+		if !audioFormats["."+track.Format] {
+			return 0, errors.New("unsupported audio format")
+		}
+		track.Title = strings.TrimSpace(track.Title)
+		if track.Size < 0 {
+			return 0, errors.New("track size cannot be negative")
+		}
+		if track.Title == "" {
+			return 0, errors.New("track title is required")
+		}
+	}
+	if _, err := s.store.AddRoot(ctx, rootURI); err != nil {
+		return 0, err
+	}
+	for _, track := range tracks {
+		if err := s.store.UpsertTrack(ctx, track); err != nil {
+			return 0, err
+		}
+	}
+	return len(tracks), nil
 }
 
 func (s *Scanner) ScanRoots(ctx context.Context) (int, error) {

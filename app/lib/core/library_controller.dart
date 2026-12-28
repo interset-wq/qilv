@@ -57,16 +57,25 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<int> scan(String path) async {
+    return await scanWith(() => _api.scan(path)) ?? 0;
+  }
+
+  Future<int?> scanWith(Future<int?> Function() action) async {
     scanning = true;
     error = null;
     notifyListeners();
     try {
-      final count = await _api.scan(path);
-      query = '';
-      await refresh();
+      final count = await action();
+      if (count != null) {
+        query = '';
+        await refresh();
+      }
       return count;
     } on ApiException catch (exception) {
       error = exception.message;
+      rethrow;
+    } catch (exception) {
+      error = '$exception';
       rethrow;
     } finally {
       scanning = false;

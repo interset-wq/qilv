@@ -1,5 +1,393 @@
 package io.github.intersetwq.qilv
 
+import android.app.Activity
+import android.content.Intent
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.github.intersetwq.qilv.core.qilvcore.Qilvcore
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.concurrent.Executors
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    private val worker = Executors.newSingleThreadExecutor()
+    private var coreStarted = false
+    private var pendingDirectoryResult: MethodChannel.Result? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        try {
+            Qilvcore.start(
+                filesDir.resolve("qilv").absolutePath,
+                "qilv-local-dev",
+            )
+            coreStarted = true
+        } catch (error: Exception) {
+            Log.e("QILV", "Unable to start the local Go core", error)
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "qilv/android",
+        ).setMethodCallHandler(::handlePlatformCall)
+    }
+
+    private fun handlePlatformCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "pickAndScanMusicDirectory" -> {
+                if (pendingDirectoryResult != null) {
+                    result.error("picker_busy", "A directory picker is already open", null)
+                } else {
+                    pendingDirectoryResult = result
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                        addFlags(
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+                        )
+                    }
+                    startActivityForResult(intent, REQUEST_PICK_DIRECTORY)
+                }
+            }
+            "scanMusicRoots" -> runInBackground(result) { scanMusicRoots() }
+            "materializeTrack" -> {
+                val uri = call.argument<String>("uri")
+                if (uri.isNullOrBlank()) {
+                    result.error("invalid_track_uri", "A content URI is required", null)
+                } else {
+                    runInBackground(result) { materializeTrack(Uri.parse(uri)) }
+                }
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    @Deprecated("Use the system document picker result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_PICK_DIRECTORY) return
+        val result = pendingDirectoryResult
+        pendingDirectoryResult = null
+        if (result == null) return
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null) {
+            result.success(null)
+            return
+        }
+        val permissions = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+        if (permissions == 0) {
+            result.error(
+                "directory_permission_failed",
+                "The document provider did not grant read access",
+                null,
+            )
+            return
+        }
+        try {
+            contentResolver.takePersistableUriPermission(uri, permissions)
+        } catch (error: SecurityException) {
+            result.error("directory_permission_failed", error.message, null)
+            return
+        }
+        runInBackground(result) { scanMusicTree(uri) }
+    }
+
+    private fun scanMusicRoots(): Int {
+        val roots = apiRequest("GET", "/api/v1/library/roots")
+            .optJSONArray("roots") ?: return 0
+        var total = 0
+        for (index in 0 until roots.length()) {
+            val path = roots.optJSONObject(index)?.optString("path").orEmpty()
+            val uri = Uri.parse(path)
+            if (uri.scheme == "content") {
+                total += scanMusicTree(uri)
+            }
+        }
+        return total
+    }
+
+    private fun scanMusicTree(treeUri: Uri): Int {
+        val tracks = mutableListOf<AudioTrack>()
+        val visitedDocuments = mutableSetOf<String>()
+        val rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri)
+        scanDocument(treeUri, rootDocumentId, visitedDocuments, tracks)
+
+        val batches = if (tracks.isEmpty()) {
+            listOf(emptyList())
+        } else {
+            tracks.chunked(50)
+        }
+        for (batch in batches) {
+            val jsonTracks = JSONArray()
+            batch.forEach { track ->
+                jsonTracks.put(
+                    JSONObject()
+                        .put("path", track.uri)
+                        .put("title", track.title)
+                        .put("artist", track.artist)
+                        .put("album", track.album)
+                        .put("format", track.format)
+                        .put("size", track.size)
+                        .put("duration", track.duration),
+                )
+            }
+            apiRequest(
+                "POST",
+                "/api/v1/library/import",
+                JSONObject().put("root", treeUri.toString()).put("tracks", jsonTracks),
+            )
+        }
+        return tracks.size
+    }
+
+    private fun scanDocument(
+        treeUri: Uri,
+        documentId: String,
+        visited: MutableSet<String>,
+        tracks: MutableList<AudioTrack>,
+    ) {
+        if (!visited.add(documentId)) return
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+            treeUri,
+            documentId,
+        )
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+        )
+        contentResolver.query(childrenUri, columns, null, null, null)?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            )
+            val nameColumn = cursor.getColumnIndexOrThrow(
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            )
+            val mimeColumn = cursor.getColumnIndexOrThrow(
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+            )
+            val sizeColumn = cursor.getColumnIndex(
+                DocumentsContract.Document.COLUMN_SIZE,
+            )
+            while (cursor.moveToNext()) {
+                val childId = cursor.getString(idColumn) ?: continue
+                val name = cursor.getString(nameColumn).orEmpty()
+                val mime = cursor.getString(mimeColumn).orEmpty()
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    scanDocument(treeUri, childId, visited, tracks)
+                } else {
+                    val format = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                    if (format !in audioFormats) continue
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                    val size = if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) {
+                        cursor.getLong(sizeColumn).coerceAtLeast(0)
+                    } else {
+                        0L
+                    }
+                    tracks.add(readMetadata(uri, name, format, size))
+                }
+            }
+        }
+    }
+
+    private fun readMetadata(uri: Uri, name: String, format: String, size: Long): AudioTrack {
+        val retriever = MediaMetadataRetriever()
+        var title: String? = null
+        var artist: String? = null
+        var album: String? = null
+        var duration = 0
+        try {
+            retriever.setDataSource(this, uri)
+            title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+            artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+            album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+            duration = retriever.extractMetadata(
+                MediaMetadataRetriever.METADATA_KEY_DURATION,
+            )?.toLongOrNull()?.div(1000)?.toInt() ?: 0
+        } catch (error: Exception) {
+            Log.w("QILV", "Unable to read media metadata for $uri", error)
+        } finally {
+            retriever.release()
+        }
+        return AudioTrack(
+            uri = uri.toString(),
+            title = title?.takeIf(String::isNotBlank)
+                ?: name.substringBeforeLast('.', name),
+            artist = artist.orEmpty(),
+            album = album.orEmpty(),
+            format = format,
+            size = size,
+            duration = duration,
+        )
+    }
+
+    private fun materializeTrack(uri: Uri): String {
+        if (uri.scheme != "content") {
+            throw IllegalArgumentException("Only Android content URIs can be opened here")
+        }
+        val name = displayName(uri)
+        val extension = name.substringAfterLast('.', "audio")
+            .lowercase(Locale.ROOT)
+            .filter { it.isLetterOrDigit() }
+            .ifBlank { "audio" }
+        val directory = File(cacheDir, "qilv-audio")
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IOException("Unable to create the audio cache directory")
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(uri.toString().toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        val target = File(directory, "$digest.$extension")
+        if (target.isFile && target.length() > 0) {
+            target.setLastModified(System.currentTimeMillis())
+            pruneAudioCache(directory, target)
+            return target.absolutePath
+        }
+
+        val input = contentResolver.openInputStream(uri)
+            ?: throw IOException("The selected audio file is no longer available")
+        try {
+            input.use { source ->
+                FileOutputStream(target).use { destination ->
+                    source.copyTo(destination)
+                }
+            }
+        } catch (error: Exception) {
+            target.delete()
+            throw error
+        }
+        pruneAudioCache(directory, target)
+        return target.absolutePath
+    }
+
+    private fun pruneAudioCache(directory: File, keep: File) {
+        val files = directory.listFiles()?.filter(File::isFile) ?: return
+        var totalBytes = files.sumOf(File::length)
+        if (totalBytes <= MAX_AUDIO_CACHE_BYTES) return
+        for (file in files.filter { it != keep }.sortedBy(File::lastModified)) {
+            val size = file.length()
+            if (file.delete()) totalBytes -= size
+            if (totalBytes <= MAX_AUDIO_CACHE_BYTES) return
+        }
+    }
+
+    private fun displayName(uri: Uri): String {
+        contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                return cursor.getString(0).orEmpty()
+            }
+        }
+        return uri.lastPathSegment.orEmpty()
+    }
+
+    private fun apiRequest(
+        method: String,
+        path: String,
+        payload: JSONObject? = null,
+    ): JSONObject {
+        val connection = URL("http://127.0.0.1:43821$path")
+            .openConnection() as HttpURLConnection
+        connection.requestMethod = method
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 60_000
+        connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("X-Qilv-Token", "qilv-local-dev")
+        if (payload != null) {
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.outputStream.use {
+                it.write(payload.toString().toByteArray(Charsets.UTF_8))
+            }
+        }
+        try {
+            val status = connection.responseCode
+            val stream = if (status in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream
+            }
+            val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) {
+                val message = try {
+                    JSONObject(responseText).optJSONObject("error")
+                        ?.optString("message")
+                        ?.takeIf(String::isNotBlank)
+                } catch (_: Exception) {
+                    null
+                }
+                throw IOException(message ?: "Local core returned HTTP $status")
+            }
+            return JSONObject(responseText)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun runInBackground(result: MethodChannel.Result, block: () -> Any?) {
+        worker.execute {
+            try {
+                val value = block()
+                runOnUiThread { result.success(value) }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    result.error(
+                        "android_library_error",
+                        error.message ?: error.javaClass.simpleName,
+                        null,
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        if (coreStarted) {
+            try {
+                Qilvcore.stop()
+            } catch (error: Exception) {
+                Log.e("QILV", "Unable to stop the local Go core", error)
+            }
+            coreStarted = false
+        }
+        worker.shutdown()
+        super.onDestroy()
+    }
+
+    private data class AudioTrack(
+        val uri: String,
+        val title: String,
+        val artist: String,
+        val album: String,
+        val format: String,
+        val size: Long,
+        val duration: Int,
+    )
+
+    companion object {
+        private const val REQUEST_PICK_DIRECTORY = 43822
+        private const val MAX_AUDIO_CACHE_BYTES = 512L * 1024 * 1024
+        private val audioFormats = setOf(
+            "aac", "aiff", "flac", "m4a", "mp3", "ogg", "opus", "wav", "wma",
+        )
+    }
+}

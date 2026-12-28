@@ -41,6 +41,61 @@ func TestScanIndexesAudioAndSkipsOtherFiles(t *testing.T) {
 	}
 }
 
+func TestImportAcceptsContentURIAudioTracks(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	scanner := NewScanner(store)
+	count, err := scanner.Import(context.Background(),
+		"content://com.android.providers.documents/tree/primary%3AMusic",
+		[]storage.Track{{
+			Path:   "content://com.android.providers.documents/document/primary%3AMusic%2Fsong.flac",
+			Title:  "Song",
+			Format: "flac",
+			Size:   2048,
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("import count = %d, want 1", count)
+	}
+	tracks, err := store.Tracks(context.Background(), "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 || tracks[0].Path != "content://com.android.providers.documents/document/primary%3AMusic%2Fsong.flac" {
+		t.Fatalf("unexpected imported tracks: %#v", tracks)
+	}
+	roots, err := store.Roots(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(roots) != 1 {
+		t.Fatalf("root count = %d, want 1", len(roots))
+	}
+}
+
+func TestImportRejectsOtherProviderURIs(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	_, err = NewScanner(store).Import(context.Background(),
+		"content://com.android.providers.documents/tree/primary%3AMusic",
+		[]storage.Track{{
+			Path:   "content://malicious.provider/document/song.mp3",
+			Title:  "Song",
+			Format: "mp3",
+		}})
+	if err == nil {
+		t.Fatal("expected a track from another provider to be rejected")
+	}
+}
+
 func TestAddRootRequiresDirectory(t *testing.T) {
 	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
 	if err != nil {

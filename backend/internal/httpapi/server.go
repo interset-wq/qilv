@@ -50,6 +50,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/library/roots", s.roots)
 	mux.HandleFunc("POST /api/v1/library/roots", s.addRoot)
 	mux.HandleFunc("POST /api/v1/library/scan", s.scan)
+	mux.HandleFunc("POST /api/v1/library/import", s.importTracks)
 	mux.HandleFunc("GET /api/v1/tracks", s.tracks)
 	mux.HandleFunc("GET /api/v1/favorites", s.favorites)
 	mux.HandleFunc("POST /api/v1/favorites/toggle", s.toggleFavorite)

@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-MVP 已打通 Windows 桌面端的本地曲库索引、搜索与播放、收藏和歌单、跨源搜索、重复曲目候选检查，以及兼容 OpenAI API 的 AI 助手。Android/iOS 的 Go 核心启动和系统目录授权适配仍在开发中，当前不能视为完整移动端版本。
+MVP 已打通 Windows 桌面端的本地曲库索引、搜索与播放、收藏和歌单、跨源搜索、重复曲目候选检查，以及兼容 OpenAI API 的 AI 助手。Android 已在 x86_64 模拟器上验证 Go 核心启动、SAF 曲库扫描与缓存播放；iOS 适配仍在开发中，当前不能视为完整移动端版本。
 
 ## 技术栈
 
@@ -29,7 +29,15 @@ flutter run -d windows
 
 核心默认只监听 `127.0.0.1:43821`，数据保存在系统用户配置目录下的 `QILV/qilv.db`。可通过 `QILV_DATA_DIR` 修改数据目录、通过 `QILV_PORT` 修改端口；客户端和核心的 `QILV_API_TOKEN` 必须一致。开发默认令牌为 `qilv-local-dev`，正式分发前必须换成每台设备随机生成并安全保存的令牌。
 
-桌面版通过系统目录选择器扫描音乐。Android 的 Storage Access Framework 返回 `content://` 授权，尚未接入 Go 扫描器；移动端核心进程的生命周期集成也未完成。在线搜索仅显示各音源返回的元数据；在线曲目播放/下载能力需要按各提供方实际能力与授权单独接入。AI 助手需要用户自行配置 OpenAI 兼容 API，密钥保存在设备安全存储中。
+桌面版通过系统目录选择器扫描音乐；Android 通过 Storage Access Framework（SAF）授权和扫描音乐目录，曲目以 `content://` URI 入库，开始播放时暂存到应用私有缓存（上限 512 MB）供播放器读取，原文件不会被修改。Android 构建使用 NDK/cgo 版 SQLite 驱动，桌面端继续使用纯 Go 驱动，以避开 Android x86_64 的 seccomp 对旧 `stat/lstat` 系统调用的拦截。在线搜索仅显示各音源返回的元数据；在线曲目播放/下载能力需要按各提供方实际能力与授权单独接入。AI 助手需要用户自行配置 OpenAI 兼容 API，密钥保存在设备安全存储中。
+
+Android 构建按单一 ABI 进行：脚本会用同一个架构分别构建 Flutter APK 和 Go Mobile 核心，不会打入多架构库。Windows 上的 Android Studio 模拟器通常使用 `x86_64`：
+
+```powershell
+.\scripts\build-android.ps1 -Architecture x86_64 -Mode debug
+```
+
+可选架构为 `x86_64`、`arm64-v8a`、`armeabi-v7a`，模式为 `debug`、`profile`、`release`。构建需要安装 Go、Android SDK 和 NDK，并由开发者自行接受对应的 Android SDK licenses。核心启动、SAF 授权/扫描、重启后持久授权与缓存播放已在本机 Android 16 x86_64 模拟器验证，仍需在实体设备上验证。
 
 ## 许可证
 

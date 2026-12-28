@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -30,6 +31,35 @@ func TestHealthRequiresLocalToken(t *testing.T) {
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusOK {
 		t.Fatalf("health status = %d: %s", response.Code, response.Body)
+	}
+}
+
+func TestImportIndexesAndroidContentURIs(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	handler := NewServer(store, "").Handler()
+	body := `{
+		"root":"content://com.android.providers.documents/tree/primary%3AMusic",
+		"tracks":[{
+			"path":"content://com.android.providers.documents/document/primary%3AMusic%2Fsong.mp3",
+			"title":"Song","artist":"Artist","album":"","format":"mp3","size":1024,"duration":185
+		}]
+	}`
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/library/import", strings.NewReader(body))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body)
+	}
+	var result map[string]int
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+		t.Fatal(err)
+	}
+	if result["indexed"] != 1 {
+		t.Fatalf("indexed = %d, want 1", result["indexed"])
 	}
 }
 

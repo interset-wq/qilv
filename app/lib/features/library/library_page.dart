@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/android_library_bridge.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/api_client.dart';
@@ -68,57 +69,78 @@ class _LibraryPageState extends State<LibraryPage> {
 
   Widget _header(BuildContext context, LibraryController library) {
     final theme = Theme.of(context);
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '你的音乐，已经安顿好。',
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            letterSpacing: -.4,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          library.roots.isEmpty
+              ? '添加一个音乐文件夹，开始建立自己的曲库。'
+              : '${library.roots.length} 个音乐文件夹 · ${library.tracks.length} 首曲目',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+    final scanButton = OutlinedButton.icon(
+      onPressed: library.scanning ? null : () => _scan(context, library),
+      icon: library.scanning
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.refresh_rounded, size: 18),
+      label: Text(library.scanning ? '正在扫描' : '重新扫描'),
+    );
+    final addFolderButton = FilledButton.icon(
+      onPressed: library.scanning ? null : () => _addFolder(context, library),
+      icon: const Icon(Icons.add_rounded, size: 18),
+      label: const Text('添加文件夹'),
+    );
+    final createPlaylistButton = IconButton(
+      tooltip: '新建歌单',
+      onPressed: () => _createPlaylist(context, library),
+      icon: const Icon(Icons.playlist_add_rounded),
+    );
+    final isNarrow = MediaQuery.sizeOf(context).width < 620;
+    if (isNarrow) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: title),
+              createPlaylistButton,
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [scanButton, addFolderButton],
+          ),
+        ],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '你的音乐，已经安顿好。',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.4,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                library.roots.isEmpty
-                    ? '添加一个音乐文件夹，开始建立自己的曲库。'
-                    : '${library.roots.length} 个音乐文件夹 · ${library.tracks.length} 首曲目',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
+        Expanded(child: title),
         const SizedBox(width: 12),
-        OutlinedButton.icon(
-          onPressed: library.scanning ? null : () => _scan(context, library),
-          icon: library.scanning
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.refresh_rounded, size: 18),
-          label: Text(library.scanning ? '正在扫描' : '重新扫描'),
-        ),
+        scanButton,
         const SizedBox(width: 8),
-        FilledButton.icon(
-          onPressed: library.scanning
-              ? null
-              : () => _addFolder(context, library),
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('添加文件夹'),
-        ),
+        addFolderButton,
         const SizedBox(width: 8),
-        IconButton(
-          tooltip: '新建歌单',
-          onPressed: () => _createPlaylist(context, library),
-          icon: const Icon(Icons.playlist_add_rounded),
-        ),
+        createPlaylistButton,
       ],
     );
   }
@@ -186,52 +208,65 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget _filters(BuildContext context, LibraryController library) {
     return Row(
       children: [
-        _filterChip(
-          '全部曲目',
-          !_showFavorites && _playlistId == null,
-          () => setState(() {
-            _showFavorites = false;
-            _playlistId = null;
-          }),
-        ),
-        const SizedBox(width: 8),
-        _filterChip(
-          '我的收藏',
-          _showFavorites,
-          () => setState(() {
-            _showFavorites = true;
-            _playlistId = null;
-          }),
-        ),
-        if (library.playlists.isNotEmpty) ...[
-          const SizedBox(width: 8),
-          PopupMenuButton<int>(
-            tooltip: '打开歌单',
-            onSelected: (id) => setState(() {
-              _showFavorites = false;
-              _playlistId = id;
-              _playlistRequest = context.read<ApiClient>().playlistTracks(id);
-            }),
-            itemBuilder: (context) => [
-              for (final playlist in library.playlists)
-                PopupMenuItem(
-                  value: playlist.id,
-                  child: Text('${playlist.name} · ${playlist.trackCount} 首'),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _filterChip(
+                  '全部曲目',
+                  !_showFavorites && _playlistId == null,
+                  () => setState(() {
+                    _showFavorites = false;
+                    _playlistId = null;
+                  }),
                 ),
-            ],
-            child: Chip(
-              avatar: const Icon(Icons.queue_music_rounded, size: 17),
-              label: Text(
-                library.playlists
-                        .where((playlist) => playlist.id == _playlistId)
-                        .map((playlist) => playlist.name)
-                        .firstOrNull ??
-                    '歌单',
-              ),
+                const SizedBox(width: 8),
+                _filterChip(
+                  '我的收藏',
+                  _showFavorites,
+                  () => setState(() {
+                    _showFavorites = true;
+                    _playlistId = null;
+                  }),
+                ),
+                if (library.playlists.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  PopupMenuButton<int>(
+                    tooltip: '打开歌单',
+                    onSelected: (id) => setState(() {
+                      _showFavorites = false;
+                      _playlistId = id;
+                      _playlistRequest = context
+                          .read<ApiClient>()
+                          .playlistTracks(id);
+                    }),
+                    itemBuilder: (context) => [
+                      for (final playlist in library.playlists)
+                        PopupMenuItem(
+                          value: playlist.id,
+                          child: Text(
+                            '${playlist.name} · ${playlist.trackCount} 首',
+                          ),
+                        ),
+                    ],
+                    child: Chip(
+                      avatar: const Icon(Icons.queue_music_rounded, size: 17),
+                      label: Text(
+                        library.playlists
+                                .where((playlist) => playlist.id == _playlistId)
+                                .map((playlist) => playlist.name)
+                                .firstOrNull ??
+                            '歌单',
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-        ],
-        const Spacer(),
+        ),
+        const SizedBox(width: 12),
         Text(
           _playlistId != null
               ? '歌单'
@@ -341,11 +376,23 @@ class _LibraryPageState extends State<LibraryPage> {
     LibraryController library,
   ) async {
     try {
+      const androidBridge = AndroidLibraryBridge();
+      if (androidBridge.isAndroid) {
+        final count = await library.scanWith(
+          androidBridge.pickAndScanMusicDirectory,
+        );
+        if (count == null || !context.mounted) return;
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('已索引 $count 首曲目')));
+        }
+        return;
+      }
       final directory = await FilePicker.pickDirectory(dialogTitle: '选择音乐文件夹');
       if (directory == null || !context.mounted) return;
       if (directory.scheme != 'file') {
         throw const FormatException(
-          '此平台返回了应用沙盒无法直接读取的目录。当前 MVP 的文件夹扫描仅支持桌面文件路径。',
+          '此平台返回的目录授权暂不支持扫描；当前支持桌面路径与 Android 系统目录授权。',
         );
       }
       final count = await library.scan(directory.toFilePath());
@@ -363,7 +410,11 @@ class _LibraryPageState extends State<LibraryPage> {
 
   Future<void> _scan(BuildContext context, LibraryController library) async {
     try {
-      final count = await library.scan('');
+      final androidBridge = const AndroidLibraryBridge();
+      final count = androidBridge.isAndroid
+          ? await library.scanWith(androidBridge.scanMusicRoots)
+          : await library.scan('');
+      if (count == null) return;
       if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('扫描完成，检查了 $count 首曲目')));
