@@ -44,7 +44,17 @@ $env:QILV_ANDROID_KEY_PASSWORD = "..."
 .\scripts\release.ps1 -Platform android -AndroidArchitectures arm64-v8a,armeabi-v7a,x86_64 -AndroidFormat both
 ```
 
-Outputs are written to `dist/v<version>/` (ignored by Git):
+### GitHub Actions release builds
+
+Pushing a `v*` tag also triggers `.github/workflows/release.yml`, which builds release assets on GitHub-hosted runners and publishes them to a GitHub Release:
+
+- `android` matrix builds signed single-ABI APK and AAB files for `arm64-v8a`, `x86_64`, and `armeabi-v7a` using repository secrets (`QILV_ANDROID_KEYSTORE_BASE64`, `QILV_ANDROID_KEYSTORE_PASSWORD`, `QILV_ANDROID_KEY_ALIAS`, `QILV_ANDROID_KEY_PASSWORD`). The stable keystore must be kept outside the repository and backed up securely; replacing it changes the Android signing identity.
+- `windows` builds the portable zip with `RELEASE_NOTES.md` extracted from `CHANGELOG.md`.
+- `publish` downloads all artifacts, writes `SHA256SUMS.txt`, and creates or updates the GitHub Release for the tag.
+
+For an existing tag, run the workflow manually with `workflow_dispatch` and the tag name (for example `gh workflow run release.yml -f tag=v2.0.0`). The workflow verifies that the tag matches `backend/internal/version/version.go` and `app/pubspec.yaml` before building.
+
+Outputs from local runs are written to `dist/v<version>/` (ignored by Git):
 
 - `qilv-<version>-windows-x64-portable.zip` — Flutter Windows release bundle plus `LICENSE`, `THIRD_PARTY_NOTICES.md`, and user docs. Windows code signing is not available in the current environment; sign the executable/installer with an Authenticode certificate before public distribution if required.
 - `qilv-<version>-android-<abi>.apk` and `.aab` — single-ABI release artifacts signed with the provided keystore. Builds fail closed when signing variables are missing.

@@ -52,5 +52,6 @@ This review covers the v2.0.0 codebase and its release inputs. No production sig
 ## Release verification
 
 - `scripts/check.ps1` runs `gofmt`, `go vet`, Go tests (including migrations, backups, capability gating, downloads, and scale budgets), `dart format`, `flutter analyze`, Flutter tests, and the 1,000-line source limit check.
-- Release builds are produced by `scripts/release.ps1`; Android release tasks fail closed when signing environment variables are missing, preventing accidentally shipping debug-signed APKs.
+- Release builds are produced by `scripts/release.ps1` locally or by `.github/workflows/release.yml` on tag pushes. Android release tasks fail closed when signing environment variables are missing, preventing accidentally shipping debug-signed APKs.
+- The Android release keystore and passwords live only in local secure storage and GitHub Actions repository secrets (`QILV_ANDROID_KEYSTORE_BASE64`, `QILV_ANDROID_KEYSTORE_PASSWORD`, `QILV_ANDROID_KEY_ALIAS`, `QILV_ANDROID_KEY_PASSWORD`); they are decoded only on release runners, never committed, and never printed in workflow logs.
 - Remaining limitations are tracked in `docs/known-issues.md`: iOS was not compiled on Windows, no physical Android device was available, and public release signing certificates/Windows Authenticode certificates were not available in this environment.

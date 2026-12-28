@@ -1,0 +1,224 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and publish (for example v2.0.0)"
+        required: true
+        default: "v2.0.0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      build: ${{ steps.meta.outputs.build }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          fetch-depth: 0
+      - name: Validate tag and version metadata
+        id: meta
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          shared_version="$(grep -oP 'const Version = "\K[^"]+' backend/internal/version/version.go)"
+          expected_tag="v${shared_version}"
+          if [ "${RELEASE_TAG}" != "${expected_tag}" ]; then
+            echo "::error::Tag ${RELEASE_TAG} does not match shared version ${expected_tag}"
+            exit 1
+          fi
+          pubspec_version="$(grep -oP '^version:\s*\K[^\s+]+' app/pubspec.yaml)"
+          pubspec_build="$(grep -oP '^version:\s*[^+]*\+\K\d+' app/pubspec.yaml)"
+          if [ "${pubspec_version}" != "${shared_version}" ]; then
+            echo "::error::pubspec version ${pubspec_version} does not match shared version ${shared_version}"
+            exit 1
+          fi
+          echo "version=${shared_version}" >> "${GITHUB_OUTPUT}"
+          echo "build=${pubspec_build}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${RELEASE_TAG}" >> "${GITHUB_OUTPUT}"
+          echo "Building QILV ${RELEASE_TAG} (version ${shared_version}, build ${pubspec_build})"
+
+  android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64-v8a
+            target: android-arm64
+          - arch: x86_64
+            target: android-x64
+          - arch: armeabi-v7a
+            target: android-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: android-actions/setup-android@v3
+      - name: Install Android NDK
+        run: sdkmanager "ndk;28.2.13676358"
+      - name: Fetch Flutter dependencies
+        working-directory: app
+        run: flutter pub get
+      - name: Decode release signing keystore
+        shell: bash
+        env:
+          QILV_ANDROID_KEYSTORE_BASE64: ${{ secrets.QILV_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${QILV_ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "::error::Missing QILV_ANDROID_KEYSTORE_BASE64 repository secret"
+            exit 1
+          fi
+          printf '%s' "${QILV_ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/qilv-release.keystore"
+      - name: Build signed APK and AAB (${{ matrix.arch }})
+        working-directory: app
+        shell: bash
+        env:
+          QILV_ANDROID_KEYSTORE: ${{ runner.temp }}/qilv-release.keystore
+          QILV_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.QILV_ANDROID_KEYSTORE_PASSWORD }}
+          QILV_ANDROID_KEY_ALIAS: ${{ secrets.QILV_ANDROID_KEY_ALIAS }}
+          QILV_ANDROID_KEY_PASSWORD: ${{ secrets.QILV_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/28.2.13676358"
+          flutter build apk --release \
+            --target-platform=${{ matrix.target }} \
+            --build-name=${{ needs.prepare.outputs.version }} \
+            --build-number=${{ needs.prepare.outputs.build }}
+          flutter build appbundle --release \
+            --target-platform=${{ matrix.target }} \
+            --build-name=${{ needs.prepare.outputs.version }} \
+            --build-number=${{ needs.prepare.outputs.build }}
+      - name: Verify signature and collect Android artifacts
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          apk="app/build/app/outputs/flutter-apk/app-release.apk"
+          aab="app/build/app/outputs/bundle/release/app-release.aab"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          echo "Signing certificate for ${ARCH}:"
+          "$apksigner" verify --verbose --print-certs "$apk"
+          jarsigner -verify "$aab" >/dev/null
+          out="dist/v${VERSION}"
+          mkdir -p "${out}"
+          cp "${apk}" "${out}/qilv-${VERSION}-android-${ARCH}.apk"
+          cp "${aab}" "${out}/qilv-${VERSION}-android-${ARCH}.aab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ matrix.arch }}
+          path: dist/v${{ needs.prepare.outputs.version }}/*
+          if-no-files-found: error
+
+  windows:
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          fetch-depth: 0
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Fetch Flutter dependencies
+        working-directory: app
+        run: flutter pub get
+      - name: Build Windows portable artifact
+        shell: pwsh
+        run: ./scripts/release.ps1 -Platform windows -SkipChecks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/v${{ needs.prepare.outputs.version }}/qilv-*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: "*"
+          merge-multiple: true
+      - name: Generate release notes from CHANGELOG
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          version = os.environ["VERSION"]
+          text = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          match = re.search(rf"(?ms)^## v?{re.escape(version)}\b.*?(?=^## v|\Z)", text)
+          notes = match.group(0).strip() + "\n" if match else f"# QILV v{version}\n"
+          Path("RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
+          PY
+      - name: Write artifact checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          rm -f SHA256SUMS.txt
+          find . -maxdepth 1 -type f -printf '%f\n' | sort | while read -r file; do
+            sha256sum "${file}"
+          done > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --title "QILV ${TAG}" --notes-file RELEASE_NOTES.md
+            gh release upload "${TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "${TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --title "QILV ${TAG}" --notes-file RELEASE_NOTES.md --verify-tag
+          fi
