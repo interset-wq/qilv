@@ -8,6 +8,10 @@ class LocalTrack {
     required this.size,
     required this.duration,
     required this.favorite,
+    this.remoteSource = '',
+    this.remoteId = '',
+    this.remoteQuality = '',
+    this.remotePayload,
   });
 
   final String path;
@@ -18,6 +22,27 @@ class LocalTrack {
   final int size;
   final int duration;
   final bool favorite;
+  final String remoteSource;
+  final String remoteId;
+  final String remoteQuality;
+  final Map<String, dynamic>? remotePayload;
+
+  bool get isRemote => remoteSource.isNotEmpty && remotePayload != null;
+
+  LocalTrack withPath(String newPath) => LocalTrack(
+    path: newPath,
+    title: title,
+    artist: artist,
+    album: album,
+    format: format,
+    size: size,
+    duration: duration,
+    favorite: favorite,
+    remoteSource: remoteSource,
+    remoteId: remoteId,
+    remoteQuality: remoteQuality,
+    remotePayload: remotePayload,
+  );
 
   String get filename => path.split(RegExp(r'[/\\]')).last;
 
@@ -45,6 +70,12 @@ class LocalTrack {
     size: (json['size'] as num?)?.toInt() ?? 0,
     duration: (json['duration'] as num?)?.toInt() ?? 0,
     favorite: json['favorite'] == true,
+    remoteSource: '${json['remoteSource'] ?? ''}',
+    remoteId: '${json['remoteId'] ?? ''}',
+    remoteQuality: '${json['remoteQuality'] ?? ''}',
+    remotePayload: json['remotePayload'] is Map
+        ? Map<String, dynamic>.from(json['remotePayload'] as Map)
+        : null,
   );
 
   Map<String, dynamic> toJson() => {
@@ -56,6 +87,10 @@ class LocalTrack {
     'size': size,
     'duration': duration,
     'favorite': favorite,
+    if (remoteSource.isNotEmpty) 'remoteSource': remoteSource,
+    if (remoteId.isNotEmpty) 'remoteId': remoteId,
+    if (remoteQuality.isNotEmpty) 'remoteQuality': remoteQuality,
+    if (remotePayload != null) 'remotePayload': remotePayload,
   };
 }
 

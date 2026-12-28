@@ -6,6 +6,7 @@ import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../theme/app_theme.dart';
+import 'synced_lyrics.dart';
 
 class TrackRow extends StatelessWidget {
   const TrackRow({required this.track, required this.queue, super.key});
@@ -215,12 +216,14 @@ class TrackRow extends StatelessWidget {
                         ),
                       );
                     }
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                      child: SelectableText(
-                        lyrics,
-                        style: const TextStyle(height: 1.7),
-                      ),
+                    return Consumer<PlayerController>(
+                      builder: (context, player, _) {
+                        final isCurrent = player.current?.path == track.path;
+                        return SyncedLyricsView(
+                          rawLyrics: lyrics,
+                          position: isCurrent ? player.position : Duration.zero,
+                        );
+                      },
                     );
                   },
                 ),

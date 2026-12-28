@@ -179,6 +179,35 @@ void main() {
     expect(playlists.first.trackCount, 12);
   });
 
+  test('local track round-trips remote queue metadata', () {
+    final track = LocalTrack(
+      path: 'https://stream.example/song.mp3',
+      title: 'Remote Song',
+      artist: 'Artist',
+      album: 'Album',
+      format: 'mp3',
+      size: 0,
+      duration: 180,
+      favorite: false,
+      remoteSource: 'kugou',
+      remoteId: 'hash-1',
+      remoteQuality: 'high',
+      remotePayload: const {
+        'id': 'hash-1',
+        'extra': {'hash': 'hash-1'},
+      },
+    );
+    expect(track.isRemote, isTrue);
+    final restored = LocalTrack.fromJson(track.toJson());
+    expect(restored.remoteSource, 'kugou');
+    expect(restored.remoteId, 'hash-1');
+    expect(restored.remoteQuality, 'high');
+    expect(restored.remotePayload?['extra'], {'hash': 'hash-1'});
+    final refreshed = restored.withPath('https://stream.example/fresh.mp3');
+    expect(refreshed.path, 'https://stream.example/fresh.mp3');
+    expect(refreshed.remoteId, 'hash-1');
+  });
+
   test('source capability parses login-related flags', () {
     final capability = SourceCapability.fromJson(
       {

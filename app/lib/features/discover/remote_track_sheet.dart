@@ -5,6 +5,7 @@ import '../../core/api_client.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import '../../core/player_controller.dart';
+import '../library/synced_lyrics.dart';
 import 'online_dialogs.dart';
 
 Future<void> showRemoteTrackSheet(BuildContext context, RemoteTrack track) {
@@ -109,6 +110,10 @@ class _RemoteTrackSheetState extends State<RemoteTrackSheet> {
           size: 0,
           duration: widget.track.duration,
           favorite: false,
+          remoteSource: widget.track.source,
+          remoteId: widget.track.id,
+          remoteQuality: _quality,
+          remotePayload: widget.track.toJson(),
         ),
       );
       if (!mounted) return;
@@ -161,10 +166,16 @@ class _RemoteTrackSheetState extends State<RemoteTrackSheet> {
           title: Text('歌词 · ${widget.track.name}'),
           content: SizedBox(
             width: double.maxFinite,
-            child: SingleChildScrollView(
-              child: SelectableText(
-                lyrics.trim().isEmpty ? '该音源暂未返回歌词。' : lyrics,
-              ),
+            height: 360,
+            child: Consumer<PlayerController>(
+              builder: (context, player, _) {
+                final isCurrent = player.current?.title == widget.track.name;
+                return SyncedLyricsView(
+                  rawLyrics: lyrics.trim().isEmpty ? '该音源暂未返回歌词。' : lyrics,
+                  position: isCurrent ? player.position : Duration.zero,
+                  padding: EdgeInsets.zero,
+                );
+              },
             ),
           ),
           actions: [

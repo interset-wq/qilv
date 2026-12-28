@@ -13,7 +13,8 @@ import 'models.dart';
 enum PlaybackRepeat { off, all, one }
 
 class PlayerController extends ChangeNotifier {
-  PlayerController({this.audioHandler}) : _player = Player() {
+  PlayerController({this.audioHandler, this.remoteResolver})
+    : _player = Player() {
     audioHandler?.attach(
       _player,
       onPlay: resume,
@@ -28,6 +29,12 @@ class PlayerController extends ChangeNotifier {
 
   final Player _player;
   final QilvAudioHandler? audioHandler;
+
+  /// Resolves a fresh stream URL for a remote queue item. Used on first open
+  /// and whenever a provider stream URL expires or playback reports an error.
+  final Future<String> Function(LocalTrack track)? remoteResolver;
+  int _recoverAttempts = 0;
+  bool _recovering = false;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   final Random _random = Random();
   Timer? _saveTimer;
@@ -74,6 +81,13 @@ class PlayerController extends ChangeNotifier {
             unawaited(_handleCompleted());
           }
         }),
+      )
+      ..add(
+        _player.stream.error.listen((message) {
+          if (message.trim().isNotEmpty) {
+            unawaited(_recoverRemote(errorMessage: message));
+          }
+        }),
       );
     await _restoreSnapshot();
   }
@@ -89,11 +103,27 @@ class PlayerController extends ChangeNotifier {
     await _saveSnapshot();
   }
 
-  Future<void> _openCurrent({bool autoPlay = true, Duration? seekTo}) async {
-    final track = current;
+  Future<void> _openCurrent({
+    bool autoPlay = true,
+    Duration? seekTo,
+    bool refreshRemote = false,
+  }) async {
+    var track = current;
     if (track == null) return;
     _opening = true;
+    var shouldRecover = false;
     try {
+      if (track.isRemote &&
+          remoteResolver != null &&
+          (refreshRemote || track.path.trim().isEmpty)) {
+        final url = await remoteResolver!(track);
+        if (url.trim().isNotEmpty) {
+          track = track.withPath(url);
+          final updated = List<LocalTrack>.from(queue);
+          updated[index] = track;
+          queue = List.unmodifiable(updated);
+        }
+      }
       final path = track.path.startsWith('content://')
           ? await const AndroidLibraryBridge().materializeTrack(track.path)
           : track.path;
@@ -109,15 +139,71 @@ class PlayerController extends ChangeNotifier {
         await _player.play();
       }
       error = null;
+      _recoverAttempts = 0;
       audioHandler?.setTrack(track);
     } catch (exception) {
       error = exception;
       playing = false;
       _hasMedia = false;
+      shouldRecover =
+          track?.isRemote == true &&
+          remoteResolver != null &&
+          !refreshRemote &&
+          !_recovering;
     } finally {
       _opening = false;
     }
+    if (shouldRecover) {
+      unawaited(_recoverRemote());
+      return;
+    }
     _notify();
+  }
+
+  Future<void> _recoverRemote({String? errorMessage}) async {
+    final track = current;
+    if (_recovering ||
+        _opening ||
+        remoteResolver == null ||
+        track == null ||
+        !track.isRemote) {
+      return;
+    }
+    if (_recoverAttempts >= 2) {
+      error = errorMessage ?? Error();
+      playing = false;
+      _notify();
+      return;
+    }
+    _recovering = true;
+    _recoverAttempts++;
+    final resumeAt = position;
+    final shouldPlay = playing || error != null;
+    try {
+      await _openCurrent(
+        autoPlay: shouldPlay,
+        seekTo: resumeAt > const Duration(seconds: 2) ? resumeAt : null,
+        refreshRemote: true,
+      );
+    } catch (exception) {
+      error = exception;
+      playing = false;
+    } finally {
+      _recovering = false;
+      _notify();
+    }
+  }
+
+  /// Explicit retry/re-resolution entry point for expired remote URLs.
+  Future<void> retry() async {
+    final track = current;
+    if (track == null) return;
+    if (!track.isRemote) {
+      await _openCurrent(seekTo: position);
+      return;
+    }
+    _recoverAttempts = 0;
+    await _recoverRemote();
   }
 
   Future<void> _handleCompleted() async {
@@ -162,7 +248,12 @@ class PlayerController extends ChangeNotifier {
   Future<void> resume() async {
     if (current == null) return;
     if (!_hasMedia || error != null) {
-      await _openCurrent();
+      if (current!.isRemote && remoteResolver != null) {
+        _recoverAttempts = 0;
+        await _recoverRemote();
+      } else {
+        await _openCurrent();
+      }
       return;
     }
     try {
@@ -218,6 +309,26 @@ class PlayerController extends ChangeNotifier {
     index = (index - 1 + queue.length) % queue.length;
     _notify();
     await _openCurrent();
+    await _saveSnapshot();
+  }
+
+  Future<void> reorderQueue(int oldIndex, int newIndex) async {
+    if (oldIndex < 0 || oldIndex >= queue.length) return;
+    if (newIndex < 0) return;
+    if (newIndex >= queue.length) newIndex = queue.length - 1;
+    if (newIndex == oldIndex) return;
+    final currentTrack = current;
+    final list = List<LocalTrack>.from(queue);
+    final item = list.removeAt(oldIndex);
+    list.insert(newIndex, item);
+    queue = List.unmodifiable(list);
+    if (currentTrack != null) {
+      final movedIndex = list.indexWhere(
+        (track) => identical(track, currentTrack),
+      );
+      if (movedIndex >= 0) index = movedIndex;
+    }
+    _notify();
     await _saveSnapshot();
   }
 

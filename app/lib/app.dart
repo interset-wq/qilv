@@ -7,6 +7,7 @@ import 'core/assistant_controller.dart';
 import 'core/audio_handler.dart';
 import 'core/discovery_controller.dart';
 import 'core/library_controller.dart';
+import 'core/models.dart';
 import 'core/online_controller.dart';
 import 'core/player_controller.dart';
 import 'features/shell/app_shell.dart';
@@ -37,8 +38,25 @@ class QilvApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(create: (_) => AssistantController(api)..load()),
         ChangeNotifierProvider(
-          create: (_) =>
-              PlayerController(audioHandler: audioHandler)..initialize(),
+          create: (context) {
+            final online = context.read<OnlineController>();
+            return PlayerController(
+              audioHandler: audioHandler,
+              remoteResolver: (track) async {
+                final payload = track.remotePayload;
+                if (payload == null) return '';
+                final remote = RemoteTrack.fromJson(
+                  Map<String, dynamic>.from(payload),
+                  fallbackSource: track.remoteSource,
+                );
+                final stream = await online.resolveStream(
+                  remote,
+                  track.remoteQuality.isEmpty ? 'auto' : track.remoteQuality,
+                );
+                return stream.url;
+              },
+            )..initialize();
+          },
         ),
       ],
       child: MaterialApp(

@@ -176,7 +176,7 @@ class PlayerBar extends StatelessWidget {
               ),
             ),
           ),
-          TextButton(onPressed: player.toggle, child: const Text('重试')),
+          TextButton(onPressed: player.retry, child: const Text('重试')),
           IconButton(
             tooltip: '关闭提示',
             onPressed: player.clearError,
@@ -215,8 +215,15 @@ class PlayerBar extends StatelessWidget {
   };
 }
 
-class _QueueSheet extends StatelessWidget {
+class _QueueSheet extends StatefulWidget {
   const _QueueSheet();
+
+  @override
+  State<_QueueSheet> createState() => _QueueSheetState();
+}
+
+class _QueueSheetState extends State<_QueueSheet> {
+  String _query = '';
 
   @override
   Widget build(BuildContext context) {
@@ -224,6 +231,15 @@ class _QueueSheet extends StatelessWidget {
       builder: (context, player, _) {
         final theme = Theme.of(context);
         final maxHeight = MediaQuery.sizeOf(context).height * 0.72;
+        final query = _query.trim().toLowerCase();
+        final filtered = <int>[
+          for (var i = 0; i < player.queue.length; i++)
+            if (query.isEmpty ||
+                player.queue[i].title.toLowerCase().contains(query) ||
+                player.queue[i].artist.toLowerCase().contains(query) ||
+                player.queue[i].album.toLowerCase().contains(query))
+              i,
+        ];
         return SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxHeight),
@@ -231,7 +247,7 @@ class _QueueSheet extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 8, 4),
                   child: Row(
                     children: [
                       Text('播放队列', style: theme.textTheme.titleLarge),
@@ -267,20 +283,43 @@ class _QueueSheet extends StatelessWidget {
                     ],
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: TextField(
+                    onChanged: (value) => setState(() => _query = value),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search_rounded),
+                      hintText: '在队列中搜索歌曲/歌手/专辑',
+                      isDense: true,
+                    ),
+                  ),
+                ),
                 if (player.queue.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(28),
                     child: Text('播放队列为空'),
                   )
+                else if (filtered.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(28),
+                    child: Text('队列中没有匹配的歌曲'),
+                  )
                 else
                   Flexible(
-                    child: ListView.builder(
+                    child: ReorderableListView.builder(
                       shrinkWrap: true,
-                      itemCount: player.queue.length,
-                      itemBuilder: (context, position) {
+                      buildDefaultDragHandles: false,
+                      itemCount: filtered.length,
+                      onReorderItem: (oldPosition, newPosition) {
+                        if (query.isNotEmpty) return;
+                        player.reorderQueue(oldPosition, newPosition);
+                      },
+                      itemBuilder: (context, listIndex) {
+                        final position = filtered[listIndex];
                         final track = player.queue[position];
                         final selected = position == player.index;
                         return ListTile(
+                          key: ValueKey('queue-$position-${track.path}'),
                           selected: selected,
                           leading: Icon(
                             selected
@@ -293,9 +332,25 @@ class _QueueSheet extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: _subtitle(track),
-                          trailing: Text(
-                            track.durationLabel,
-                            style: theme.textTheme.labelSmall,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                track.durationLabel,
+                                style: theme.textTheme.labelSmall,
+                              ),
+                              ReorderableDragStartListener(
+                                index: listIndex,
+                                enabled: query.isEmpty,
+                                child: const Padding(
+                                  padding: EdgeInsets.only(left: 8),
+                                  child: Icon(
+                                    Icons.drag_handle_rounded,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           onTap: () => player.jumpTo(position),
                         );
