@@ -16,8 +16,6 @@ class MobileCollectionsView extends StatelessWidget {
     super.key,
     required this.sources,
     required this.sourceId,
-    required this.categoryMode,
-    required this.canSwitchMode,
     required this.categories,
     required this.selectedCategory,
     required this.playlists,
@@ -26,7 +24,6 @@ class MobileCollectionsView extends StatelessWidget {
     required this.enabled,
     required this.onEnable,
     required this.onSelectSource,
-    required this.onSelectMode,
     required this.onSelectCategory,
     required this.onRefresh,
     required this.onOpenPlaylist,
@@ -34,8 +31,6 @@ class MobileCollectionsView extends StatelessWidget {
 
   final List<MusicSource> sources;
   final String? sourceId;
-  final bool categoryMode;
-  final bool canSwitchMode;
   final List<PlaylistCategory> categories;
   final PlaylistCategory? selectedCategory;
   final List<RemotePlaylist> playlists;
@@ -44,7 +39,6 @@ class MobileCollectionsView extends StatelessWidget {
   final bool enabled;
   final VoidCallback onEnable;
   final ValueChanged<String> onSelectSource;
-  final ValueChanged<bool> onSelectMode;
   final ValueChanged<PlaylistCategory> onSelectCategory;
   final Future<void> Function() onRefresh;
   final ValueChanged<RemotePlaylist> onOpenPlaylist;
@@ -97,15 +91,7 @@ class MobileCollectionsView extends StatelessWidget {
                 },
               ),
             ),
-          if (canSwitchMode) ...[
-            const SizedBox(height: 12),
-            QilvMobileSegmented(
-              labels: const ['推荐歌单', '分类歌单'],
-              selectedIndex: categoryMode ? 1 : 0,
-              onChanged: (index) => onSelectMode(index == 1),
-            ),
-          ],
-          if (categoryMode && categories.isNotEmpty) ...[
+          if (categories.isNotEmpty) ...[
             const SizedBox(height: 12),
             SizedBox(
               height: 40,
@@ -137,8 +123,8 @@ class MobileCollectionsView extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: QilvEmptyState(
                 icon: Icons.queue_music_rounded,
-                title: categoryMode ? '这个分类下暂时没有歌单' : '这个音源暂未返回推荐歌单',
-                message: '切换到其他来源或分类，或到发现页搜索歌单与专辑。',
+                title: categories.isEmpty ? '这个音源暂未返回分类歌单' : '这个分类下暂时没有歌单',
+                message: '切换到其他来源或分类，或到「推荐」看看为你推荐的歌单。',
               ),
             )
           else if (playlists.isNotEmpty)

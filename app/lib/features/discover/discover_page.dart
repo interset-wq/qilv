@@ -5,7 +5,6 @@ import '../../core/api_client.dart';
 import '../../core/discovery_controller.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
-import '../../theme/qilv_art.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
@@ -32,6 +31,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
   String? _hotSource;
   List<RemoteTrack> _hotSongs = const [];
   bool _loadingRecommended = false;
+  String? _recommendedSource;
   List<RemotePlaylist> _recommended = const [];
   String? _recommendedError;
 
@@ -135,9 +135,19 @@ class _DiscoverPageState extends State<DiscoverPage> {
       online.sources,
       (item) => item.capabilities?.recommended == true,
     );
-    if (picked == null) return;
+    if (picked == null) {
+      if (mounted) {
+        setState(() {
+          _recommendedSource = null;
+          _recommended = const [];
+          _recommendedError = '当前没有支持推荐歌单的音源。';
+        });
+      }
+      return;
+    }
     setState(() {
       _loadingRecommended = true;
+      _recommendedSource = picked;
       _recommendedError = null;
     });
     try {
@@ -267,12 +277,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final hotSourceName = _hotSource == null
         ? null
         : online.sourceById(_hotSource!)?.name;
-    final chartSource =
-        hotSourceName ??
-        (online.sources.isNotEmpty ? online.sources.first.name : '在线音源');
+    final recommendedSourceName = _recommendedSource == null
+        ? null
+        : online.sourceById(_recommendedSource!)?.name;
     if (compact) {
       return DiscoverMobileFeed(
-        chartSource: chartSource,
+        recommendedSourceName: recommendedSourceName,
         hotSongs: _hotSongs,
         hotSourceName: hotSourceName,
         hotLoading: _loadingHot,
@@ -280,157 +290,77 @@ class _DiscoverPageState extends State<DiscoverPage> {
         recommended: _recommended,
         recommendedLoading: _loadingRecommended,
         recommendedError: _recommendedError,
+        onRefresh: _loadBrowse,
         onRefreshHot: _loadHotSongs,
+        onRefreshRecommended: _loadRecommended,
         onOpenPlaylist: (playlist) => openRemotePlaylist(context, playlist),
       );
     }
+    final showRecommended =
+        _loadingRecommended ||
+        _recommended.isNotEmpty ||
+        _recommendedError != null ||
+        _recommendedSource != null;
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
       children: [
-        _overview(context, chartSource, online),
-        const SizedBox(height: 18),
-        const QilvSectionHeading(title: '快速入口', meta: '按你的节奏继续'),
-        const SizedBox(height: 9),
-        _shortcuts(context, width),
-        if (_loadingRecommended || _recommended.isNotEmpty) ...[
-          const SizedBox(height: 20),
+        if (showRecommended) ...[
           QilvSectionHeading(
-            title: '为你找到的歌单',
-            trailing: TextButton(
-              onPressed: () =>
-                  ShellScope.of(context).navigate(ShellScreen.collections),
-              child: const Text('浏览更多'),
-            ),
-          ),
-          const SizedBox(height: 9),
-          _recommendedPlaylists(context, compact),
-        ] else if (_recommendedError != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            '推荐歌单暂时不可用：$_recommendedError',
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(fontSize: 11),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _overview(
-    BuildContext context,
-    String chartSource,
-    OnlineController online,
-  ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 760;
-        final chart = _chartFeature(context, chartSource);
-        final hot = _hotPanel(context, online);
-        if (!wide) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [chart, const SizedBox(height: 10), hot],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(flex: 15, child: chart),
-            const SizedBox(width: 14),
-            Expanded(flex: 8, child: hot),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _chartFeature(BuildContext context, String sourceName) {
-    final theme = Theme.of(context);
-    final compact = MediaQuery.sizeOf(context).width < 620;
-    final dark = compact || theme.brightness == Brightness.dark;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 150),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(
-          color: dark
-              ? Colors.white.withValues(alpha: .08)
-              : theme.dividerColor,
-        ),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? const [Color(0xFF172333), Color(0xFF203A43), Color(0xFF315951)]
-              : const [Colors.white, Color(0xFFF2F8F5), Color(0xFFE8F2ED)],
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          Positioned(
-            right: compact ? 8 : 20,
-            top: 0,
-            bottom: 0,
-            child: Center(child: GrooveArt(size: compact ? 118 : 146)),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(20, 17, compact ? 112 : 150, 17),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
+            title: '为你推荐',
+            meta: recommendedSourceName ?? '在线歌单',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  '$sourceName · 实时目录',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: dark
-                        ? const Color(0xFF8BD1C0)
-                        : theme.colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                IconButton(
+                  tooltip: '刷新推荐歌单',
+                  onPressed: _loadingRecommended ? null : _loadRecommended,
+                  visualDensity: VisualDensity.compact,
+                  icon: _loadingRecommended
+                      ? const SizedBox.square(
+                          dimension: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 18),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  '榜单与热歌',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: compact ? 18 : 20,
-                    fontWeight: FontWeight.w700,
-                    color: dark ? Colors.white : theme.colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  '从正在上升的旋律开始。榜单保留来源排序与更新信息。',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 11,
-                    color: dark
-                        ? Colors.white.withValues(alpha: .72)
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                FilledButton.tonal(
+                TextButton(
                   onPressed: () =>
-                      ShellScope.of(context).navigate(ShellScreen.rankings),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 34),
-                    padding: const EdgeInsets.symmetric(horizontal: 11),
-                    backgroundColor: dark
-                        ? Colors.white.withValues(alpha: .12)
-                        : theme.colorScheme.primaryContainer,
-                    foregroundColor: dark
-                        ? Colors.white
-                        : theme.colorScheme.onPrimaryContainer,
-                  ),
-                  child: const Text('打开榜单'),
+                      ShellScope.of(context).navigate(ShellScreen.collections),
+                  child: const Text('分类歌单'),
                 ),
               ],
             ),
           ),
+          const SizedBox(height: 9),
+          if (_recommendedError != null && _recommended.isEmpty)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '推荐歌单暂时不可用：$_recommendedError',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(fontSize: 11.5),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _loadingRecommended ? null : _loadRecommended,
+                  child: const Text('重试'),
+                ),
+              ],
+            )
+          else
+            _recommendedPlaylists(context, compact),
+          const SizedBox(height: 20),
         ],
-      ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: _hotPanel(context, online),
+          ),
+        ),
+        const SizedBox(height: 14),
+        const DiscoverLyricsEntry(),
+      ],
     );
   }
 
@@ -584,42 +514,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
               ),
         ],
       ),
-    );
-  }
-
-  Widget _shortcuts(BuildContext context, double width) {
-    final items = <(IconData, String, String, ShellScreen)>[
-      (Icons.leaderboard_outlined, '榜单与热歌', '按音源查看排序', ShellScreen.rankings),
-      (Icons.album_outlined, '歌单与专辑', '浏览、播放或导入', ShellScreen.collections),
-      (Icons.podcasts_outlined, '音源与账号', '能力、登录与状态', ShellScreen.sources),
-      (Icons.lyrics_outlined, '同步歌词', '原文、翻译与罗马音', ShellScreen.lyrics),
-    ];
-    final cols = width >= 900
-        ? 4
-        : width >= 620
-        ? 2
-        : 1;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = 8.0;
-        final itemWidth = (constraints.maxWidth - gap * (cols - 1)) / cols;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final (icon, title, subtitle, screen) in items)
-              SizedBox(
-                width: itemWidth,
-                child: OnlineShortcutCard(
-                  icon: icon,
-                  title: title,
-                  subtitle: subtitle,
-                  onTap: () => ShellScope.of(context).navigate(screen),
-                ),
-              ),
-          ],
-        );
-      },
     );
   }
 

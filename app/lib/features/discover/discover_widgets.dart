@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/models.dart';
+import '../../core/online_controller.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/source_logo.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/cover_art.dart';
+import '../shell/shell_navigation.dart';
 
 /// Source information aside shown beside result groups on wide screens.
 class DiscoverResultAside extends StatelessWidget {
@@ -465,9 +468,18 @@ class RemotePlaylistCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final seed = playlist.id.isNotEmpty ? playlist.id : playlist.name;
+    var sourceName = playlist.source;
+    if (sourceName.isNotEmpty) {
+      try {
+        final online = context.read<OnlineController>();
+        sourceName = online.sourceById(sourceName)?.name ?? sourceName;
+      } catch (_) {
+        // Cards can render in isolated previews/tests without online state.
+      }
+    }
     final subtitle = [
       if (playlist.creator.isNotEmpty) playlist.creator,
-      if (playlist.source.isNotEmpty) playlist.source,
+      if (sourceName.isNotEmpty) sourceName,
     ].join(' · ');
     return Semantics(
       button: true,
@@ -662,6 +674,86 @@ class OnlineShortcutCard extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact entry to the synced lyrics screen kept outside the online top tabs.
+class DiscoverLyricsEntry extends StatelessWidget {
+  const DiscoverLyricsEntry({super.key, this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => ShellScope.of(context).navigate(ShellScreen.lyrics),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: compact ? 11 : 14,
+          ),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: .48,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant.withValues(alpha: .45),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.lyrics_rounded,
+                  size: 18,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '同步歌词',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '查看当前曲目的原文、翻译与罗马音',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 11.5,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ],
           ),
         ),
       ),

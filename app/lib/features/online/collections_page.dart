@@ -22,7 +22,6 @@ class CollectionsPage extends StatefulWidget {
 
 class _CollectionsPageState extends State<CollectionsPage> {
   String? _source;
-  bool _categoryMode = false;
   bool _initialized = false;
   bool _loading = false;
   String? _error;
@@ -54,29 +53,17 @@ class _CollectionsPageState extends State<CollectionsPage> {
 
   String? _firstCollectionSource(List<MusicSource> sources) {
     for (final source in sources) {
-      final cap = source.capabilities;
-      if (source.search &&
-          (cap?.recommended == true || cap?.category == true)) {
+      if (source.search && source.capabilities?.category == true) {
         return source.id;
       }
     }
     return null;
   }
 
-  MusicSource? _sourceById(OnlineController online, String? id) {
-    if (id == null) return null;
-    return online.sourceById(id);
-  }
-
   Future<void> _selectSource(String sourceId) async {
     final request = ++_request;
-    final online = context.read<OnlineController>();
-    final source = online.sourceById(sourceId);
-    final canRecommend = source?.capabilities?.recommended == true;
-    final canCategory = source?.capabilities?.category == true;
     setState(() {
       _source = sourceId;
-      _categoryMode = !canRecommend && canCategory;
       _detail = null;
       _songsForDetailClear();
       _categories = const [];
@@ -85,66 +72,13 @@ class _CollectionsPageState extends State<CollectionsPage> {
       _error = null;
       _loading = true;
     });
-    if (_categoryMode) {
-      await _loadCategories(request);
-    } else {
-      await _loadRecommended(request);
-    }
+    await _loadCategories(request);
   }
 
   void _songsForDetailClear() {
     _detailSongs = const [];
     _detailError = null;
     _loadingDetail = false;
-  }
-
-  Future<void> _setMode(bool categoryMode) async {
-    if (_categoryMode == categoryMode) return;
-    final request = ++_request;
-    setState(() {
-      _categoryMode = categoryMode;
-      _categories = const [];
-      _selectedCategory = null;
-      _playlists = const [];
-      _error = null;
-      _loading = true;
-    });
-    if (categoryMode) {
-      await _loadCategories(request);
-    } else {
-      await _loadRecommended(request);
-    }
-  }
-
-  Future<void> _loadRecommended([int? request]) async {
-    final source = _source;
-    if (source == null) return;
-    final token = request ?? ++_request;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    final online = context.read<OnlineController>();
-    try {
-      final items = await online.api.sourceRecommendedPlaylists(
-        source,
-        cookie: online.cookieFor(source),
-      );
-      if (!mounted || token != _request) return;
-      setState(() => _playlists = items);
-    } on ApiException catch (exception) {
-      if (mounted && token == _request) {
-        setState(() => _error = exception.friendlyMessage);
-      }
-    } catch (exception) {
-      if (mounted && token == _request) {
-        setState(() => _error = '$exception');
-      }
-    } finally {
-      if (mounted && token == _request) {
-        setState(() => _loading = false);
-      }
-    }
   }
 
   Future<void> _loadCategories([int? request]) async {
@@ -264,10 +198,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
     final horizontal = width > 900 ? 36.0 : (compact ? 16.0 : 24.0);
     final collectionSources = online.sources
         .where(
-          (source) =>
-              (source.capabilities?.recommended == true ||
-                  source.capabilities?.category == true) &&
-              source.search,
+          (source) => source.search && source.capabilities?.category == true,
         )
         .toList();
     final enabled = online.online.enabled;
@@ -290,15 +221,9 @@ class _CollectionsPageState extends State<CollectionsPage> {
           onRetry: () => _openPlaylist(detail),
         );
       }
-      final current = online.sourceById(_source ?? '');
-      final canSwitch =
-          (current?.capabilities?.category == true) &&
-          (current?.capabilities?.recommended == true);
       return MobileCollectionsView(
         sources: collectionSources,
         sourceId: _source,
-        categoryMode: _categoryMode,
-        canSwitchMode: canSwitch,
         categories: _categories,
         selectedCategory: _selectedCategory,
         playlists: _playlists,
@@ -307,15 +232,8 @@ class _CollectionsPageState extends State<CollectionsPage> {
         enabled: enabled,
         onEnable: () => showOnlineConsentDialog(context, online),
         onSelectSource: (id) => _selectSource(id),
-        onSelectMode: (mode) => _setMode(mode),
         onSelectCategory: (category) => _loadCategoryPlaylists(category),
-        onRefresh: () async {
-          if (_categoryMode) {
-            await _loadCategories();
-          } else {
-            await _loadRecommended();
-          }
-        },
+        onRefresh: _loadCategories,
         onOpenPlaylist: (playlist) => _openPlaylist(playlist),
       );
     }
@@ -329,16 +247,15 @@ class _CollectionsPageState extends State<CollectionsPage> {
       children: [
         if (_detail == null)
           QilvPageHeader(
-            eyebrow: '远程收藏，也可以回到自己的曲库',
+            eyebrow: '按分类浏览，再决定收藏到本地',
             title: '歌单与专辑',
-            subtitle: '先看清楚曲目和来源，再选择播放、加入队列，或导入到本地歌单。',
+            subtitle: '推荐歌单在「推荐」流中；这里按音源分类浏览歌单与专辑，再选择播放、加入队列或导入本地。',
             trailing: OutlinedButton.icon(
               onPressed: !enabled || _source == null || _loading
                   ? null
-                  : () =>
-                        _categoryMode ? _loadCategories() : _loadRecommended(),
+                  : _loadCategories,
               icon: const Icon(Icons.auto_awesome_mosaic_outlined, size: 17),
-              label: Text(_categoryMode ? '刷新分类' : '推荐歌单'),
+              label: const Text('刷新分类'),
             ),
           )
         else
@@ -404,32 +321,12 @@ class _CollectionsPageState extends State<CollectionsPage> {
                 ),
             ],
           ),
-          const SizedBox(height: 10),
-          if ((_sourceById(online, _source)?.capabilities?.category ?? false) &&
-              (_sourceById(online, _source)?.capabilities?.recommended ??
-                  false))
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                ChoiceChip(
-                  label: const Text('推荐歌单'),
-                  selected: !_categoryMode,
-                  onSelected: (_) => _setMode(false),
-                ),
-                ChoiceChip(
-                  label: const Text('分类歌单'),
-                  selected: _categoryMode,
-                  onSelected: (_) => _setMode(true),
-                ),
-              ],
-            ),
           const SizedBox(height: 12),
         ],
         if (_detail != null)
           _buildDetail(context, online)
         else ...[
-          if (_categoryMode && _categories.isNotEmpty) ...[
+          if (_categories.isNotEmpty) ...[
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -457,10 +354,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
               child: QilvLoadingView(label: '正在读取歌单…'),
             )
           else if (_error != null)
-            QilvErrorBanner(
-              message: _error!,
-              onRetry: _categoryMode ? _loadCategories : _loadRecommended,
-            )
+            QilvErrorBanner(message: _error!, onRetry: _loadCategories)
           else if (_playlists.isEmpty &&
               enabled &&
               _source != null &&
@@ -469,8 +363,8 @@ class _CollectionsPageState extends State<CollectionsPage> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: QilvEmptyState(
                 icon: Icons.queue_music_rounded,
-                title: _categoryMode ? '这个分类下暂时没有歌单' : '这个音源暂未返回推荐歌单',
-                message: '可以切换其他来源或分类，或尝试在发现页进行歌单与专辑搜索。',
+                title: _categories.isEmpty ? '这个音源暂未返回分类歌单' : '这个分类下暂时没有歌单',
+                message: '可以切换其他来源或分类，或到「推荐」看看为你推荐的歌单。',
               ),
             )
           else if (enabled && _playlists.isNotEmpty)
