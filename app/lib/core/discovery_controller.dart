@@ -17,6 +17,24 @@ class SourceResults {
   final String error;
 }
 
+class SourceCollectionResults {
+  const SourceCollectionResults({
+    required this.source,
+    required this.name,
+    required this.playlists,
+    this.error = '',
+    this.skipped = false,
+    this.skipReason = '',
+  });
+
+  final String source;
+  final String name;
+  final List<RemotePlaylist> playlists;
+  final String error;
+  final bool skipped;
+  final String skipReason;
+}
+
 class DiscoveryController extends ChangeNotifier {
   DiscoveryController(this._api, {this.credentials});
 
@@ -24,6 +42,9 @@ class DiscoveryController extends ChangeNotifier {
   final Map<String, String> Function()? credentials;
   List<MusicSource> sources = const [];
   List<SourceResults> groups = const [];
+  List<SourceCollectionResults> collectionGroups = const [];
+  SearchKind searchKind = SearchKind.song;
+  String lastQuery = '';
   final Set<String> selectedSourceIds = {};
   String? error;
   bool searching = false;
@@ -40,16 +61,49 @@ class DiscoveryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> search(String query) async {
+  bool sourceSupports(MusicSource source, SearchKind kind) =>
+      source.supportsSearchKind(kind);
+
+  String _sourceName(String sourceId) {
+    for (final source in sources) {
+      if (source.id == sourceId) return source.name;
+    }
+    return sourceId;
+  }
+
+  List<String> _requestedSources() {
+    if (searchKind == SearchKind.song || sources.isEmpty) {
+      return selectedSourceIds.toList();
+    }
+    final eligible = <String>[];
+    for (final source in sources) {
+      if (selectedSourceIds.contains(source.id) &&
+          sourceSupports(source, searchKind)) {
+        eligible.add(source.id);
+      }
+    }
+    return eligible;
+  }
+
+  Future<void> search(String query, {bool recordRecent = true}) async {
     final q = query.trim();
     if (q.isEmpty) return;
-    recentQueries.remove(q);
-    recentQueries.insert(0, q);
-    if (recentQueries.length > 10) {
-      recentQueries.removeRange(10, recentQueries.length);
+    lastQuery = q;
+    if (recordRecent) {
+      recentQueries.remove(q);
+      recentQueries.insert(0, q);
+      if (recentQueries.length > 10) {
+        recentQueries.removeRange(10, recentQueries.length);
+      }
     }
     if (selectedSourceIds.isEmpty) {
       error = '请至少选择一个音源。';
+      notifyListeners();
+      return;
+    }
+    final requested = _requestedSources();
+    if (requested.isEmpty) {
+      error = '当前选择的音源不支持${searchKind.label}搜索。';
       notifyListeners();
       return;
     }
@@ -57,46 +111,90 @@ class DiscoveryController extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      final result = await _api.searchOnline(
-        q,
-        selectedSourceIds.toList(),
-        credentials: credentials?.call() ?? const {},
-      );
-      final rawGroups = result['groups'];
-      groups = rawGroups is List
-          ? rawGroups.whereType<Map>().map((raw) {
-              final group = Map<String, dynamic>.from(raw);
-              final source = '${group['source'] ?? ''}';
-              final sourceName =
-                  sources
-                      .where((item) => item.id == source)
-                      .map((item) => item.name)
-                      .firstOrNull ??
-                  source;
-              final songs = group['songs'] is List
-                  ? (group['songs'] as List)
-                        .whereType<Map>()
-                        .map(
-                          (song) => RemoteTrack.fromJson(
-                            Map<String, dynamic>.from(song),
-                            fallbackSource: source,
-                          ),
-                        )
-                        .toList()
-                  : <RemoteTrack>[];
-              return SourceResults(
-                source: source,
-                name: sourceName,
-                tracks: songs,
-                error: '${group['error'] ?? ''}',
-              );
-            }).toList()
-          : const [];
+      if (searchKind == SearchKind.song) {
+        final result = await _api.searchOnline(
+          q,
+          requested,
+          credentials: credentials?.call() ?? const {},
+        );
+        final rawGroups = result['groups'];
+        groups = rawGroups is List
+            ? rawGroups.whereType<Map>().map((raw) {
+                final group = Map<String, dynamic>.from(raw);
+                final source = '${group['source'] ?? ''}';
+                final songs = group['songs'] is List
+                    ? (group['songs'] as List)
+                          .whereType<Map>()
+                          .map(
+                            (song) => RemoteTrack.fromJson(
+                              Map<String, dynamic>.from(song),
+                              fallbackSource: source,
+                            ),
+                          )
+                          .toList()
+                    : <RemoteTrack>[];
+                return SourceResults(
+                  source: source,
+                  name: _sourceName(source),
+                  tracks: songs,
+                  error: '${group['error'] ?? ''}',
+                );
+              }).toList()
+            : const [];
+        collectionGroups = const [];
+      } else {
+        final result = await _api.searchOnlineCollections(
+          searchKind,
+          q,
+          requested,
+          credentials: credentials?.call() ?? const {},
+        );
+        final rawGroups = result['groups'];
+        collectionGroups = rawGroups is List
+            ? rawGroups.whereType<Map>().map((raw) {
+                final group = Map<String, dynamic>.from(raw);
+                final source = '${group['source'] ?? ''}';
+                final playlists = group['playlists'] is List
+                    ? (group['playlists'] as List)
+                          .whereType<Map>()
+                          .map(
+                            (item) => RemotePlaylist.fromJson(
+                              Map<String, dynamic>.from(item),
+                            ),
+                          )
+                          .toList()
+                    : <RemotePlaylist>[];
+                return SourceCollectionResults(
+                  source: source,
+                  name: '${group['name'] ?? _sourceName(source)}',
+                  playlists: playlists,
+                  error: '${group['error'] ?? ''}',
+                  skipped: group['skipped'] == true,
+                  skipReason: '${group['skipReason'] ?? ''}',
+                );
+              }).toList()
+            : const [];
+        groups = const [];
+      }
     } on ApiException catch (exception) {
       error = exception.friendlyMessage;
     } finally {
       searching = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> setSearchKind(SearchKind kind) async {
+    if (searchKind == kind) return;
+    searchKind = kind;
+    error = null;
+    if (lastQuery.isNotEmpty) {
+      groups = const [];
+      collectionGroups = const [];
+    }
+    notifyListeners();
+    if (lastQuery.isNotEmpty) {
+      await search(lastQuery, recordRecent: false);
     }
   }
 

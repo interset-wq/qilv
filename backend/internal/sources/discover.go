@@ -3,18 +3,11 @@ package sources
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/guohuiyuan/music-lib/bilibili"
-	"github.com/guohuiyuan/music-lib/kugou"
-	"github.com/guohuiyuan/music-lib/kuwo"
-	"github.com/guohuiyuan/music-lib/migu"
 	"github.com/guohuiyuan/music-lib/model"
-	"github.com/guohuiyuan/music-lib/netease"
-	"github.com/guohuiyuan/music-lib/qq"
 )
 
 type topListClient interface {
@@ -28,6 +21,10 @@ type playlistClient interface {
 
 type albumClient interface {
 	GetAlbumSongs(id string) ([]model.Song, error)
+}
+
+type hotSongsClient interface {
+	GetHotSongs(limit int) ([]model.Song, error)
 }
 
 type playlistCategoryClient interface {
@@ -57,6 +54,9 @@ func (s *Service) TopLists(ctx context.Context, sourceID, cookie string) ([]mode
 	if !ok {
 		return nil, osErrSourceNotFound(sourceID)
 	}
+	if !s.capabilityFor(source).Ranking {
+		return nil, ErrUnsupported
+	}
 	client, ok := s.nativeClient(source, cookie)
 	if !ok {
 		return nil, ErrUnsupported
@@ -85,15 +85,47 @@ func (s *Service) TopLists(ctx context.Context, sourceID, cookie string) ([]mode
 }
 
 func (s *Service) HotSongs(ctx context.Context, sourceID, cookie string) ([]model.Song, error) {
-	lists, err := s.TopLists(ctx, sourceID, cookie)
+	return s.HotSongsWithLimit(ctx, sourceID, 20, cookie)
+}
+
+// HotSongsWithLimit asks the provider's native hot-song endpoint directly.
+// It never substitutes a chart list or fabricates popular tracks.
+func (s *Service) HotSongsWithLimit(ctx context.Context, sourceID string, limit int, cookie string) ([]model.Song, error) {
+	source, ok := s.findSource(sourceID)
+	if !ok {
+		return nil, osErrSourceNotFound(sourceID)
+	}
+	if !s.capabilityFor(source).HotSongs {
+		return nil, ErrUnsupported
+	}
+	if limit <= 0 {
+		limit = 20
+	}
+	client, ok := s.nativeClient(source, cookie)
+	if !ok {
+		return nil, ErrUnsupported
+	}
+	hot, ok := client.(hotSongsClient)
+	if !ok {
+		return nil, ErrUnsupported
+	}
+	rt, err := s.beginSourceCall(ctx, source.ID)
 	if err != nil {
 		return nil, err
 	}
-	if len(lists) == 0 {
-		return []model.Song{}, nil
+	songs, err := runWithContext(ctx, func() ([]model.Song, error) {
+		return hot.GetHotSongs(limit)
+	})
+	rt.end()
+	s.noteSourceOutcome(source.ID, err)
+	s.recordStatus(source.ID, err)
+	if err != nil {
+		return nil, err
 	}
-	// Use the first chart as "hot songs" default.
-	return s.TopListSongs(ctx, sourceID, lists[0].ID, cookie)
+	if songs == nil {
+		songs = []model.Song{}
+	}
+	return songs, nil
 }
 
 func (s *Service) TopListSongs(ctx context.Context, sourceID, topListID, cookie string) ([]model.Song, error) {
@@ -104,6 +136,9 @@ func (s *Service) TopListSongs(ctx context.Context, sourceID, topListID, cookie 
 	topListID = strings.TrimSpace(topListID)
 	if topListID == "" {
 		return nil, errors.New("top list id is required")
+	}
+	if !s.capabilityFor(source).Ranking {
+		return nil, ErrUnsupported
 	}
 	client, ok := s.nativeClient(source, cookie)
 	if !ok {
@@ -141,6 +176,9 @@ func (s *Service) PlaylistSongs(ctx context.Context, sourceID, playlistID, cooki
 	if playlistID == "" {
 		return nil, errors.New("playlist id is required")
 	}
+	if !s.capabilityFor(source).Playlist {
+		return nil, ErrUnsupported
+	}
 	client, ok := s.nativeClient(source, cookie)
 	if !ok {
 		return nil, ErrUnsupported
@@ -176,6 +214,9 @@ func (s *Service) AlbumSongs(ctx context.Context, sourceID, albumID, cookie stri
 	albumID = strings.TrimSpace(albumID)
 	if albumID == "" {
 		return nil, errors.New("album id is required")
+	}
+	if !s.capabilityFor(source).Album {
+		return nil, ErrUnsupported
 	}
 	client, ok := s.nativeClient(source, cookie)
 	if !ok {
@@ -414,6 +455,9 @@ func (s *Service) RecommendedPlaylists(ctx context.Context, sourceID string, lim
 	if !ok {
 		return nil, osErrSourceNotFound(sourceID)
 	}
+	if !s.capabilityFor(source).Recommended {
+		return nil, ErrUnsupported
+	}
 	client, ok := s.nativeClient(source, cookie)
 	if !ok {
 		return nil, ErrUnsupported
@@ -443,156 +487,4 @@ func (s *Service) RecommendedPlaylists(ctx context.Context, sourceID string, lim
 	}
 	s.discoverCacheSet(key, items)
 	return items, nil
-}
-
-// DetectSource infers provider from a shared URL. Returns empty source when unknown.
-func (s *Service) DetectSource(link string) (string, string) {
-	l := strings.ToLower(strings.TrimSpace(link))
-	switch {
-	case strings.Contains(l, "music.163.com"), strings.Contains(l, "163cn.tv"):
-		return "netease", "netease"
-	case strings.Contains(l, "y.qq.com"), strings.Contains(l, "qq.com"):
-		return "qq", "qq"
-	case strings.Contains(l, "5sing"):
-		return "fivesing", "fivesing"
-	case strings.Contains(l, "kugou.com"):
-		return "kugou", "kugou"
-	case strings.Contains(l, "kuwo.cn"):
-		return "kuwo", "kuwo"
-	case strings.Contains(l, "migu.cn"):
-		return "migu", "migu"
-	case strings.Contains(l, "taihe.com"), strings.Contains(l, "qianqian.com"):
-		return "qianqian", "qianqian"
-	case strings.Contains(l, "bilibili.com"), strings.Contains(l, "b23.tv"):
-		return "bilibili", "bilibili"
-	case strings.Contains(l, "jamendo.com"):
-		return "jamendo", "jamendo"
-	default:
-		return "", ""
-	}
-}
-
-// ParseLink resolves a provider-specific share URL into tracks.
-// If sourceID is empty, it attempts to detect the source from the link.
-func (s *Service) ParseLink(ctx context.Context, sourceID, link, cookie string) ([]model.Song, error) {
-	link = strings.TrimSpace(link)
-	if link == "" {
-		return nil, errors.New("link is required")
-	}
-	if strings.TrimSpace(sourceID) == "" {
-		if detected, _ := s.DetectSource(link); detected != "" {
-			sourceID = detected
-		} else {
-			return nil, errors.New("could not detect source from link; please select a source")
-		}
-	}
-	source, ok := s.findSource(sourceID)
-	if !ok {
-		return nil, osErrSourceNotFound(sourceID)
-	}
-	capability := s.capabilityFor(source)
-	if !capability.ParseLink {
-		return nil, ErrUnsupported
-	}
-	rt, err := s.beginSourceCall(ctx, source.ID)
-	if err != nil {
-		return nil, err
-	}
-	songs, err := runWithContext(ctx, func() ([]model.Song, error) {
-		return parseLinkBySource(source.ID, link)
-	})
-	rt.end()
-	s.noteSourceOutcome(source.ID, err)
-	s.recordStatus(source.ID, err)
-	if err != nil {
-		return nil, err
-	}
-	if songs == nil {
-		songs = []model.Song{}
-	}
-	return songs, nil
-}
-
-func parseLinkBySource(sourceID, link string) ([]model.Song, error) {
-	lower := strings.ToLower(link)
-	switch sourceID {
-	case "netease":
-		if strings.Contains(lower, "playlist") {
-			_, songs, err := netease.ParsePlaylist(link)
-			return songs, err
-		}
-		if strings.Contains(lower, "album") {
-			_, songs, err := netease.ParseAlbum(link)
-			return songs, err
-		}
-		song, err := netease.Parse(link)
-		if err != nil {
-			return nil, err
-		}
-		if song == nil {
-			return []model.Song{}, nil
-		}
-		return []model.Song{*song}, nil
-	case "qq":
-		if strings.Contains(lower, "playlist") || strings.Contains(lower, "details") {
-			_, songs, err := qq.ParsePlaylist(link)
-			return songs, err
-		}
-		song, err := qq.Parse(link)
-		if err != nil {
-			return nil, err
-		}
-		if song == nil {
-			return []model.Song{}, nil
-		}
-		return []model.Song{*song}, nil
-	case "kugou":
-		if strings.Contains(lower, "playlist") || strings.Contains(lower, "special") || strings.Contains(lower, "album") {
-			_, songs, err := kugou.ParsePlaylist(link)
-			return songs, err
-		}
-		song, err := kugou.Parse(link)
-		if err != nil {
-			return nil, err
-		}
-		if song == nil {
-			return []model.Song{}, nil
-		}
-		return []model.Song{*song}, nil
-	case "kuwo":
-		if strings.Contains(lower, "playlist") {
-			_, songs, err := kuwo.ParsePlaylist(link)
-			return songs, err
-		}
-		song, err := kuwo.Parse(link)
-		if err != nil {
-			return nil, err
-		}
-		if song == nil {
-			return []model.Song{}, nil
-		}
-		return []model.Song{*song}, nil
-	case "migu":
-		// migu supports song/playlist parsing via package functions where available.
-		song, err := migu.Parse(link)
-		if err == nil && song != nil {
-			return []model.Song{*song}, nil
-		}
-		return nil, fmt.Errorf("migu link parse unsupported or failed: %w", ErrUnsupported)
-	case "bilibili":
-		if strings.Contains(lower, "medialist") || strings.Contains(lower, "favlist") || strings.Contains(lower, "season") {
-			_, songs, err := bilibili.ParsePlaylist(link)
-			return songs, err
-		}
-		song, err := bilibili.Parse(link)
-		if err != nil {
-			return nil, err
-		}
-		if song == nil {
-			return []model.Song{}, nil
-		}
-		return []model.Song{*song}, nil
-	default:
-		return nil, ErrUnsupported
-	}
 }

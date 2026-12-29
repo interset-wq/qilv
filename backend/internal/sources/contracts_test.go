@@ -71,6 +71,13 @@ var (
 	_ AccountStatusProvider = (*fullMockProvider)(nil)
 )
 
+func TestHotSongsUnsupportedSourceIsGatedBeforeProviderCall(t *testing.T) {
+	service := NewService()
+	if _, err := service.HotSongsWithLimit(context.Background(), "qianqian", 10, ""); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("qianqian hot songs error = %v, want ErrUnsupported", err)
+	}
+}
+
 func TestCapabilityContractsCompileForMockProvider(t *testing.T) {
 	var p fullMockProvider
 	songs, err := p.ParseLink("https://example.test/song", "")
@@ -139,6 +146,24 @@ func (nativeMockClient) GetPlaylistSongs(id string) ([]model.Song, error) {
 func (nativeMockClient) GetAlbumSongs(id string) ([]model.Song, error) {
 	return []model.Song{{ID: "a1", Name: "A"}}, nil
 }
+func (nativeMockClient) GetHotSongs(limit int) ([]model.Song, error) {
+	return []model.Song{{ID: "hot", Name: "Hot"}}, nil
+}
+func (nativeMockClient) SearchAlbum(keyword string) ([]model.Playlist, error) {
+	return []model.Playlist{{ID: "alb1", Name: "Album"}}, nil
+}
+func (nativeMockClient) SearchPlaylist(keyword string) ([]model.Playlist, error) {
+	return []model.Playlist{{ID: "pl1", Name: "Playlist"}}, nil
+}
+func (nativeMockClient) Parse(link string) (*model.Song, error) {
+	return &model.Song{ID: "song-link", Source: "mock"}, nil
+}
+func (nativeMockClient) ParsePlaylist(link string) (*model.Playlist, []model.Song, error) {
+	return &model.Playlist{ID: "pl1"}, []model.Song{{ID: "pl-song", Source: "mock"}}, nil
+}
+func (nativeMockClient) ParseAlbum(link string) (*model.Playlist, []model.Song, error) {
+	return &model.Playlist{ID: "alb1"}, []model.Song{{ID: "alb-song", Source: "mock"}}, nil
+}
 
 type nativeMockProvider struct{ fakeProvider }
 
@@ -165,5 +190,33 @@ func TestDiscoverServiceUsesNativeClientCapabilities(t *testing.T) {
 	as, err := service.AlbumSongs(ctx, "mock", "a1", "")
 	if err != nil || len(as) != 1 {
 		t.Fatalf("AlbumSongs=%#v err=%v", as, err)
+	}
+	hot, err := service.HotSongsWithLimit(ctx, "mock", 5, "")
+	if err != nil || len(hot) != 1 || hot[0].ID != "hot" {
+		t.Fatalf("HotSongsWithLimit=%#v err=%v", hot, err)
+	}
+	albums := service.SearchCollections(ctx, CollectionKindAlbum, "q", []string{"mock"}, nil)
+	if len(albums.Groups) != 1 || len(albums.Groups[0].Playlists) != 1 {
+		t.Fatalf("SearchCollections(album)=%#v", albums)
+	}
+	playlists := service.SearchCollections(ctx, CollectionKindPlaylist, "q", []string{"mock"}, nil)
+	if len(playlists.Groups) != 1 || len(playlists.Groups[0].Playlists) != 1 {
+		t.Fatalf("SearchCollections(playlist)=%#v", playlists)
+	}
+	linkSongs, err := service.ParseLink(ctx, "mock", "https://example.test/song/1", "")
+	if err != nil || len(linkSongs) != 1 || linkSongs[0].ID != "song-link" {
+		t.Fatalf("ParseLink(song)=%#v err=%v", linkSongs, err)
+	}
+	linkSongs, err = service.ParseLink(ctx, "mock", "https://example.test/playlist/1", "")
+	if err != nil || len(linkSongs) != 1 || linkSongs[0].ID != "pl-song" {
+		t.Fatalf("ParseLink(playlist)=%#v err=%v", linkSongs, err)
+	}
+	linkSongs, err = service.ParseLink(ctx, "mock", "https://example.test/album/1", "")
+	if err != nil || len(linkSongs) != 1 || linkSongs[0].ID != "alb-song" {
+		t.Fatalf("ParseLink(album)=%#v err=%v", linkSongs, err)
+	}
+	linkSongs, err = service.ParseLink(ctx, "mock", "https://music.apple.com/us/album/foo/1?i=456", "")
+	if err != nil || len(linkSongs) != 1 || linkSongs[0].ID != "song-link" {
+		t.Fatalf("ParseLink(apple track in album)=%#v err=%v", linkSongs, err)
 	}
 }

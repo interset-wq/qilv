@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/interset-wq/qilv/backend/internal/assistant"
+	"github.com/interset-wq/qilv/backend/internal/sources"
 )
 
 func (s *Server) search(w http.ResponseWriter, r *http.Request) {
@@ -28,6 +29,34 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	result := s.sources.SearchWithCredentials(ctx, request.Query, request.Sources, request.Credentials)
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) searchAlbums(w http.ResponseWriter, r *http.Request) {
+	s.searchCollections(w, r, sources.CollectionKindAlbum)
+}
+
+func (s *Server) searchPlaylists(w http.ResponseWriter, r *http.Request) {
+	s.searchCollections(w, r, sources.CollectionKindPlaylist)
+}
+
+func (s *Server) searchCollections(w http.ResponseWriter, r *http.Request, kind string) {
+	var request struct {
+		Query       string            `json:"query"`
+		Sources     []string          `json:"sources"`
+		Credentials map[string]string `json:"credentials,omitempty"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	if strings.TrimSpace(request.Query) == "" {
+		writeError(w, http.StatusBadRequest, "query_required", "Enter a search phrase")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	result := s.sources.SearchCollections(ctx, kind, request.Query, request.Sources, request.Credentials)
 	writeJSON(w, http.StatusOK, result)
 }
 

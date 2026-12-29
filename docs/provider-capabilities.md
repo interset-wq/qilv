@@ -15,18 +15,54 @@ QILV wraps `music-lib` behind source adapters in `backend/internal/sources`. The
 | `jamendo` (Jamendo) | Yes | Yes | Yes | Yes | Yes | No login required. | Depends on Jamendo catalog/network access. | Interactive use only; provider may throttle or change endpoints. | Public Jamendo catalog via `music-lib`; respect each track's license before downloading or reuse. |
 | `fivesing` (5sing) | Yes | Yes | Yes | Yes | Yes | Cookie optional. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Unofficial `music-lib` endpoint; use only for content you are authorized to access. No DRM bypass or unauthorized scraping. |
 | `bilibili` (Bilibili) | Yes | Yes | Yes | Yes | Yes | Cookie optional; some content may require login/membership. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Unofficial `music-lib` endpoint; audio comes from Bilibili content and may be restricted. Use only for authorized content. |
-
 | `apple` (Apple Music) | Yes | Yes | Preview only | No | Yes | Cookie optional (media-user-token/storefront may be supplied as configured cookie/token). | Storefront/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Preview-only in QILV: metadata/search/rankings/playlists/albums/lyrics and authorized preview playback only. No full-quality stream/download, no DRM bypass. |
 | `spotify` (Spotify) | Yes | Yes | Preview only | No | Yes | Cookie/token optional (client credentials/access/refresh token/market may be required by music-lib config). | Market/account region rules apply. | Interactive use only; provider may throttle or change endpoints. | Preview-only in QILV: metadata/search/rankings/playlists/albums/lyrics and authorized preview playback only. No full-quality stream/download, no DRM bypass. |
 
+## Feature matrix (music-lib v1.1.2)
+
+QILV derives `Capability` flags from the wired `music-lib` providers instead of
+advertising every method that exists on a provider type. `music-lib` ships
+stub methods that return unsupported errors for some sources, so the runtime
+matrix is verified by tests in `backend/internal/sources/online_test.go`.
+
+| Provider | Parse link | Search album | Search playlist | Album detail | Playlist detail | Charts / hot songs | Categories | Recommended | User playlists | QR / account | Preview only |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `netease` | Yes | Yes | Yes | Yes | Yes | Yes / Yes | Yes | Yes | Yes | Yes / Yes | No |
+| `qq` | Yes | Yes | Yes | Yes | Yes | Yes / Yes | Yes | Yes | Yes | Yes / Yes | No |
+| `kugou` | Yes | Yes | Yes | Yes | Yes | Yes / Yes | Yes | Yes | Yes | Yes / Yes | No |
+| `kuwo` | Yes | Yes | Yes | Yes | Yes | Yes / Yes | Yes | Yes | No | No / No | No |
+| `migu` | Yes | Yes | Yes | Yes | Yes | Yes / Yes | Yes | No | No | No / No | No |
+| `qianqian` | Yes | Yes | Yes | Yes | Yes | No / No | Yes | No | No | No / No | No |
+| `jamendo` | Yes | Yes | Yes | Yes | Yes | No / No | No | No | No | No / No | No |
+| `fivesing` | Yes | No | Yes | No | Yes | No / No | No | No | No | No / No | No |
+| `bilibili` | Yes | No | Yes | No | Yes | No / No | No | No | No | Yes / Yes | No |
+| `apple` | Yes | Yes | Yes | Yes | Yes | Yes / Yes | Yes | No | No | No / No | Yes |
+| `spotify` | Yes | Yes | Yes | Yes | Yes | Yes / Yes | Yes | Yes | Yes | No / No | Yes |
+
 Provider data is preserved end to end: `model.Song` fields (including provider-specific `extra` metadata, `album_id`, `cover`, `link`, and `is_vip`) are returned by search, kept in the Flutter `RemoteTrack.raw` map, and sent back unchanged when resolving a stream, download, or lyrics request.
 
-The runtime capability matrix exposes the implemented feature flags `parseLink`, `album`, `playlist`, `ranking`, `category`, `userPlaylist`, `qrLogin`, `accountStatus`, and `previewOnly`. QILV only sets flags that are backed by an adapter and UI flow:
+The runtime capability matrix exposes the implemented feature flags `parseLink`, `searchAlbum`, `searchPlaylist`, `album`, `playlist`, `ranking`, `hotSongs`, `category`, `recommended`, `userPlaylist`, `qrLogin`, `accountStatus`, and `previewOnly`. QILV only sets flags backed by an adapter and UI flow:
 
-- `netease`, `qq`, `kugou`, `bilibili`: QR login, account/VIP status, and user playlist browsing.
-- `netease`, `qq`, `kugou`, `kuwo`, `migu`, `qianqian`, `bilibili`: user playlist browsing when a valid Cookie is supplied.
-- `kuwo`, `migu`, `qianqian`: browser Cookie entry only (no QR login or VIP probe).
-- `previewOnly` remains `false` for all wired providers.
+- `netease`, `qq`, `kugou`, `bilibili`: QR login and account/VIP status; `netease`, `qq`, `kugou`, and `spotify` support user playlist browsing when a valid Cookie/token is supplied.
+- `kuwo`, `migu`, `qianqian`, `jamendo`, `fivesing`: browser Cookie entry only (no QR login or VIP probe); `kuwo`/`migu`/`qianqian` have no user playlist support in `music-lib`.
+- `fivesing` has no album search/detail; `bilibili` has no album or chart support in `music-lib`.
+- `apple` and `spotify` are `previewOnly=true` with `download=false`.
+
+### Typed discovery endpoints
+
+- `POST /api/v1/search` searches songs across selected sources.
+- `POST /api/v1/search/albums` and `POST /api/v1/search/playlists` accept the same
+  `{query, sources, credentials}` shape and return grouped provider rows in
+  provider order. Explicitly selected sources that lack the capability return a
+  `skipped` group with `skipReason` instead of calling the provider; when
+  `sources` is omitted, unsupported sources are not queried at all.
+- `POST /api/v1/sources/hot-songs` accepts an optional `limit` (default 20) and
+  calls the provider's native `GetHotSongs` endpoint. It never substitutes a
+  chart list for sources that do not support hot songs.
+- `POST /api/v1/sources/parse-link` parses song, playlist, and album links for
+  every provider advertising `parseLink`; `POST /api/v1/sources/detect-link`
+  recognizes those provider domains (including Apple Music, Spotify, and
+  Qianqian).
 
 ### QR login and credentials
 
@@ -72,7 +108,7 @@ The API maps provider failures to stable codes with actionable messages:
 ## Adapter interfaces and test strategy
 
 - `backend/internal/sources/adapters.go` keeps each `music-lib` provider behind the `Provider` interface (`Search/Qualities/ResolveStream/Lyrics`).
-- `backend/internal/sources/contracts.go` defines forward-compatible capability interfaces for Phase 2+ features (`ParseLink`, album/playlist/ranking/category/user playlists, QR login, account status). Adapters implement only the capabilities they truly support.
+- `backend/internal/sources/contracts.go` defines forward-compatible capability interfaces for Phase 2+ features (`ParseLink`, album/playlist/ranking/category/user playlists, QR login, account status). `collection_search.go`, `links.go`, and the native capability helpers in `discover.go` route provider methods behind adapters and report unsupported capabilities truthfully. Tests assert the advertised matrix matches the pinned `music-lib` behavior.
 - Contract tests use mock providers (no network) to verify capability reporting, credential forwarding, partial failures, status/cooldown transitions, quality-cache reuse/invalidation, and error classification. Live provider smoke checks are opt-in only and never required for CI.
 
 ## Preview-only compliance (Phase 6)

@@ -226,4 +226,50 @@ void main() {
     expect(capability.qrLogin, isTrue);
     expect(capability.accountStatus, isTrue);
   });
+
+  test('source capability parses typed search and discovery flags', () {
+    final capability = SourceCapability.fromJson(
+      {
+        'id': 'netease',
+        'name': '网易云',
+        'search': true,
+        'parseLink': true,
+        'searchAlbum': true,
+        'searchPlaylist': true,
+        'album': true,
+        'playlist': true,
+        'ranking': true,
+        'hotSongs': true,
+        'category': true,
+        'recommended': true,
+      },
+      fallbackId: 'netease',
+      fallbackName: '网易云',
+      fallbackSearch: true,
+    );
+    expect(capability.parseLink, isTrue);
+    expect(capability.searchAlbum, isTrue);
+    expect(capability.searchPlaylist, isTrue);
+    expect(capability.hotSongs, isTrue);
+    expect(capability.recommended, isTrue);
+    expect(capability.supportsSearchKind(SearchKind.song), isTrue);
+    expect(capability.supportsSearchKind(SearchKind.playlist), isTrue);
+    expect(capability.supportsSearchKind(SearchKind.album), isTrue);
+    expect(SearchKind.song.endpointSegment, isEmpty);
+    expect(SearchKind.playlist.endpointSegment, 'playlists');
+    expect(SearchKind.album.endpointSegment, 'albums');
+  });
+
+  test('remote playlist preserves provider metadata', () {
+    final playlist = RemotePlaylist.fromJson({
+      'id': 'p1',
+      'name': 'Mix',
+      'source': 'kugou',
+      'cover': 'https://cover.example/p.jpg',
+      'track_count': 3,
+      'extra': {'specialid': '42'},
+    });
+    expect(playlist.raw['extra'], {'specialid': '42'});
+    expect(playlist.cover, 'https://cover.example/p.jpg');
+  });
 }

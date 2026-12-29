@@ -41,24 +41,44 @@ class _DiscoverPageState extends State<DiscoverPage> {
     super.dispose();
   }
 
+  String? _pickCapableSource(
+    DiscoveryController discovery,
+    bool Function(MusicSource source) test,
+  ) {
+    for (final id in discovery.selectedSourceIds) {
+      for (final source in discovery.sources) {
+        if (source.id == id && test(source)) return source.id;
+      }
+    }
+    for (final source in discovery.sources) {
+      if (test(source)) return source.id;
+    }
+    return null;
+  }
+
   Future<void> _loadHotSongs({String? source}) async {
     final discovery = context.read<DiscoveryController>();
     final online = context.read<OnlineController>();
     final picked =
         source ??
-        (discovery.selectedSourceIds.isNotEmpty
-            ? discovery.selectedSourceIds.first
-            : (discovery.sources.isNotEmpty
-                  ? discovery.sources.first.id
-                  : null));
-    if (picked == null || _loadingHot) return;
+        _pickCapableSource(discovery, (item) => item.supportsHotSongs);
+    if (picked == null) {
+      if (mounted) {
+        setState(() => _hotError = '当前音源列表中没有支持热门歌曲的音源。');
+      }
+      return;
+    }
+    if (_loadingHot) return;
     setState(() {
       _loadingHot = true;
       _hotError = null;
       _hotSource = picked;
     });
     try {
-      final songs = await online.api.sourceHotSongs(picked);
+      final songs = await online.api.sourceHotSongs(
+        picked,
+        cookie: online.cookieFor(picked),
+      );
       if (!mounted) return;
       setState(() => _hotSongs = songs);
     } catch (e) {
@@ -82,15 +102,26 @@ class _DiscoverPageState extends State<DiscoverPage> {
   Future<void> _loadCategories({String? source}) async {
     final discovery = context.read<DiscoveryController>();
     final online = context.read<OnlineController>();
-    final picked = source ?? _pickSource(discovery);
-    if (picked == null || _loadingCategories) return;
+    final picked =
+        source ??
+        _pickCapableSource(discovery, (item) => item.supportsCategory);
+    if (picked == null) {
+      if (mounted) {
+        setState(() => _categoryError = '当前音源列表中没有支持歌单分类的音源。');
+      }
+      return;
+    }
+    if (_loadingCategories) return;
     setState(() {
       _loadingCategories = true;
       _categoryError = null;
       _hotSource = picked;
     });
     try {
-      final items = await online.api.sourcePlaylistCategories(picked);
+      final items = await online.api.sourcePlaylistCategories(
+        picked,
+        cookie: online.cookieFor(picked),
+      );
       if (!mounted) return;
       setState(() {
         _categories = items;
@@ -124,6 +155,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
       final items = await online.api.sourceCategoryPlaylists(
         picked,
         categoryId: (category ?? _selectedCategory)?.id ?? '',
+        cookie: online.cookieFor(picked),
       );
       if (!mounted) return;
       setState(() => _playlists = items);
@@ -137,15 +169,19 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   Future<void> _saveRemotePlaylist(
     RemotePlaylist playlist,
-    List<RemoteTrack> tracks,
-  ) async {
+    List<RemoteTrack> tracks, {
+    bool album = false,
+  }) async {
     final online = context.read<OnlineController>();
     final messenger = ScaffoldMessenger.of(context);
-    final name = playlist.name.trim().isEmpty ? '导入的歌单' : playlist.name.trim();
+    final kindLabel = album ? '专辑' : '歌单';
+    final name = playlist.name.trim().isEmpty
+        ? '导入的$kindLabel'
+        : playlist.name.trim();
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('导入为本地歌单？'),
+        title: Text('导入为本地歌单？'),
         content: Text(
           '将创建本地歌单「$name」，并把 ${tracks.length} 首曲目加入下载队列。'
           '只会下载你有权访问的内容。',
@@ -185,6 +221,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           source: track.source,
           track: track,
           quality: 'standard',
+          cookie: online.cookieFor(track.source),
         );
         ok++;
       } catch (_) {
@@ -197,7 +234,10 @@ class _DiscoverPageState extends State<DiscoverPage> {
     );
   }
 
-  Future<void> _openRemotePlaylist(RemotePlaylist playlist) async {
+  Future<void> _openRemotePlaylist(
+    RemotePlaylist playlist, {
+    bool album = false,
+  }) async {
     final online = context.read<OnlineController>();
     final source = playlist.source.isNotEmpty
         ? playlist.source
@@ -209,12 +249,23 @@ class _DiscoverPageState extends State<DiscoverPage> {
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
     try {
-      final songs = await online.api.sourcePlaylistSongs(source, playlist.id);
+      final songs = album
+          ? await online.api.sourceAlbumSongs(
+              source,
+              playlist.id,
+              cookie: online.cookieFor(source),
+            )
+          : await online.api.sourcePlaylistSongs(
+              source,
+              playlist.id,
+              cookie: online.cookieFor(source),
+            );
       if (!mounted) return;
       Navigator.of(context).pop();
       if (songs.isEmpty) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('这个歌单是空的')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(album ? '这个专辑是空的' : '这个歌单是空的')));
         return;
       }
       await showModalBottomSheet<void>(
@@ -241,7 +292,11 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       TextButton(
                         onPressed: () async {
                           Navigator.of(sheetContext).pop();
-                          await _saveRemotePlaylist(playlist, songs);
+                          await _saveRemotePlaylist(
+                            playlist,
+                            songs,
+                            album: album,
+                          );
                         },
                         child: const Text('保存'),
                       ),
@@ -301,8 +356,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
       _linkError = null;
     });
     try {
-      final api = context.read<OnlineController>().api;
-      final tracks = await api.parseSourceLink(link);
+      final online = context.read<OnlineController>();
+      final tracks = await online.parseSourceLink(link);
       if (!mounted) return;
       if (tracks.isEmpty) {
         setState(() => _linkError = '这个链接里没有找到可用的曲目。');
@@ -382,6 +437,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
         final sources = online.sources.isNotEmpty
             ? online.sources.where((source) => source.search).toList()
             : discovery.sources;
+        final eligibleSources = sources
+            .where((source) => source.supportsSearchKind(discovery.searchKind))
+            .toList();
         return Padding(
           padding: EdgeInsets.fromLTRB(
             horizontal,
@@ -428,6 +486,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 query: _query,
                 searching: discovery.searching,
                 onSearch: () => discovery.search(_query.text),
+                searchKind: discovery.searchKind,
+                onSearchKindChanged: (kind) => discovery.setSearchKind(kind),
                 recentQueries: discovery.recentQueries,
                 onPickRecent: (value) {
                   _query.text = value;
@@ -437,7 +497,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 importingLink: _importingLink,
                 linkError: _linkError,
                 onImportLink: _importLink,
-                sources: sources,
+                sources: eligibleSources,
                 selectedSourceIds: discovery.selectedSourceIds,
                 onToggleSource: discovery.toggleSource,
                 compact: compact,
@@ -626,11 +686,18 @@ class _DiscoverPageState extends State<DiscoverPage> {
   }
 
   Widget _results(BuildContext context, DiscoveryController discovery) {
-    if (discovery.searching && discovery.groups.isEmpty) {
+    final collectionMode = discovery.searchKind != SearchKind.song;
+    final hasResults = collectionMode
+        ? discovery.collectionGroups.isNotEmpty
+        : discovery.groups.isNotEmpty;
+    if (discovery.searching && !hasResults) {
       return const QilvLoadingView(label: '正在跨源搜索…');
     }
-    if (discovery.groups.isEmpty) {
+    if (!hasResults) {
       return _browseSection(context, discovery);
+    }
+    if (collectionMode) {
+      return _collectionResults(context, discovery);
     }
     final list = ListView(
       children: [
@@ -659,6 +726,123 @@ class _DiscoverPageState extends State<DiscoverPage> {
           ],
         );
       },
+    );
+  }
+
+  Widget _collectionResults(
+    BuildContext context,
+    DiscoveryController discovery,
+  ) {
+    final album = discovery.searchKind == SearchKind.album;
+    final list = ListView(
+      children: [
+        QilvSectionHeading(
+          title: album ? '为你找到的专辑' : '为你找到的歌单',
+          meta: '${discovery.collectionGroups.length} 个来源',
+        ),
+        const SizedBox(height: 10),
+        for (final group in discovery.collectionGroups)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: _collectionGroup(context, group, album: album),
+          ),
+        const SizedBox(height: 12),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 980) return list;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: list),
+            const SizedBox(width: 20),
+            const SizedBox(width: 245, child: DiscoverResultAside()),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _collectionGroup(
+    BuildContext context,
+    SourceCollectionResults group, {
+    required bool album,
+  }) {
+    final theme = Theme.of(context);
+    return QilvPanel(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      radius: 15,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SourceMark(label: group.name),
+              const SizedBox(width: 9),
+              Text(
+                group.name,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  group.error.isNotEmpty
+                      ? group.error
+                      : group.skipped
+                      ? (group.skipReason.isNotEmpty
+                            ? group.skipReason
+                            : '该音源不支持此搜索类型')
+                      : '${group.playlists.length} 个${album ? '专辑' : '歌单'}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 10.5,
+                    color: group.error.isNotEmpty
+                        ? theme.colorScheme.error
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (!group.skipped && group.error.isEmpty && group.playlists.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text('这个音源没有匹配结果', style: theme.textTheme.bodySmall),
+            ),
+          if (group.playlists.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cols = constraints.maxWidth < 380
+                    ? 2
+                    : (constraints.maxWidth < 700 ? 3 : 4);
+                final cardWidth =
+                    (constraints.maxWidth - (cols - 1) * 10) / cols;
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final playlist in group.playlists.take(24))
+                      SizedBox(
+                        width: cardWidth,
+                        child: RemotePlaylistCard(
+                          playlist: playlist,
+                          onTap: () =>
+                              _openRemotePlaylist(playlist, album: album),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ],
+      ),
     );
   }
 

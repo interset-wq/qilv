@@ -20,6 +20,9 @@ func TestDetectSource(t *testing.T) {
 		{"https://www.bilibili.com/video/BV1xx", "bilibili"},
 		{"https://5sing.kugou.com/yc/1.html", "fivesing"},
 		{"https://www.jamendo.com/track/1", "jamendo"},
+		{"https://music.91q.com/song/abc", "qianqian"},
+		{"https://music.apple.com/us/album/1", "apple"},
+		{"https://open.spotify.com/track/abc", "spotify"},
 		{"https://example.com/nope", ""},
 	}
 	for _, tt := range tests {

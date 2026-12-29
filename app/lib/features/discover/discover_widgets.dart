@@ -56,6 +56,8 @@ class DiscoverSearchPanel extends StatelessWidget {
     required this.query,
     required this.searching,
     required this.onSearch,
+    required this.searchKind,
+    required this.onSearchKindChanged,
     required this.recentQueries,
     required this.onPickRecent,
     required this.link,
@@ -71,6 +73,8 @@ class DiscoverSearchPanel extends StatelessWidget {
   final TextEditingController query;
   final bool searching;
   final VoidCallback onSearch;
+  final SearchKind searchKind;
+  final ValueChanged<SearchKind> onSearchKindChanged;
   final List<String> recentQueries;
   final ValueChanged<String> onPickRecent;
   final TextEditingController link;
@@ -121,6 +125,26 @@ class DiscoverSearchPanel extends StatelessWidget {
                       )
                     : const Text('搜索'),
               ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '搜索类型',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+              ),
+              for (final kind in SearchKind.values)
+                ChoiceChip(
+                  label: Text(kind.label),
+                  selected: searchKind == kind,
+                  onSelected: (_) => onSearchKindChanged(kind),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
             ],
           ),
           if (recentQueries.isNotEmpty) ...[

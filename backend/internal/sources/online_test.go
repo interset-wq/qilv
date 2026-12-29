@@ -47,7 +47,10 @@ func (f fakeProvider) Lyrics(song *model.Song, cookie string) (string, error) {
 func fullCapability(id, name string) *Capability {
 	return &Capability{
 		ID: id, Name: name, Search: true, Metadata: true, Stream: true,
-		Download: true, Lyrics: true, Login: "cookie-optional",
+		Download: true, Lyrics: true, ParseLink: true, SearchAlbum: true,
+		SearchPlaylist: true, Album: true, Playlist: true, Ranking: true,
+		HotSongs: true, Category: true, Recommended: true, UserPlaylist: true,
+		QRLogin: true, AccountStatus: true, Login: "cookie-optional",
 		Authorization: authorizationNote,
 	}
 }
@@ -271,36 +274,68 @@ func TestCooldownBlocksAfterRepeatedProviderFailures(t *testing.T) {
 	}
 }
 
-func TestCatalogExposesExtendedCapabilityFields(t *testing.T) {
+func TestCatalogExposesTruthfulMusicLibCapabilities(t *testing.T) {
 	service := NewService()
-	catalog := service.Catalog()
-	if len(catalog) == 0 {
-		t.Fatal("empty catalog")
-	}
 	byID := map[string]SourceInfo{}
-	for _, info := range catalog {
+	for _, info := range service.Catalog() {
 		byID[info.ID] = info
-		c := info.Capabilities
-		// Ranking/playlist are wired for all current providers.
-		if !c.Ranking || !c.Playlist {
-			t.Fatalf("source %s should advertise ranking/playlist: %#v", info.ID, c)
+	}
+	expected := map[string]map[string]bool{
+		"netease":  {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": true, "HotSongs": true, "Category": true, "Recommended": true, "UserPlaylist": true, "QRLogin": true, "AccountStatus": true},
+		"qq":       {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": true, "HotSongs": true, "Category": true, "Recommended": true, "UserPlaylist": true, "QRLogin": true, "AccountStatus": true},
+		"kugou":    {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": true, "HotSongs": true, "Category": true, "Recommended": true, "UserPlaylist": true, "QRLogin": true, "AccountStatus": true},
+		"kuwo":     {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": true, "HotSongs": true, "Category": true, "Recommended": true, "UserPlaylist": false, "QRLogin": false, "AccountStatus": false},
+		"migu":     {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": true, "HotSongs": true, "Category": true, "Recommended": false, "UserPlaylist": false, "QRLogin": false, "AccountStatus": false},
+		"qianqian": {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": false, "HotSongs": false, "Category": true, "Recommended": false, "UserPlaylist": false, "QRLogin": false, "AccountStatus": false},
+		"jamendo":  {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": false, "HotSongs": false, "Category": false, "Recommended": false, "UserPlaylist": false, "QRLogin": false, "AccountStatus": false},
+		"fivesing": {"ParseLink": true, "SearchAlbum": false, "SearchPlaylist": true, "Album": false, "Playlist": true, "Ranking": false, "HotSongs": false, "Category": false, "Recommended": false, "UserPlaylist": false, "QRLogin": false, "AccountStatus": false},
+		"bilibili": {"ParseLink": true, "SearchAlbum": false, "SearchPlaylist": true, "Album": false, "Playlist": true, "Ranking": false, "HotSongs": false, "Category": false, "Recommended": false, "UserPlaylist": false, "QRLogin": true, "AccountStatus": true},
+		"apple":    {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": true, "HotSongs": true, "Category": true, "Recommended": false, "UserPlaylist": false, "QRLogin": false, "AccountStatus": false},
+		"spotify":  {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": true, "HotSongs": true, "Category": true, "Recommended": true, "UserPlaylist": true, "QRLogin": false, "AccountStatus": false},
+	}
+	get := func(c Capability, field string) bool {
+		switch field {
+		case "ParseLink":
+			return c.ParseLink
+		case "SearchAlbum":
+			return c.SearchAlbum
+		case "SearchPlaylist":
+			return c.SearchPlaylist
+		case "Album":
+			return c.Album
+		case "Playlist":
+			return c.Playlist
+		case "Ranking":
+			return c.Ranking
+		case "HotSongs":
+			return c.HotSongs
+		case "Category":
+			return c.Category
+		case "Recommended":
+			return c.Recommended
+		case "UserPlaylist":
+			return c.UserPlaylist
+		case "QRLogin":
+			return c.QRLogin
+		case "AccountStatus":
+			return c.AccountStatus
 		}
-		if c.PreviewOnly {
-			if c.Download {
-				t.Fatalf("preview-only source %s must not advertise download: %#v", info.ID, c)
+		return false
+	}
+	for id, fields := range expected {
+		info, ok := byID[id]
+		if !ok {
+			t.Fatalf("missing provider %s", id)
+		}
+		for field, want := range fields {
+			if got := get(info.Capabilities, field); got != want {
+				t.Fatalf("%s capability %s = %v, want %v", id, field, got, want)
 			}
-			continue
 		}
 	}
-	// Album support depends on provider.
-	for _, id := range []string{"netease", "qq", "kugou", "kuwo", "migu", "qianqian", "jamendo"} {
-		if !byID[id].Capabilities.Album {
-			t.Fatalf("source %s should advertise album", id)
-		}
-	}
-	for _, id := range []string{"fivesing", "bilibili"} {
-		if byID[id].Capabilities.Album {
-			t.Fatalf("source %s should not advertise album yet", id)
+	for _, id := range []string{"apple", "spotify"} {
+		if byID[id].Capabilities.Download {
+			t.Fatalf("preview-only source %s must not advertise download", id)
 		}
 	}
 }

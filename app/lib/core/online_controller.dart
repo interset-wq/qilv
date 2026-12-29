@@ -192,6 +192,15 @@ class OnlineController extends ChangeNotifier {
         cookie: cookieFor(track.source),
       );
 
+  Future<List<RemoteTrack>> parseSourceLink(String link) async {
+    final source = await _api.detectSourceLink(link);
+    return _api.parseSourceLink(
+      link,
+      source: source,
+      cookie: source.isEmpty ? '' : cookieFor(source),
+    );
+  }
+
   Future<String> fetchLyrics(RemoteTrack track) => _api.fetchSourceLyrics(
     source: track.source,
     track: track,

@@ -149,6 +149,8 @@ void main() {
                     query: query,
                     searching: false,
                     onSearch: () => searched++,
+                    searchKind: SearchKind.song,
+                    onSearchKindChanged: (_) {},
                     recentQueries: const ['潮汐之间'],
                     onPickRecent: (value) => query.text = value,
                     link: link,
@@ -183,6 +185,9 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('网易云音乐'), findsOneWidget);
       expect(find.text('潮汐之间'), findsOneWidget);
+      expect(find.text('单曲'), findsOneWidget);
+      expect(find.text('歌单'), findsOneWidget);
+      expect(find.text('专辑'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(FilledButton, '搜索'));
       await tester.pump();

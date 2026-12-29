@@ -9,27 +9,31 @@ const OnlineNotice = "Online search uses music-lib and third-party provider endp
 // Capability describes one source's verified feature surface and the limits
 // users must understand before using it.
 type Capability struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
-	Search        bool     `json:"search"`
-	Metadata      bool     `json:"metadata"`
-	Stream        bool     `json:"stream"`
-	Download      bool     `json:"download"`
-	Lyrics        bool     `json:"lyrics"`
-	ParseLink     bool     `json:"parseLink"`
-	Album         bool     `json:"album"`
-	Playlist      bool     `json:"playlist"`
-	Ranking       bool     `json:"ranking"`
-	Category      bool     `json:"category"`
-	UserPlaylist  bool     `json:"userPlaylist"`
-	QRLogin       bool     `json:"qrLogin"`
-	AccountStatus bool     `json:"accountStatus"`
-	PreviewOnly   bool     `json:"previewOnly"`
-	Login         string   `json:"login"`
-	Region        string   `json:"region"`
-	RateLimit     string   `json:"rateLimit"`
-	Authorization string   `json:"authorization"`
-	Notes         []string `json:"notes,omitempty"`
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Search         bool     `json:"search"`
+	Metadata       bool     `json:"metadata"`
+	Stream         bool     `json:"stream"`
+	Download       bool     `json:"download"`
+	Lyrics         bool     `json:"lyrics"`
+	ParseLink      bool     `json:"parseLink"`
+	SearchAlbum    bool     `json:"searchAlbum"`
+	SearchPlaylist bool     `json:"searchPlaylist"`
+	Album          bool     `json:"album"`
+	Playlist       bool     `json:"playlist"`
+	Ranking        bool     `json:"ranking"`
+	HotSongs       bool     `json:"hotSongs"`
+	Category       bool     `json:"category"`
+	Recommended    bool     `json:"recommended"`
+	UserPlaylist   bool     `json:"userPlaylist"`
+	QRLogin        bool     `json:"qrLogin"`
+	AccountStatus  bool     `json:"accountStatus"`
+	PreviewOnly    bool     `json:"previewOnly"`
+	Login          string   `json:"login"`
+	Region         string   `json:"region"`
+	RateLimit      string   `json:"rateLimit"`
+	Authorization  string   `json:"authorization"`
+	Notes          []string `json:"notes,omitempty"`
 }
 
 // SourceStatus is the last observed reachability of a provider.
@@ -61,7 +65,9 @@ func defaultCapabilities() map[string]Capability {
 		"netease": {
 			ID: "netease", Name: "网易云音乐",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
-			Ranking: true, Playlist: true, Album: true,
+			ParseLink: true, SearchAlbum: true, SearchPlaylist: true,
+			Album: true, Playlist: true, Ranking: true, HotSongs: true,
+			Category: true, Recommended: true,
 			UserPlaylist: true, QRLogin: true, AccountStatus: true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
@@ -75,7 +81,9 @@ func defaultCapabilities() map[string]Capability {
 		"qq": {
 			ID: "qq", Name: "QQ 音乐",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
-			Ranking: true, Playlist: true, Album: true,
+			ParseLink: true, SearchAlbum: true, SearchPlaylist: true,
+			Album: true, Playlist: true, Ranking: true, HotSongs: true,
+			Category: true, Recommended: true,
 			UserPlaylist: true, QRLogin: true, AccountStatus: true,
 			Login:         "cookie-required-for-stream",
 			Region:        regionNote,
@@ -89,7 +97,9 @@ func defaultCapabilities() map[string]Capability {
 		"kugou": {
 			ID: "kugou", Name: "酷狗音乐",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
-			Ranking: true, Playlist: true, Album: true,
+			ParseLink: true, SearchAlbum: true, SearchPlaylist: true,
+			Album: true, Playlist: true, Ranking: true, HotSongs: true,
+			Category: true, Recommended: true,
 			UserPlaylist: true, QRLogin: true, AccountStatus: true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
@@ -102,21 +112,24 @@ func defaultCapabilities() map[string]Capability {
 		"kuwo": {
 			ID: "kuwo", Name: "酷我音乐",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
-			Ranking: true, Playlist: true, Album: true,
-			UserPlaylist:  true,
+			ParseLink: true, SearchAlbum: true, SearchPlaylist: true,
+			Album: true, Playlist: true, Ranking: true, HotSongs: true,
+			Category: true, Recommended: true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
 			Authorization: authorizationNote,
 			Notes: []string{
 				"Lossless and VIP quality tiers depend on account entitlement; every selected quality is validated per track.",
+				"music-lib does not expose account playlists or QR login for Kuwo in this version.",
 			},
 		},
 		"migu": {
 			ID: "migu", Name: "咪咕音乐",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
-			Ranking: true, Playlist: true, Album: true,
-			UserPlaylist:  true,
+			ParseLink: true, SearchAlbum: true, SearchPlaylist: true,
+			Album: true, Playlist: true, Ranking: true, HotSongs: true,
+			Category:      true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
@@ -129,61 +142,67 @@ func defaultCapabilities() map[string]Capability {
 		"qianqian": {
 			ID: "qianqian", Name: "千千音乐",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
-			Ranking: true, Playlist: true, Album: true,
-			UserPlaylist:  true,
+			ParseLink: true, SearchAlbum: true, SearchPlaylist: true,
+			Album: true, Playlist: true,
+			Category:      true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
 			Authorization: authorizationNote,
 			Notes: []string{
 				"Catalog and stream resolution are provided through music-lib; some endpoints may be unstable.",
-				"Playlist search/import behavior can be inconsistent upstream; QILV reports provider errors instead of fabricating results.",
+				"music-lib reports no top lists, hot songs, recommended playlists, user playlists or QR login for Qianqian; playlist search can be inconsistent upstream.",
 			},
 		},
 		"jamendo": {
 			ID: "jamendo", Name: "Jamendo",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
-			Ranking: true, Playlist: true, Album: true,
+			ParseLink: true, SearchAlbum: true, SearchPlaylist: true,
+			Album: true, Playlist: true,
 			Login:         "none",
 			Region:        "Availability depends on Jamendo catalog and network access.",
 			RateLimit:     rateLimitNote,
 			Authorization: "Uses Jamendo's public catalog through music-lib. Respect Jamendo license terms for each track before downloading or reusing audio.",
 			Notes: []string{
 				"Jamendo focuses on independent/Creative Commons-licensed catalog; track availability and metadata differ from commercial providers.",
-				"Playlist search behavior can be inconsistent upstream; unsupported actions return explicit errors.",
+				"music-lib reports no charts, hot songs, categories or user playlists for Jamendo; playlist search behavior can be inconsistent upstream.",
 			},
 		},
 		"fivesing": {
 			ID: "fivesing", Name: "5sing",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
-			Ranking: true, Playlist: true,
+			ParseLink: true, SearchPlaylist: true,
+			Playlist:      true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
 			Authorization: authorizationNote,
 			Notes: []string{
 				"Community/original-music catalog provided through music-lib; some tracks may have limited quality options.",
-				"Only capabilities verified by the QILV adapter are exposed.",
+				"music-lib reports no album, chart, category or user playlist support for 5sing; unsupported actions return explicit errors.",
 			},
 		},
 		"bilibili": {
 			ID: "bilibili", Name: "Bilibili",
 			Search: true, Metadata: true, Stream: true, Download: true, Lyrics: true,
-			Ranking: true, Playlist: true,
-			UserPlaylist: true, QRLogin: true, AccountStatus: true,
+			ParseLink: true, SearchPlaylist: true,
+			Playlist: true,
+			QRLogin:  true, AccountStatus: true,
 			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
 			Authorization: authorizationNote,
 			Notes: []string{
 				"Audio is resolved through Bilibili's music/video endpoints via music-lib; availability depends on the source video and account permissions.",
-				"Some content may require login, membership, or be region-restricted; QILV reports provider errors explicitly.",
+				"music-lib reports no album, charts, hot songs, categories or user playlists for Bilibili; some content may require login, membership, or be region-restricted.",
 			},
 		},
 		"apple": {
 			ID: "apple", Name: "Apple Music",
 			Search: true, Metadata: true, Stream: true, Download: false, Lyrics: true,
-			Ranking: true, Playlist: true, Album: true, ParseLink: true, Category: true,
+			ParseLink: true, SearchAlbum: true, SearchPlaylist: true,
+			Album: true, Playlist: true, Ranking: true, HotSongs: true,
+			Category:      true,
 			PreviewOnly:   true,
 			Login:         "cookie-optional",
 			Region:        "Catalog/preview availability depends on Apple storefront and region.",
@@ -197,7 +216,9 @@ func defaultCapabilities() map[string]Capability {
 		"spotify": {
 			ID: "spotify", Name: "Spotify",
 			Search: true, Metadata: true, Stream: true, Download: false, Lyrics: true,
-			Ranking: true, Playlist: true, Album: true, ParseLink: true, Category: true, UserPlaylist: true,
+			ParseLink: true, SearchAlbum: true, SearchPlaylist: true,
+			Album: true, Playlist: true, Ranking: true, HotSongs: true,
+			Category: true, Recommended: true, UserPlaylist: true,
 			PreviewOnly:   true,
 			Login:         "cookie-optional",
 			Region:        "Catalog/preview availability depends on Spotify market and account region.",

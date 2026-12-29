@@ -232,6 +232,7 @@ func (s *Server) sourceHotSongs(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Source string `json:"source"`
 		Cookie string `json:"cookie"`
+		Limit  int    `json:"limit"`
 	}
 	if err := decodeJSON(r, &request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
@@ -239,7 +240,7 @@ func (s *Server) sourceHotSongs(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	songs, err := s.sources.HotSongs(ctx, request.Source, strings.TrimSpace(request.Cookie))
+	songs, err := s.sources.HotSongsWithLimit(ctx, request.Source, request.Limit, strings.TrimSpace(request.Cookie))
 	if err != nil {
 		writeSourceError(w, err)
 		return

@@ -251,11 +251,16 @@ class ApiClient {
   Future<List<RemoteTrack>> sourceHotSongs(
     String source, {
     String cookie = '',
+    int limit = 20,
   }) async {
     final data = await _request(
       'POST',
       '/api/v1/sources/hot-songs',
-      body: {'source': source, if (cookie.trim().isNotEmpty) 'cookie': cookie},
+      body: {
+        'source': source,
+        'limit': limit,
+        if (cookie.trim().isNotEmpty) 'cookie': cookie,
+      },
       timeout: const Duration(seconds: 40),
     );
     final raw = data['songs'];
@@ -587,6 +592,28 @@ class ApiClient {
     },
     timeout: const Duration(seconds: 25),
   );
+
+  Future<Map<String, dynamic>> searchOnlineCollections(
+    SearchKind kind,
+    String query,
+    List<String> sourceIds, {
+    Map<String, String> credentials = const {},
+  }) async {
+    final segment = kind.endpointSegment;
+    if (segment.isEmpty) {
+      throw ArgumentError.value(kind, 'kind', 'Only album and playlist search');
+    }
+    return _request(
+      'POST',
+      '/api/v1/search/$segment',
+      body: {
+        'query': query,
+        'sources': sourceIds,
+        if (credentials.isNotEmpty) 'credentials': credentials,
+      },
+      timeout: const Duration(seconds: 25),
+    );
+  }
 
   Future<String> testAssistant({
     required String baseUrl,

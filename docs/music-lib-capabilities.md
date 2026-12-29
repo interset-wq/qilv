@@ -1,6 +1,8 @@
 # music-lib Capability Inventory and Integration Opportunities
 
-Exploration date: 2026-12-28. Inspected dependency `github.com/guohuiyuan/music-lib v1.1.2` (local reference clone `cd52402`, 2026-12-23). QILV already depends on this exact module version.
+Exploration date: 2026-12-28. Inspected dependency `github.com/guohuiyuan/music-lib v1.1.2` (local reference clone `cd52402`, 2026-12-23). QILV depends on this exact module version.
+
+> This document records the original exploration. The current wired-provider matrix and runtime behavior are documented in [`provider-capabilities.md`](provider-capabilities.md). All eleven provider packages listed below are now wired behind QILV adapters, including typed album/playlist search and shared-link parsing.
 
 ## What QILV uses today
 

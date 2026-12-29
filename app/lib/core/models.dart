@@ -121,6 +121,22 @@ class PlaylistInfo {
   );
 }
 
+enum SearchKind { song, playlist, album }
+
+extension SearchKindLabels on SearchKind {
+  String get label => switch (this) {
+    SearchKind.song => '单曲',
+    SearchKind.playlist => '歌单',
+    SearchKind.album => '专辑',
+  };
+
+  String get endpointSegment => switch (this) {
+    SearchKind.song => '',
+    SearchKind.playlist => 'playlists',
+    SearchKind.album => 'albums',
+  };
+}
+
 class SourceCapability {
   const SourceCapability({
     required this.id,
@@ -136,10 +152,14 @@ class SourceCapability {
     required this.authorization,
     required this.notes,
     this.parseLink = false,
+    this.searchAlbum = false,
+    this.searchPlaylist = false,
     this.album = false,
     this.playlist = false,
     this.ranking = false,
+    this.hotSongs = false,
     this.category = false,
+    this.recommended = false,
     this.userPlaylist = false,
     this.qrLogin = false,
     this.accountStatus = false,
@@ -159,10 +179,14 @@ class SourceCapability {
   final String authorization;
   final List<String> notes;
   final bool parseLink;
+  final bool searchAlbum;
+  final bool searchPlaylist;
   final bool album;
   final bool playlist;
   final bool ranking;
+  final bool hotSongs;
   final bool category;
+  final bool recommended;
   final bool userPlaylist;
   final bool qrLogin;
   final bool accountStatus;
@@ -184,10 +208,14 @@ class SourceCapability {
       download: json['download'] == true,
       lyrics: json['lyrics'] == true,
       parseLink: json['parseLink'] == true,
+      searchAlbum: json['searchAlbum'] == true,
+      searchPlaylist: json['searchPlaylist'] == true,
       album: json['album'] == true,
       playlist: json['playlist'] == true,
       ranking: json['ranking'] == true,
+      hotSongs: json['hotSongs'] == true,
       category: json['category'] == true,
+      recommended: json['recommended'] == true,
       userPlaylist: json['userPlaylist'] == true,
       qrLogin: json['qrLogin'] == true,
       accountStatus: json['accountStatus'] == true,
@@ -201,6 +229,12 @@ class SourceCapability {
           : const [],
     );
   }
+
+  bool supportsSearchKind(SearchKind kind) => switch (kind) {
+    SearchKind.song => search,
+    SearchKind.playlist => searchPlaylist,
+    SearchKind.album => searchAlbum,
+  };
 
   String get loginLabel => switch (login) {
     'cookie-required-for-stream' => '播放/下载需要 Cookie',
@@ -259,6 +293,15 @@ class MusicSource {
   final bool search;
   final SourceCapability? capabilities;
   final SourceStatus status;
+
+  bool supportsSearchKind(SearchKind kind) {
+    final capability = capabilities;
+    if (capability != null) return capability.supportsSearchKind(kind);
+    return kind == SearchKind.song && search;
+  }
+
+  bool get supportsHotSongs => capabilities?.hotSongs ?? false;
+  bool get supportsCategory => capabilities?.category ?? false;
 
   factory MusicSource.fromJson(Map<String, dynamic> json) {
     final id = '${json['id'] ?? ''}';
@@ -363,6 +406,7 @@ class RemotePlaylist {
     this.creator = '',
     this.description = '',
     this.link = '',
+    this.raw = const {},
   });
 
   factory RemotePlaylist.fromJson(Map<String, dynamic> json) => RemotePlaylist(
@@ -375,6 +419,7 @@ class RemotePlaylist {
     creator: (json['creator'] ?? '').toString(),
     description: (json['description'] ?? '').toString(),
     link: (json['link'] ?? '').toString(),
+    raw: Map<String, dynamic>.from(json),
   );
 
   final String id;
@@ -386,6 +431,9 @@ class RemotePlaylist {
   final String creator;
   final String description;
   final String link;
+
+  /// Complete provider playlist/album JSON including provider-specific extra.
+  final Map<String, dynamic> raw;
 }
 
 class PlaylistCategory {

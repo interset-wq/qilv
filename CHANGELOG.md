@@ -4,6 +4,11 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Corrected the provider capability matrix to match `music-lib v1.1.2` (parse link, album/playlist/album search, ranking/hot songs, categories, recommendations, user playlists, QR/account) and added explicit `searchAlbum`/`searchPlaylist`/`hotSongs`/`recommended` flags to the API and Flutter models.
+- Fixed shared-link parsing for all wired providers (including Apple Music, Spotify, Qianqian, Jamendo, 5sing, and Migu) with song/playlist/album link heuristics and domain detection.
+- Added typed album and playlist search endpoints (`POST /api/v1/search/albums`, `POST /api/v1/search/playlists`) with per-source credentials, capability skipping, and provider-order preservation; Discover now has 单曲/歌单/专辑 search modes and renders album/playlist result groups with detail import/download actions.
+- Hot songs now call each provider's native hot-song endpoint with a limit instead of substituting the first chart; unsupported sources report capability errors honestly.
+- Passed provider cookies through shared-link parsing, hot-song discovery, category browsing, and batch downloads; imported collections preserve full provider playlist/album metadata.
 - Aligned the Flutter UI with `docs/ui-design.html`: refreshed light/dark design tokens (canvas, bordered cards, jade accents, buttons, inputs, navigation), sidebar playlist shortcuts with the local-first note, library welcome + vinyl feature strip + stat tiles + track table with gradient covers and direct favorite toggle, redesigned player bar and queue sheet, Discover search panel/source pills/result cards/playlist grid, toolbox safety cards, and a side-by-side assistant chat/settings layout with message faces and a compact composer.
 - Added shared design-system widgets (`GrooveArt`, `QilvCoverTile`, `QilvPageHeader`, `QilvSectionHeading`, `QilvNoteCard`, `QilvSourcePill`) and widget/theme tests; converted the library page to a sliver layout so large libraries scroll smoothly.
 
