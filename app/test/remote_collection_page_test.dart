@@ -68,4 +68,51 @@ void main() {
     expect(find.text('第二首歌'), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
   });
+
+  testWidgets('ranking opens in the shared full-screen collection detail', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final online = OnlineController(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: ChangeNotifierProvider<OnlineController>.value(
+          value: online,
+          child: const RemoteCollectionPage(
+            title: '飙升榜',
+            sourceId: 'netease',
+            topList: RemoteTopList(
+              id: 'top1',
+              name: '飙升榜',
+              source: 'netease',
+              updateFrequency: '每日更新',
+              trackCount: 1,
+              playCount: 9000,
+              description: '热度上升最快的歌曲。',
+            ),
+            initialTracks: [
+              RemoteTrack(
+                id: 'r1',
+                name: '榜单歌曲',
+                artist: '歌手',
+                album: '专辑',
+                source: 'netease',
+                duration: 200,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('榜单'), findsOneWidget);
+    expect(find.text('飙升榜'), findsOneWidget);
+    expect(find.text('每日更新'), findsOneWidget);
+    expect(find.text('榜单歌曲'), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+  });
 }

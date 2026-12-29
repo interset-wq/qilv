@@ -21,6 +21,7 @@ Future<void> openRemoteCollectionPage(
   required String sourceId,
   List<RemoteTrack>? tracks,
   RemotePlaylist? playlist,
+  RemoteTopList? topList,
   bool album = false,
 }) {
   return Navigator.of(context, rootNavigator: true).push<void>(
@@ -33,6 +34,7 @@ Future<void> openRemoteCollectionPage(
         sourceId: sourceId,
         initialTracks: tracks,
         playlist: playlist,
+        topList: topList,
         album: album,
       ),
       transitionsBuilder: (_, animation, _, child) {
@@ -54,6 +56,23 @@ Future<void> openRemoteCollectionPage(
   );
 }
 
+/// Opens a provider chart in the same full-screen detail page as playlists.
+Future<void> openRemoteTopList(
+  BuildContext context,
+  RemoteTopList topList, {
+  String? sourceId,
+}) {
+  final preferred = sourceId?.trim() ?? '';
+  final source = preferred.isNotEmpty ? preferred : topList.source;
+  if (source.isEmpty) return Future.value();
+  return openRemoteCollectionPage(
+    context,
+    title: topList.name.isEmpty ? '榜单' : topList.name,
+    sourceId: source,
+    topList: topList,
+  );
+}
+
 /// Full-screen playlist/album detail with an immersive blurred cover header,
 /// floating top bar, primary actions, and a clean track surface.
 class RemoteCollectionPage extends StatefulWidget {
@@ -63,6 +82,7 @@ class RemoteCollectionPage extends StatefulWidget {
     required this.sourceId,
     this.initialTracks,
     this.playlist,
+    this.topList,
     this.album = false,
   });
 
@@ -70,6 +90,7 @@ class RemoteCollectionPage extends StatefulWidget {
   final String sourceId;
   final List<RemoteTrack>? initialTracks;
   final RemotePlaylist? playlist;
+  final RemoteTopList? topList;
   final bool album;
 
   @override
@@ -93,7 +114,9 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
 
   Future<void> _load() async {
     final playlist = widget.playlist;
-    if (playlist == null || widget.sourceId.isEmpty) {
+    final topList = widget.topList;
+    final collectionId = topList?.id ?? playlist?.id ?? '';
+    if (collectionId.isEmpty || widget.sourceId.isEmpty) {
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -107,16 +130,23 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
     });
     final online = context.read<OnlineController>();
     try {
-      final songs = widget.album
+      final cookie = online.cookieFor(widget.sourceId);
+      final songs = topList != null
+          ? await online.api.sourceTopListSongs(
+              widget.sourceId,
+              topList.id,
+              cookie: cookie,
+            )
+          : widget.album
           ? await online.api.sourceAlbumSongs(
               widget.sourceId,
-              playlist.id,
-              cookie: online.cookieFor(widget.sourceId),
+              collectionId,
+              cookie: cookie,
             )
           : await online.api.sourcePlaylistSongs(
               widget.sourceId,
-              playlist.id,
-              cookie: online.cookieFor(widget.sourceId),
+              collectionId,
+              cookie: cookie,
             );
       if (!mounted) return;
       setState(() {
@@ -139,7 +169,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
   }
 
   Future<void> _refresh() async {
-    if (widget.playlist == null) return;
+    if (widget.playlist == null && widget.topList == null) return;
     await _load();
   }
 
@@ -150,20 +180,38 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
     final source = online.sourceById(widget.sourceId);
     final sourceName = source?.name ?? widget.sourceId;
     final playlist = widget.playlist;
+    final topList = widget.topList;
+    final ranking = topList != null;
+    final label = ranking ? '榜单' : (widget.album ? '专辑' : '歌单');
+    final icon = ranking
+        ? Icons.leaderboard_rounded
+        : (widget.album ? Icons.album_rounded : Icons.queue_music_rounded);
     final title = widget.title.trim().isEmpty
-        ? (widget.album ? '未命名专辑' : '未命名歌单')
+        ? (ranking ? '未命名榜单' : (widget.album ? '未命名专辑' : '未命名歌单'))
         : widget.title.trim();
     final creator = (playlist?.creator ?? '').trim();
-    final description = (playlist?.description ?? '').trim();
-    final seed = (playlist?.id ?? '').isNotEmpty ? playlist!.id : title;
-    final count = (playlist?.trackCount ?? 0) > 0
-        ? playlist!.trackCount
+    final description = (topList?.description ?? playlist?.description ?? '')
+        .trim();
+    final seed = ranking
+        ? (topList.id.isNotEmpty ? topList.id : title)
+        : ((playlist?.id ?? '').isNotEmpty ? playlist!.id : title);
+    final coverUrl = topList?.cover ?? playlist?.cover ?? '';
+    final coverSource = (topList?.source.isNotEmpty ?? false)
+        ? topList!.source
+        : ((playlist?.source.isNotEmpty ?? false)
+              ? playlist!.source
+              : widget.sourceId);
+    final count = (topList?.trackCount ?? playlist?.trackCount ?? 0) > 0
+        ? (topList?.trackCount ?? playlist!.trackCount)
         : _songs.length;
+    final playCount = topList?.playCount ?? playlist?.playCount ?? 0;
+    final updateFrequency = (topList?.updateFrequency ?? '').trim();
     final duration = _durationLabel(_songs);
     final tags = <String>[
+      if (ranking && updateFrequency.isNotEmpty) updateFrequency,
       if (count > 0) '$count 首',
       if (duration.isNotEmpty) duration,
-      if ((playlist?.playCount ?? 0) > 0) '播放 ${playlist!.playCount}',
+      if (playCount > 0) '播放 $playCount',
     ];
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final artSize = wide ? 154.0 : 128.0;
@@ -184,13 +232,9 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
           children: [
             _CollectionBackdrop(
               seed: seed,
-              coverUrl: playlist?.cover ?? '',
-              source: playlist?.source.isNotEmpty == true
-                  ? playlist!.source
-                  : widget.sourceId,
-              icon: widget.album
-                  ? Icons.album_rounded
-                  : Icons.queue_music_rounded,
+              coverUrl: coverUrl,
+              source: coverSource,
+              icon: icon,
             ),
             SafeArea(
               bottom: false,
@@ -200,7 +244,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                   child: Column(
                     children: [
                       _TopBar(
-                        label: widget.album ? '专辑' : '歌单',
+                        label: label,
                         onBack: () => Navigator.of(context).maybePop(),
                       ),
                       Expanded(
@@ -243,15 +287,9 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                             seed: seed,
                                             size: artSize,
                                             radius: 24,
-                                            coverUrl: playlist?.cover ?? '',
-                                            source:
-                                                playlist?.source.isNotEmpty ==
-                                                    true
-                                                ? playlist!.source
-                                                : widget.sourceId,
-                                            icon: widget.album
-                                                ? Icons.album_rounded
-                                                : Icons.queue_music_rounded,
+                                            coverUrl: coverUrl,
+                                            source: coverSource,
+                                            icon: icon,
                                           ),
                                         ),
                                         const SizedBox(width: 16),
@@ -277,13 +315,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                                       MainAxisSize.min,
                                                   children: [
                                                     QilvSourceLogo(
-                                                      source:
-                                                          playlist
-                                                                  ?.source
-                                                                  .isNotEmpty ==
-                                                              true
-                                                          ? playlist!.source
-                                                          : widget.sourceId,
+                                                      source: coverSource,
                                                       size: 14,
                                                       color: Colors.white
                                                           .withValues(
@@ -293,7 +325,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                                     const SizedBox(width: 5),
                                                     Flexible(
                                                       child: Text(
-                                                        '$sourceName · ${widget.album ? '专辑' : '歌单'}',
+                                                        '$sourceName · $label',
                                                         maxLines: 1,
                                                         overflow: TextOverflow
                                                             .ellipsis,
@@ -426,12 +458,14 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                     ),
                                     const SizedBox(height: 8),
                                     if (_loading)
-                                      const Padding(
-                                        padding: EdgeInsets.symmetric(
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
                                           vertical: 32,
                                         ),
                                         child: QilvLoadingView(
-                                          label: '正在读取歌单曲目…',
+                                          label: ranking
+                                              ? '正在读取榜单曲目…'
+                                              : '正在读取歌单曲目…',
                                         ),
                                       )
                                     else if (_error != null)
@@ -445,13 +479,15 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                         ),
                                       )
                                     else if (_songs.isEmpty)
-                                      const Padding(
-                                        padding: EdgeInsets.symmetric(
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
                                           vertical: 28,
                                         ),
                                         child: QilvEmptyState(
                                           icon: Icons.music_off_rounded,
-                                          title: '这个歌单没有可显示的曲目',
+                                          title: ranking
+                                              ? '这个榜单暂时没有曲目'
+                                              : '这个歌单没有可显示的曲目',
                                         ),
                                       )
                                     else
@@ -467,13 +503,55 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                             color: theme.dividerColor
                                                 .withValues(alpha: .55),
                                           ),
-                                        RemoteTrackRow(
-                                          track: _songs[i],
-                                          onTap: () => showRemoteTrackSheet(
-                                            context,
-                                            _songs[i],
+                                        if (ranking)
+                                          Row(
+                                            children: [
+                                              SizedBox(
+                                                width: 28,
+                                                child: Text(
+                                                  '${i + 1}',
+                                                  textAlign: TextAlign.center,
+                                                  style: theme.textTheme.titleMedium?.copyWith(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: i == 0
+                                                        ? theme
+                                                              .colorScheme
+                                                              .primary
+                                                        : (i < 3
+                                                              ? const Color(
+                                                                  0xFFC97E62,
+                                                                )
+                                                              : theme
+                                                                    .colorScheme
+                                                                    .onSurfaceVariant
+                                                                    .withValues(
+                                                                      alpha:
+                                                                          .68,
+                                                                    )),
+                                                  ),
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: RemoteTrackRow(
+                                                  track: _songs[i],
+                                                  onTap: () =>
+                                                      showRemoteTrackSheet(
+                                                        context,
+                                                        _songs[i],
+                                                      ),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        else
+                                          RemoteTrackRow(
+                                            track: _songs[i],
+                                            onTap: () => showRemoteTrackSheet(
+                                              context,
+                                              _songs[i],
+                                            ),
                                           ),
-                                        ),
                                       ],
                                   ],
                                 ),

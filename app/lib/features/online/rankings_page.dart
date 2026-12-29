@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -7,12 +5,11 @@ import '../../core/api_client.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import '../discover/online_dialogs.dart';
-import '../discover/remote_track_sheet.dart';
+import '../shared/cover_art.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
-import 'online_common.dart';
 import 'rankings_mobile.dart';
-import '../shared/cover_art.dart';
+import 'remote_collection_page.dart';
 
 class RankingsPage extends StatefulWidget {
   const RankingsPage({super.key});
@@ -24,15 +21,10 @@ class RankingsPage extends StatefulWidget {
 class _RankingsPageState extends State<RankingsPage> {
   String? _source;
   List<RemoteTopList> _topLists = const [];
-  RemoteTopList? _selected;
-  List<RemoteTrack> _songs = const [];
   bool _loadingLists = false;
-  bool _loadingSongs = false;
   String? _error;
-  String? _songsError;
   bool _initialized = false;
   int _listsRequest = 0;
-  int _songsRequest = 0;
 
   @override
   void didChangeDependencies() {
@@ -61,16 +53,11 @@ class _RankingsPageState extends State<RankingsPage> {
 
   Future<void> _selectSource(String sourceId) async {
     final request = ++_listsRequest;
-    _songsRequest++;
     setState(() {
       _source = sourceId;
       _loadingLists = true;
       _error = null;
       _topLists = const [];
-      _selected = null;
-      _songs = const [];
-      _songsError = null;
-      _loadingSongs = false;
     });
     final online = context.read<OnlineController>();
     try {
@@ -79,13 +66,7 @@ class _RankingsPageState extends State<RankingsPage> {
         cookie: online.cookieFor(sourceId),
       );
       if (!mounted || request != _listsRequest) return;
-      setState(() {
-        _topLists = lists;
-        _selected = lists.isNotEmpty ? lists.first : null;
-      });
-      if (lists.isNotEmpty) {
-        unawaited(_loadSongs(lists.first.id));
-      }
+      setState(() => _topLists = lists);
     } on ApiException catch (exception) {
       if (mounted && request == _listsRequest) {
         setState(() => _error = exception.friendlyMessage);
@@ -101,55 +82,17 @@ class _RankingsPageState extends State<RankingsPage> {
     }
   }
 
-  Future<void> _loadSongs(String listId) async {
-    final source = _source;
-    if (source == null) return;
-    final request = ++_songsRequest;
-    setState(() {
-      _loadingSongs = true;
-      _songsError = null;
-    });
-    final online = context.read<OnlineController>();
-    try {
-      final songs = await online.api.sourceTopListSongs(
-        source,
-        listId,
-        cookie: online.cookieFor(source),
-      );
-      if (!mounted || request != _songsRequest) return;
-      setState(() => _songs = songs);
-    } on ApiException catch (exception) {
-      if (mounted && request == _songsRequest) {
-        setState(() => _songsError = exception.friendlyMessage);
-      }
-    } catch (exception) {
-      if (mounted && request == _songsRequest) {
-        setState(() => _songsError = '$exception');
-      }
-    } finally {
-      if (mounted && request == _songsRequest) {
-        setState(() => _loadingSongs = false);
-      }
-    }
-  }
-
-  void _selectList(RemoteTopList list) {
-    if (_selected?.id == list.id) return;
-    setState(() {
-      _selected = list;
-      _songs = const [];
-    });
-    _loadSongs(list.id);
-  }
-
   Future<void> _refresh(OnlineController online) async {
     if (_source != null) {
-      _initialized = true;
       await _selectSource(_source!);
       return;
     }
     final source = _firstRankingSource(online.sources);
     if (source != null) await _selectSource(source);
+  }
+
+  void _openList(RemoteTopList item) {
+    openRemoteTopList(context, item, sourceId: _source);
   }
 
   @override
@@ -167,21 +110,13 @@ class _RankingsPageState extends State<RankingsPage> {
         sources: rankingSources,
         selectedSource: _source,
         topLists: _topLists,
-        selectedList: _selected,
-        songs: _songs,
         loadingLists: _loadingLists,
-        loadingSongs: _loadingSongs,
         error: _error,
-        songsError: _songsError,
         enabled: enabled,
         onEnable: () => showOnlineConsentDialog(context, online),
         onSelectSource: _selectSource,
         onRefresh: () => _refresh(online),
-        onSelectList: _selectList,
-        onRetrySongs: () {
-          final list = _selected;
-          if (list != null) _loadSongs(list.id);
-        },
+        onOpenList: _openList,
       );
     }
     return ListView(
@@ -195,7 +130,7 @@ class _RankingsPageState extends State<RankingsPage> {
         QilvPageHeader(
           eyebrow: '不必先想好要搜什么',
           title: '榜单与热歌',
-          subtitle: '榜单按音源分别呈现。一个来源暂时不可用，不会影响其他来源或你的本地曲库。',
+          subtitle: '榜单按音源分别呈现；点击任意榜单进入与歌单一致的全屏详情页，查看完整曲目并播放、入队、导入或下载。',
           trailing: OutlinedButton.icon(
             onPressed: _loadingLists || !enabled
                 ? null
@@ -269,42 +204,20 @@ class _RankingsPageState extends State<RankingsPage> {
         else if (_topLists.isNotEmpty)
           LayoutBuilder(
             builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 850;
-              final listPanel = QilvPanel(
-                padding: const EdgeInsets.all(7),
-                radius: 16,
-                child: wide
-                    ? Column(
-                        children: [
-                          for (final item in _topLists)
-                            _rankChoice(context, item),
-                        ],
-                      )
-                    : SizedBox(
-                        height: 68,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _topLists.length,
-                          separatorBuilder: (_, _) => const SizedBox(width: 6),
-                          itemBuilder: (_, index) => SizedBox(
-                            width: 220,
-                            child: _rankChoice(context, _topLists[index]),
-                          ),
-                        ),
-                      ),
-              );
-              final detail = _detailPanel(context, compact);
-              if (!wide) {
-                return Column(
-                  children: [listPanel, const SizedBox(height: 12), detail],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              final cols = constraints.maxWidth >= 860 ? 3 : 2;
+              final cardWidth = (constraints.maxWidth - (cols - 1) * 10) / cols;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
                 children: [
-                  SizedBox(width: 240, child: listPanel),
-                  const SizedBox(width: 15),
-                  Expanded(child: detail),
+                  for (final item in _topLists)
+                    SizedBox(
+                      width: cardWidth,
+                      child: _DesktopChartCard(
+                        item: item,
+                        onTap: () => _openList(item),
+                      ),
+                    ),
                 ],
               );
             },
@@ -318,108 +231,50 @@ class _RankingsPageState extends State<RankingsPage> {
         const SizedBox(height: 13),
         const SourceNotice(
           label: '来源与排序',
-          text: '曲目顺序和榜单说明来自所选音源。点击“播放榜单”后按当前来源能力逐首处理；不可播放的曲目会显示原因，不静默切换或降级。',
+          text: '曲目顺序和榜单说明来自所选音源。进入榜单详情后可按当前来源能力播放、入队、导入或下载；不可播放的曲目会显示原因，不静默切换或降级。',
         ),
       ],
     );
   }
+}
 
-  Widget _rankChoice(BuildContext context, RemoteTopList item) {
+class _DesktopChartCard extends StatelessWidget {
+  const _DesktopChartCard({required this.item, required this.onTap});
+
+  final RemoteTopList item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final active = _selected?.id == item.id;
     final sourceName =
         context.read<OnlineController>().sourceById(item.source)?.name ??
         item.source;
-    final subtitle = [
+    final meta = [
       sourceName,
       if (item.updateFrequency.isNotEmpty) item.updateFrequency,
       if (item.trackCount > 0) '${item.trackCount} 首',
-    ].join(' · ');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 3),
+    ].where((value) => value.isNotEmpty).join(' · ');
+    final description = item.description.trim();
+    return QilvPanel(
+      padding: EdgeInsets.zero,
+      radius: 16,
       child: Material(
-        color: active ? theme.colorScheme.primaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(11),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(11),
-          onTap: () => _selectList(item),
+          onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            padding: const EdgeInsets.all(12),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _RankCover(
                   label: item.name,
                   source: item.cover,
                   sourceId: item.source,
-                  size: 38,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: active
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _detailPanel(BuildContext context, bool compact) {
-    final theme = Theme.of(context);
-    final list = _selected;
-    if (list == null) {
-      return const SizedBox.shrink();
-    }
-    final sourceName =
-        context.read<OnlineController>().sourceById(list.source)?.name ??
-        list.source;
-    final meta = [
-      sourceName,
-      if (list.updateFrequency.isNotEmpty) list.updateFrequency,
-      if (_songs.isNotEmpty) '${_songs.length} 首',
-      if (list.description.isNotEmpty) list.description,
-    ].join(' · ');
-    return QilvPanel(
-      padding: EdgeInsets.zero,
-      radius: 16,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(14, 12, 12, 12),
-            child: Row(
-              children: [
-                _RankCover(
-                  label: list.name,
-                  source: list.cover,
-                  sourceId: list.source,
-                  size: 46,
+                  size: 58,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -427,138 +282,56 @@ class _RankingsPageState extends State<RankingsPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        list.name,
+                        item.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontSize: 17,
-                          letterSpacing: -.3,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        meta,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 10.5,
+                      if (meta.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          meta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 10.5,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
+                      ],
+                      if (description.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 11,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: _songs.isEmpty || _loadingSongs
-                      ? null
-                      : () => playRemoteTracks(context, _songs),
-                  style: FilledButton.styleFrom(
-                    minimumSize: Size(0, compact ? 38 : 38),
-                    padding: const EdgeInsets.symmetric(horizontal: 11),
+                const SizedBox(width: 4),
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: theme.colorScheme.onSurfaceVariant.withValues(
+                      alpha: .7,
+                    ),
                   ),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                  label: const Text('播放榜单'),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1),
-          if (_loadingSongs)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 28),
-              child: QilvLoadingView(label: '正在读取榜单曲目…'),
-            )
-          else if (_songsError != null)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: QilvErrorBanner(
-                message: _songsError!,
-                onRetry: () => _loadSongs(list.id),
-              ),
-            )
-          else if (_songs.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: QilvEmptyState(
-                icon: Icons.music_off_rounded,
-                title: '这个榜单暂时没有曲目',
-              ),
-            )
-          else
-            for (var index = 0; index < _songs.length; index++)
-              _rankSongRow(context, _songs[index], index),
-        ],
-      ),
-    );
-  }
-
-  Widget _rankSongRow(BuildContext context, RemoteTrack track, int index) {
-    final theme = Theme.of(context);
-    final subtitle = [
-      track.artist,
-      track.album,
-    ].where((value) => value.isNotEmpty).join(' · ');
-    return InkWell(
-      onTap: () => showRemoteTrackSheet(context, track),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 24,
-              child: Text(
-                (index + 1).toString().padLeft(2, '0'),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 12,
-                  color: index < 2
-                      ? const Color(0xFFBD796E)
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    track.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 10),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (track.isVip)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Text(
-                  'VIP',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 9,
-                    color: theme.colorScheme.tertiary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            Icon(
-              Icons.more_horiz_rounded,
-              size: 18,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ],
         ),
       ),
     );

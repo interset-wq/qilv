@@ -1,50 +1,37 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart';
-import '../discover/remote_track_sheet.dart';
-import '../shared/mobile_ui.dart';
+import '../shared/cover_art.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
-import 'online_common.dart';
-import '../shared/cover_art.dart';
 
-/// Mobile rankings screen: source pills, horizontal chart cards, a compact
-/// chart header, and a clean ranked song list without desktop panels.
+/// Mobile rankings catalog: source pills and chart cards that open the same
+/// full-screen detail page used by playlists.
 class MobileRankingsView extends StatelessWidget {
   const MobileRankingsView({
     super.key,
     required this.sources,
     required this.selectedSource,
     required this.topLists,
-    required this.selectedList,
-    required this.songs,
     required this.loadingLists,
-    required this.loadingSongs,
     required this.error,
-    required this.songsError,
     required this.enabled,
     required this.onEnable,
     required this.onSelectSource,
     required this.onRefresh,
-    required this.onSelectList,
-    required this.onRetrySongs,
+    required this.onOpenList,
   });
 
   final List<MusicSource> sources;
   final String? selectedSource;
   final List<RemoteTopList> topLists;
-  final RemoteTopList? selectedList;
-  final List<RemoteTrack> songs;
   final bool loadingLists;
-  final bool loadingSongs;
   final String? error;
-  final String? songsError;
   final bool enabled;
   final VoidCallback onEnable;
   final ValueChanged<String> onSelectSource;
   final Future<void> Function() onRefresh;
-  final ValueChanged<RemoteTopList> onSelectList;
-  final VoidCallback onRetrySongs;
+  final ValueChanged<RemoteTopList> onOpenList;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +100,7 @@ class MobileRankingsView extends StatelessWidget {
             )
           else if (topLists.isNotEmpty) ...[
             SizedBox(
-              height: 124,
+              height: 132,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
@@ -121,44 +108,18 @@ class MobileRankingsView extends StatelessWidget {
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (_, index) {
                   final item = topLists[index];
-                  return _ChartCard(
-                    item: item,
-                    selected: selectedList?.id == item.id,
-                    onTap: () => onSelectList(item),
-                  );
+                  return _ChartCard(item: item, onTap: () => onOpenList(item));
                 },
               ),
             ),
-            if (selectedList != null) ...[
-              const SizedBox(height: 16),
-              _ChartHeader(
-                list: selectedList!,
-                loading: loadingSongs,
-                songCount: songs.length,
-                onPlay: songs.isEmpty || loadingSongs
-                    ? null
-                    : () => playRemoteTracks(context, songs),
+            const SizedBox(height: 12),
+            Text(
+              '点击榜单进入详情页，查看完整曲目并播放、入队、导入或下载。',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11,
+                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: .8),
               ),
-              const SizedBox(height: 10),
-              if (loadingSongs)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 32),
-                  child: QilvLoadingView(label: '正在读取榜单曲目…'),
-                )
-              else if (songsError != null)
-                QilvErrorBanner(message: songsError!, onRetry: onRetrySongs)
-              else if (songs.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: QilvEmptyState(
-                    icon: Icons.music_off_rounded,
-                    title: '这个榜单暂时没有曲目',
-                  ),
-                )
-              else
-                for (var index = 0; index < songs.length; index++)
-                  _RankSongRow(song: songs[index], index: index),
-            ],
+            ),
           ] else if (selectedSource != null && !loadingLists)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
@@ -184,22 +145,19 @@ class MobileRankingsView extends StatelessWidget {
 }
 
 class _ChartCard extends StatelessWidget {
-  const _ChartCard({
-    required this.item,
-    required this.selected,
-    required this.onTap,
-  });
+  const _ChartCard({required this.item, required this.onTap});
 
   final RemoteTopList item;
-  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final meta = [
+      if (item.updateFrequency.isNotEmpty) item.updateFrequency,
+      if (item.trackCount > 0) '${item.trackCount} 首',
+    ].join(' · ');
     return Semantics(
       button: true,
-      selected: selected,
       label: item.name,
       child: ExcludeSemantics(
         child: SizedBox(
@@ -212,12 +170,6 @@ class _ChartCard extends StatelessWidget {
               child: Ink(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: selected
-                        ? theme.colorScheme.primary
-                        : Colors.transparent,
-                    width: 2,
-                  ),
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -272,10 +224,10 @@ class _ChartCard extends StatelessWidget {
                               height: 1.25,
                             ),
                           ),
-                          if (item.updateFrequency.isNotEmpty) ...[
+                          if (meta.isNotEmpty) ...[
                             const SizedBox(height: 3),
                             Text(
-                              item.updateFrequency,
+                              meta,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -296,295 +248,10 @@ class _ChartCard extends StatelessWidget {
                         color: Colors.white70,
                       ),
                     ),
-                    if (selected)
-                      Positioned(
-                        right: 8,
-                        top: 8,
-                        child: Container(
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.check_rounded,
-                            size: 15,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ChartHeader extends StatelessWidget {
-  const _ChartHeader({
-    required this.list,
-    required this.loading,
-    required this.songCount,
-    required this.onPlay,
-  });
-
-  final RemoteTopList list;
-  final bool loading;
-  final int songCount;
-  final VoidCallback? onPlay;
-
-  @override
-  Widget build(BuildContext context) {
-    final meta = [
-      if (list.updateFrequency.isNotEmpty) list.updateFrequency,
-      if (songCount > 0 && !loading) '$songCount 首',
-    ].join(' · ');
-    final description = list.description.trim();
-    return QilvMobileCard(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF1D323D), Color(0xFF172732), Color(0xFF24423F)],
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          _ChartCover(
-            label: list.name,
-            cover: list.cover,
-            source: list.source,
-            size: 76,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  list.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.3,
-                    height: 1.22,
-                  ),
-                ),
-                if (meta.isNotEmpty) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    meta,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .68),
-                      fontSize: 11.5,
-                    ),
-                  ),
-                ],
-                if (description.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .62),
-                      fontSize: 11,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Semantics(
-            button: true,
-            label: '播放榜单',
-            child: IconButton.filled(
-              tooltip: '播放榜单',
-              onPressed: onPlay,
-              style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFF54B5A1),
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: Colors.white.withValues(alpha: .12),
-                fixedSize: const Size.square(48),
-              ),
-              icon: const Icon(Icons.play_arrow_rounded, size: 28),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChartCover extends StatelessWidget {
-  const _ChartCover({
-    required this.label,
-    required this.cover,
-    this.source = '',
-    this.size = 76,
-  });
-
-  final String label;
-  final String cover;
-  final String source;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    if (cover.isNotEmpty) {
-      return QilvCoverArt(
-        seed: label,
-        size: size,
-        radius: size * .22,
-        coverUrl: cover,
-        source: source,
-        icon: Icons.leaderboard_rounded,
-      );
-    }
-    return _fallback();
-  }
-
-  Widget _fallback() {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * .22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFD9AF77), Color(0xFF566D68), Color(0xFF283A43)],
-        ),
-      ),
-      child: Text(
-        label.trim().isEmpty ? '榜' : label.trim().substring(0, 1),
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: size * .34,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    );
-  }
-}
-
-class _RankSongRow extends StatelessWidget {
-  const _RankSongRow({required this.song, required this.index});
-
-  final RemoteTrack song;
-  final int index;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final seed = song.id.isNotEmpty ? song.id : song.name;
-    final subtitle = [
-      song.artist,
-      song.album,
-    ].where((value) => value.isNotEmpty).join(' · ');
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => showRemoteTrackSheet(context, song),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 28,
-                child: Text(
-                  '${index + 1}',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: index == 0
-                        ? theme.colorScheme.primary
-                        : (index < 3
-                              ? const Color(0xFFC97E62)
-                              : theme.colorScheme.onSurfaceVariant.withValues(
-                                  alpha: .68,
-                                )),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              QilvCoverArt(
-                seed: seed,
-                size: 46,
-                radius: 12,
-                coverUrl: song.cover,
-                source: song.source,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      song.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        height: 1.25,
-                      ),
-                    ),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (song.isVip)
-                Container(
-                  margin: const EdgeInsets.only(left: 6),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.tertiaryContainer,
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  child: Text(
-                    'VIP',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.onTertiaryContainer,
-                    ),
-                  ),
-                ),
-              const SizedBox(width: 2),
-              Icon(
-                Icons.more_horiz_rounded,
-                size: 20,
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: .7),
-              ),
-            ],
           ),
         ),
       ),
