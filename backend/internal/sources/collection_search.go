@@ -62,6 +62,9 @@ func collectionCapability(capability Capability, kind string) bool {
 }
 
 func (s *Service) searchCollectionSource(ctx context.Context, source Source, kind, query, cookie string) ([]model.Playlist, error) {
+	sourceCtx, cancel := context.WithTimeout(ctx, sourceSearchTimeout)
+	defer cancel()
+	ctx = sourceCtx
 	if kind == CollectionKindAlbum {
 		if provider, ok := source.Provider.(AlbumSearchProvider); ok {
 			rt, err := s.beginSourceCall(ctx, source.ID)
@@ -190,7 +193,7 @@ func (s *Service) SearchCollections(ctx context.Context, kind, query string, sel
 		close(responses)
 	}()
 
-	timer := time.NewTimer(18 * time.Second)
+	timer := time.NewTimer(searchTotalTimeout)
 	defer timer.Stop()
 	remaining := len(tasks)
 	finished := false

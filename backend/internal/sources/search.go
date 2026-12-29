@@ -12,6 +12,13 @@ import (
 
 type SearchFunc func(string) ([]model.Song, error)
 
+const (
+	// sourceSearchTimeout bounds one provider search so a stalled upstream
+	// cannot hold the whole cross-source response for the full request budget.
+	sourceSearchTimeout = 5 * time.Second
+	searchTotalTimeout  = 6 * time.Second
+)
+
 type Source struct {
 	ID            string      `json:"id"`
 	Name          string      `json:"name"`
@@ -146,11 +153,13 @@ func (s *Service) searchSource(ctx context.Context, source Source, query, cookie
 	if source.Provider == nil {
 		return nil, ErrUnsupported
 	}
-	rt, err := s.beginSourceCall(ctx, source.ID)
+	sourceCtx, cancel := context.WithTimeout(ctx, sourceSearchTimeout)
+	defer cancel()
+	rt, err := s.beginSourceCall(sourceCtx, source.ID)
 	if err != nil {
 		return nil, err
 	}
-	songs, err := runWithContext(ctx, func() ([]model.Song, error) {
+	songs, err := runWithContext(sourceCtx, func() ([]model.Song, error) {
 		return source.Provider.Search(query, cookie)
 	})
 	rt.end()
@@ -214,7 +223,7 @@ func (s *Service) SearchWithCredentials(ctx context.Context, query string, selec
 		close(responses)
 	}()
 
-	timer := time.NewTimer(18 * time.Second)
+	timer := time.NewTimer(searchTotalTimeout)
 	defer timer.Stop()
 	remaining := len(requested)
 	finished := false

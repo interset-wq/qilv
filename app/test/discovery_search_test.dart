@@ -282,4 +282,47 @@ void main() {
     );
     expect(extractSourceLink('只是普通搜索'), isNull);
   });
+
+  test('preview-only sources are opt-in by default', () async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == '/api/v1/sources') {
+        return http.Response(
+          jsonEncode({
+            'sources': [
+              {
+                'id': 'netease',
+                'name': '网易云音乐',
+                'search': true,
+                'capabilities': {
+                  'id': 'netease',
+                  'name': '网易云音乐',
+                  'search': true,
+                },
+              },
+              {
+                'id': 'spotify',
+                'name': 'Spotify',
+                'search': true,
+                'capabilities': {
+                  'id': 'spotify',
+                  'name': 'Spotify',
+                  'search': true,
+                  'previewOnly': true,
+                },
+              },
+            ],
+            'online': {'enabled': true, 'acceptedAt': 'now', 'notice': 'n'},
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response('not found', 404);
+    });
+    final controller = DiscoveryController(
+      ApiClient(baseUrl: 'http://test.local', token: 'token', client: client),
+    );
+    await controller.load();
+    expect(controller.selectedSourceIds, {'netease'});
+  });
 }

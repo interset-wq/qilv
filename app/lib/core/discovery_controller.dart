@@ -67,7 +67,15 @@ class DiscoveryController extends ChangeNotifier {
   Future<void> load() async {
     try {
       sources = await _api.sources();
-      selectedSourceIds.addAll(sources.map((source) => source.id));
+      selectedSourceIds.clear();
+      // Preview-only providers are slower and frequently unavailable, so keep
+      // them opt-in instead of making every cross-source search wait for them.
+      final defaults = sources
+          .where((source) => source.capabilities?.previewOnly != true)
+          .map((source) => source.id);
+      selectedSourceIds.addAll(
+        defaults.isEmpty ? sources.map((source) => source.id) : defaults,
+      );
       error = null;
     } on ApiException catch (exception) {
       error = exception.message;
