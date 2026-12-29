@@ -9,6 +9,7 @@ import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../shared/state_views.dart';
+import '../shell/shell_navigation.dart';
 import 'library_mobile.dart';
 import 'library_overview.dart';
 import 'track_row.dart';
@@ -121,10 +122,11 @@ class _LibraryPageState extends State<LibraryPage> {
         final topPadding = narrow ? 18.0 : 26.0;
         final contentWidth = width - (hasSidebar ? 228 : 0) - horizontal * 2;
         if (narrow) {
+          final shell = ShellScope.of(context);
           return MobileLibraryView(
             library: library,
+            section: shell.librarySection,
             search: _search,
-            showFavorites: _showFavorites,
             playlistId: _playlistId,
             playlistRequest: _playlistRequest,
             onScan: () => _scan(context, library),

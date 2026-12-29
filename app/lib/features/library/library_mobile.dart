@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/state_views.dart';
+import '../shell/shell_navigation.dart';
 import 'track_row.dart';
 
 typedef MobileLibraryFilterCallback = void Function({
@@ -14,14 +15,13 @@ typedef MobileLibraryFilterCallback = void Function({
   int? playlistId,
 });
 
-/// Mobile-first library: quick-access tiles, pill filters, and a clean track
-/// list, replacing the desktop welcome/feature strip on phones.
+/// Mobile-first library with top-level Song, Playlist, and Favorite sections.
 class MobileLibraryView extends StatelessWidget {
   const MobileLibraryView({
     super.key,
     required this.library,
+    required this.section,
     required this.search,
-    required this.showFavorites,
     required this.playlistId,
     required this.playlistRequest,
     required this.onScan,
@@ -33,8 +33,8 @@ class MobileLibraryView extends StatelessWidget {
   });
 
   final LibraryController library;
+  final LibrarySection section;
   final TextEditingController search;
-  final bool showFavorites;
   final int? playlistId;
   final Future<List<LocalTrack>>? playlistRequest;
   final VoidCallback onScan;
@@ -45,39 +45,30 @@ class MobileLibraryView extends StatelessWidget {
   final VoidCallback onRetryPlaylist;
 
   static const _playlistColors = [
-    [Color(0xFF546A78), Color(0xFF2E3E4A)],
-    [Color(0xFF7C6B84), Color(0xFF473C53)],
-    [Color(0xFF6F857B), Color(0xFF354943)],
-    [Color(0xFF9A8062), Color(0xFF574535)],
+    [Color(0xFF2E8677), Color(0xFF1F5D55)],
+    [Color(0xFFB87A66), Color(0xFF7C4C44)],
+    [Color(0xFF5D7890), Color(0xFF3C556C)],
+    [Color(0xFF8D7A9E), Color(0xFF594967)],
+    [Color(0xFFA98A5F), Color(0xFF705A3C)],
   ];
 
   @override
   Widget build(BuildContext context) {
-    final tracks = showFavorites ? library.favorites : library.tracks;
-    final selectedPlaylist = playlistId == null
-        ? null
-        : library.playlists
-              .where((playlist) => playlist.id == playlistId)
-              .firstOrNull;
-    final filterLabels = <String>[
-      '全部',
-      '收藏',
-      ...library.playlists.map((playlist) => playlist.name),
-    ];
-    var filterIndex = showFavorites ? 1 : 0;
-    if (!showFavorites && playlistId != null) {
-      final playlistIndex = library.playlists.indexWhere(
-        (playlist) => playlist.id == playlistId,
-      );
-      if (playlistIndex >= 0) filterIndex = playlistIndex + 2;
-    }
+    return switch (section) {
+      LibrarySection.songs => _songsView(context),
+      LibrarySection.playlists => _playlistsView(context),
+      LibrarySection.favorites => _favoritesView(context),
+    };
+  }
+
+  Widget _songsView(BuildContext context) {
+    final tracks = library.tracks;
     final pristineEmpty =
         !library.loading &&
-        playlistId == null &&
         library.roots.isEmpty &&
         library.playlists.isEmpty &&
         library.query.trim().isEmpty &&
-        library.tracks.isEmpty;
+        tracks.isEmpty;
     if (pristineEmpty) {
       return CustomScrollView(
         slivers: [
@@ -101,37 +92,19 @@ class MobileLibraryView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _searchField(context),
-                const SizedBox(height: 10),
-                QilvElasticTabs(
-                  labels: filterLabels,
-                  selectedIndex: filterIndex,
-                  expand: filterLabels.length <= 4,
-                  height: 42,
-                  onSelected: (index) {
-                    if (index == 0) {
-                      onFilterSelected(favorites: false, playlistId: null);
-                    } else if (index == 1) {
-                      onFilterSelected(favorites: true, playlistId: null);
-                    } else {
-                      final playlist = library.playlists[index - 2];
-                      onFilterSelected(
-                        favorites: false,
-                        playlistId: playlist.id,
-                      );
-                    }
-                  },
-                ),
-                const SizedBox(height: 10),
-                _StatusLine(library: library),
                 const SizedBox(height: 12),
-                _QuickAccessGrid(
-                  library: library,
-                  onSelectAll: () =>
-                      onFilterSelected(favorites: false, playlistId: null),
-                  onSelectFavorites: () =>
-                      onFilterSelected(favorites: true, playlistId: null),
-                  onOpenPlaylists: () => _openPlaylists(context),
-                  onOpenActions: () => _openActions(context),
+                Row(
+                  children: [
+                    Expanded(child: _StatusLine(library: library)),
+                    const SizedBox(width: 8),
+                    QilvMobileIconButton(
+                      icon: Icons.add_rounded,
+                      tooltip: '添加音乐',
+                      filled: true,
+                      size: 38,
+                      onPressed: () => _openActions(context),
+                    ),
+                  ],
                 ),
                 if (library.scanning) ...[
                   const SizedBox(height: 10),
@@ -142,9 +115,11 @@ class MobileLibraryView extends StatelessWidget {
                 ],
                 const SizedBox(height: 14),
                 _ListHeader(
-                  title: _listTitle(selectedPlaylist),
-                  meta: _listMeta(tracks),
-                  showPlay: tracks.isNotEmpty && playlistId == null,
+                  title: library.query.trim().isNotEmpty ? '搜索结果' : '全部歌曲',
+                  meta: library.query.trim().isNotEmpty
+                      ? '${tracks.length} 首匹配'
+                      : '${tracks.length} 首歌曲',
+                  showPlay: tracks.isNotEmpty,
                   onPlayAll: () => _playAll(context, tracks, shuffle: false),
                   onShuffle: () => _playAll(context, tracks, shuffle: true),
                 ),
@@ -161,23 +136,244 @@ class MobileLibraryView extends StatelessWidget {
             ),
           ),
         ),
-        _contentSliver(context, tracks),
+        _trackContentSliver(context, tracks, _songsEmpty(context)),
         const SliverToBoxAdapter(child: SizedBox(height: 20)),
       ],
     );
   }
 
-  String _listTitle(PlaylistInfo? selectedPlaylist) {
-    if (library.query.trim().isNotEmpty) return '搜索结果';
-    if (selectedPlaylist != null) return selectedPlaylist.name;
-    if (showFavorites) return '我的收藏';
-    return '全部歌曲';
+  Widget _songsEmpty(BuildContext context) {
+    if (library.query.trim().isNotEmpty) {
+      return QilvEmptyState(
+        icon: Icons.search_off_rounded,
+        title: '没有找到「${library.query.trim()}」',
+        message: '换个关键词试试，或清空搜索查看全部曲目。',
+        action: TextButton.icon(
+          onPressed: () {
+            search.clear();
+            library.setQuery('');
+          },
+          icon: const Icon(Icons.close_rounded, size: 18),
+          label: const Text('清空搜索'),
+        ),
+      );
+    }
+    return QilvEmptyState(
+      icon: Icons.album_rounded,
+      title: '曲库中暂时没有可显示的曲目',
+      message: '重新扫描音乐文件夹，或添加一个新的文件夹。',
+      action: FilledButton.icon(
+        onPressed: onAddFolder,
+        icon: const Icon(Icons.folder_open_rounded, size: 18),
+        label: const Text('添加音乐文件夹'),
+      ),
+    );
   }
 
-  String _listMeta(List<LocalTrack> tracks) {
-    if (library.query.trim().isNotEmpty) return '${tracks.length} 首匹配';
-    if (playlistId != null) return '本地歌单 · ${tracks.length} 首';
-    return '${tracks.length} 首歌曲';
+  Widget _playlistsView(BuildContext context) {
+    if (playlistId != null) return _playlistDetail(context, playlistId!);
+    final playlists = library.playlists;
+    final theme = Theme.of(context);
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+          sliver: SliverToBoxAdapter(
+            child: QilvMobileSectionTitle(
+              title: '我的歌单',
+              subtitle: playlists.isEmpty
+                  ? '整理你的本地曲目'
+                  : '${playlists.length} 个本地歌单',
+              actionLabel: '新建',
+              actionIcon: Icons.add_rounded,
+              onAction: onCreatePlaylist,
+            ),
+          ),
+        ),
+        if (playlists.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: QilvEmptyState(
+              icon: Icons.queue_music_rounded,
+              title: '还没有歌单',
+              message: '新建一个歌单，把喜欢的本地曲目整理到一起。',
+              action: FilledButton.icon(
+                onPressed: onCreatePlaylist,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('新建歌单'),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: .78,
+              ),
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final playlist = playlists[index];
+                return _PlaylistCard(
+                  playlist: playlist,
+                  colors: _playlistColors[index % _playlistColors.length],
+                  onTap: () => onFilterSelected(
+                    favorites: false,
+                    playlistId: playlist.id,
+                  ),
+                );
+              }, childCount: playlists.length),
+            ),
+          ),
+        if (playlists.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+              child: Text(
+                '歌单只保存本地曲目的引用，不会移动或复制音乐文件。',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 11.5,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _playlistDetail(BuildContext context, int id) {
+    final playlist = library.playlists
+        .where((item) => item.id == id)
+        .firstOrNull;
+    return FutureBuilder<List<LocalTrack>>(
+      future: playlistRequest,
+      builder: (context, snapshot) {
+        final tracks = snapshot.data ?? const <LocalTrack>[];
+        final loading = snapshot.connectionState != ConnectionState.done;
+        final error = snapshot.hasError ? snapshot.error : null;
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        QilvMobileIconButton(
+                          icon: Icons.chevron_left_rounded,
+                          tooltip: '返回歌单',
+                          size: 40,
+                          onPressed: () => onFilterSelected(
+                            favorites: false,
+                            playlistId: null,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _ListHeader(
+                            title: playlist?.name ?? '歌单',
+                            meta: loading
+                                ? '正在打开歌单…'
+                                : '本地歌单 · ${tracks.length} 首',
+                            showPlay: tracks.isNotEmpty,
+                            onPlayAll: () =>
+                                _playAll(context, tracks, shuffle: false),
+                            onShuffle: () =>
+                                _playAll(context, tracks, shuffle: true),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: QilvErrorBanner(
+                          message: '无法打开歌单：$error',
+                          onRetry: onRetryPlaylist,
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
+              ),
+            ),
+            if (loading)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: QilvLoadingView(label: '正在打开歌单…'),
+              )
+            else if (error == null && tracks.isEmpty)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: QilvEmptyState(
+                  icon: Icons.queue_music_rounded,
+                  title: '这个歌单还是空的',
+                  message: '在曲目菜单中选择「加入歌单」，歌曲会出现在这里。',
+                ),
+              )
+            else if (error == null)
+              _trackSliver(context, tracks),
+            const SliverToBoxAdapter(child: SizedBox(height: 20)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _favoritesView(BuildContext context) {
+    final favorites = library.favorites;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _ListHeader(
+                  title: '我的收藏',
+                  meta: '${favorites.length} 首歌曲',
+                  showPlay: favorites.isNotEmpty,
+                  onPlayAll: () => _playAll(context, favorites, shuffle: false),
+                  onShuffle: () => _playAll(context, favorites, shuffle: true),
+                ),
+                if (library.error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: QilvErrorBanner(
+                      message: library.error!,
+                      onRetry: library.load,
+                    ),
+                  ),
+                const SizedBox(height: 4),
+              ],
+            ),
+          ),
+        ),
+        if (library.loading)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: QilvLoadingView(label: '正在读取本地曲库…'),
+          )
+        else if (favorites.isEmpty)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: QilvEmptyState(
+              icon: Icons.favorite_border_rounded,
+              title: '还没有收藏歌曲',
+              message: '点击曲目右侧的爱心，把喜欢的歌收进来。',
+            ),
+          )
+        else
+          _trackSliver(context, favorites),
+        const SliverToBoxAdapter(child: SizedBox(height: 20)),
+      ],
+    );
   }
 
   Widget _searchField(BuildContext context) {
@@ -189,90 +385,18 @@ class MobileLibraryView extends StatelessWidget {
     );
   }
 
-  Widget _contentSliver(BuildContext context, List<LocalTrack> tracks) {
+  Widget _trackContentSliver(
+    BuildContext context,
+    List<LocalTrack> tracks,
+    Widget empty,
+  ) {
     if (library.loading) {
       return const SliverFillRemaining(
         hasScrollBody: false,
         child: QilvLoadingView(label: '正在读取本地曲库…'),
       );
     }
-    if (playlistId != null) {
-      final request = playlistRequest;
-      if (request == null) {
-        return const SliverFillRemaining(
-          hasScrollBody: false,
-          child: QilvLoadingView(label: '正在打开歌单…'),
-        );
-      }
-      return SliverToBoxAdapter(
-        child: FutureBuilder<List<LocalTrack>>(
-          future: request,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 30),
-                child: QilvLoadingView(label: '正在打开歌单…'),
-              );
-            }
-            if (snapshot.hasError) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: QilvErrorBanner(
-                  message: '无法打开歌单：${snapshot.error}',
-                  onRetry: onRetryPlaylist,
-                ),
-              );
-            }
-            final items = snapshot.data ?? const <LocalTrack>[];
-            if (items.isEmpty) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 26),
-                child: QilvEmptyState(
-                  icon: Icons.queue_music_rounded,
-                  title: '这个歌单还是空的',
-                  message: '在曲目菜单中选择「加入歌单」，歌曲会出现在这里。',
-                ),
-              );
-            }
-            return _trackSliver(context, items);
-          },
-        ),
-      );
-    }
     if (tracks.isEmpty) {
-      final Widget empty;
-      if (library.query.trim().isNotEmpty) {
-        empty = QilvEmptyState(
-          icon: Icons.search_off_rounded,
-          title: '没有找到「${library.query.trim()}」',
-          message: '换个关键词试试，或清空搜索查看全部曲目。',
-          action: TextButton.icon(
-            onPressed: () {
-              search.clear();
-              library.setQuery('');
-            },
-            icon: const Icon(Icons.close_rounded, size: 18),
-            label: const Text('清空搜索'),
-          ),
-        );
-      } else if (showFavorites) {
-        empty = const QilvEmptyState(
-          icon: Icons.favorite_border_rounded,
-          title: '还没有收藏歌曲',
-          message: '点击曲目右侧的爱心，把喜欢的歌收进来。',
-        );
-      } else {
-        empty = QilvEmptyState(
-          icon: Icons.album_rounded,
-          title: '曲库中暂时没有可显示的曲目',
-          message: '重新扫描音乐文件夹，或添加一个新的文件夹。',
-          action: FilledButton.icon(
-            onPressed: onAddFolder,
-            icon: const Icon(Icons.folder_open_rounded, size: 18),
-            label: const Text('添加音乐文件夹'),
-          ),
-        );
-      }
       return SliverFillRemaining(hasScrollBody: false, child: empty);
     }
     return _trackSliver(context, tracks);
@@ -298,104 +422,6 @@ class MobileLibraryView extends StatelessWidget {
     final player = context.read<PlayerController>();
     if (player.shuffle != shuffle) player.toggleShuffle();
     player.playTrack(tracks.first, from: tracks);
-  }
-
-  Future<void> _openPlaylists(BuildContext context) async {
-    final selected = await showModalBottomSheet<_PlaylistSheetResult>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '我的歌单',
-                      style: Theme.of(sheetContext).textTheme.titleLarge
-                          ?.copyWith(fontSize: 20, fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  QilvMobileIconButton(
-                    icon: Icons.add_rounded,
-                    tooltip: '新建歌单',
-                    filled: true,
-                    size: 38,
-                    onPressed: () {
-                      Navigator.pop(
-                        sheetContext,
-                        const _PlaylistSheetResult.create(),
-                      );
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (library.playlists.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 18),
-                  child: Text('还没有歌单，点击右上角新建。'),
-                )
-              else
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: library.playlists.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 4),
-                    itemBuilder: (_, index) {
-                      final playlist = library.playlists[index];
-                      return ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                        ),
-                        leading: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            gradient: LinearGradient(
-                              colors:
-                                  _playlistColors[index %
-                                      _playlistColors.length],
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.queue_music_rounded,
-                            color: Colors.white,
-                          ),
-                        ),
-                        title: Text(
-                          playlist.name,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text('${playlist.trackCount} 首曲目'),
-                        onTap: () => Navigator.pop(
-                          sheetContext,
-                          _PlaylistSheetResult.playlist(playlist.id),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (!context.mounted || selected == null) return;
-    if (selected.createNew) {
-      onCreatePlaylist();
-    } else if (selected.playlistId != null) {
-      onFilterSelected(favorites: false, playlistId: selected.playlistId);
-    }
   }
 
   Future<void> _openActions(BuildContext context) async {
@@ -456,6 +482,85 @@ class MobileLibraryView extends StatelessWidget {
   }
 }
 
+class _PlaylistCard extends StatelessWidget {
+  const _PlaylistCard({
+    required this.playlist,
+    required this.colors,
+    required this.onTap,
+  });
+
+  final PlaylistInfo playlist;
+  final List<Color> colors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return QilvMobileCard(
+      padding: const EdgeInsets.all(10),
+      radius: 22,
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: colors,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -18,
+                    bottom: -18,
+                    child: Container(
+                      width: 78,
+                      height: 78,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: .10),
+                      ),
+                    ),
+                  ),
+                  Center(
+                    child: Icon(
+                      Icons.queue_music_rounded,
+                      color: Colors.white.withValues(alpha: .92),
+                      size: 38,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            playlist.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            '${playlist.trackCount} 首歌曲',
+            style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StatusLine extends StatelessWidget {
   const _StatusLine({required this.library});
 
@@ -499,194 +604,6 @@ class _StatusLine extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _QuickAccessGrid extends StatelessWidget {
-  const _QuickAccessGrid({
-    required this.library,
-    required this.onSelectAll,
-    required this.onSelectFavorites,
-    required this.onOpenPlaylists,
-    required this.onOpenActions,
-  });
-
-  final LibraryController library;
-  final VoidCallback onSelectAll;
-  final VoidCallback onSelectFavorites;
-  final VoidCallback onOpenPlaylists;
-  final VoidCallback onOpenActions;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _QuickTile(
-                title: '全部歌曲',
-                subtitle: '${library.tracks.length} 首',
-                icon: Icons.library_music_rounded,
-                colors: const [Color(0xFF2E8677), Color(0xFF1F5D55)],
-                onTap: onSelectAll,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _QuickTile(
-                title: '我的收藏',
-                subtitle: '${library.favorites.length} 首',
-                icon: Icons.favorite_rounded,
-                colors: const [Color(0xFFB87A66), Color(0xFF7C4C44)],
-                onTap: onSelectFavorites,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _QuickTile(
-                title: '歌单',
-                subtitle: '${library.playlists.length} 个',
-                icon: Icons.queue_music_rounded,
-                colors: const [Color(0xFF5D7890), Color(0xFF3C556C)],
-                onTap: onOpenPlaylists,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _QuickTile(
-                title: '添加音乐',
-                subtitle: '文件夹 · 扫描',
-                icon: Icons.add_rounded,
-                light: true,
-                dark: dark,
-                onTap: onOpenActions,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _QuickTile extends StatelessWidget {
-  const _QuickTile({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.onTap,
-    this.colors,
-    this.light = false,
-    this.dark = false,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final VoidCallback onTap;
-  final List<Color>? colors;
-  final bool light;
-  final bool dark;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final fg = light ? theme.colorScheme.onSurface : Colors.white;
-    final sub = light
-        ? theme.colorScheme.onSurfaceVariant
-        : Colors.white.withValues(alpha: .72);
-    return Material(
-      color: Colors.transparent,
-      child: Ink(
-        height: 84,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: light
-              ? (dark
-                    ? theme.colorScheme.surfaceContainerHigh
-                    : theme.colorScheme.surface)
-              : null,
-          gradient: light
-              ? null
-              : LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: colors!,
-                ),
-          boxShadow: light && !dark
-              ? [
-                  BoxShadow(
-                    color: const Color(0xFF172333).withValues(alpha: .055),
-                    blurRadius: 18,
-                    offset: const Offset(0, 7),
-                  ),
-                ]
-              : null,
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: fg,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 11.5,
-                          color: sub,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: light
-                        ? theme.colorScheme.primaryContainer
-                        : Colors.white.withValues(alpha: .16),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 21,
-                    color: light
-                        ? theme.colorScheme.primary
-                        : Colors.white.withValues(alpha: .94),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -894,14 +811,6 @@ class _ActionTile extends StatelessWidget {
       onTap: onTap,
     );
   }
-}
-
-class _PlaylistSheetResult {
-  const _PlaylistSheetResult.playlist(int this.playlistId) : createNew = false;
-  const _PlaylistSheetResult.create() : playlistId = null, createNew = true;
-
-  final int? playlistId;
-  final bool createNew;
 }
 
 enum _LibraryAction { addFolder, scan, cancelScan, createPlaylist }

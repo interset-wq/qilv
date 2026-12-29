@@ -93,6 +93,7 @@ class _AppShellState extends State<AppShell> {
   ShellScreen _screen = ShellScreen.library;
   ShellScreen _secondaryReturn = ShellScreen.discover;
   final _selectedPlaylist = ValueNotifier<int?>(null);
+  LibrarySection _librarySection = LibrarySection.songs;
   bool _nowPlaying = false;
 
   void _openNowPlaying() {
@@ -144,9 +145,17 @@ class _AppShellState extends State<AppShell> {
     _navigate(_primaryItems[index].screen, root: true);
   }
 
+  void _selectLibrarySection(LibrarySection section) {
+    if (_librarySection == section) return;
+    setState(() => _librarySection = section);
+  }
+
   void _openPlaylist(int id) {
     _selectedPlaylist.value = id;
-    setState(() => _screen = ShellScreen.library);
+    setState(() {
+      _librarySection = LibrarySection.playlists;
+      _screen = ShellScreen.library;
+    });
   }
 
   PlayerController? _player() {
@@ -209,6 +218,8 @@ class _AppShellState extends State<AppShell> {
         navigate: _navigate,
         back: _back,
         canGoBack: _screen.isSecondary,
+        librarySection: _librarySection,
+        selectLibrarySection: _selectLibrarySection,
         child: NowPlayingScope(
           open: _openNowPlaying,
           isOpen: nowPlaying,

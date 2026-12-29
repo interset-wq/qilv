@@ -118,6 +118,31 @@ class QilvTopBar extends StatelessWidget {
         ),
       );
     }
+    if (scope.current == ShellScreen.library) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 2, 12, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: QilvElasticTabs(
+                labels: [
+                  for (final section in LibrarySection.values) section.label,
+                ],
+                selectedIndex: scope.librarySection.index,
+                onSelected: (index) =>
+                    scope.selectLibrarySection(LibrarySection.values[index]),
+              ),
+            ),
+            const SizedBox(width: 6),
+            _MobileCircleButton(
+              icon: Icons.tune_rounded,
+              tooltip: '音源与账号',
+              onPressed: () => scope.navigate(ShellScreen.sources),
+            ),
+          ],
+        ),
+      );
+    }
     final secondary = !scope.current.isPrimary;
     final darkLyrics = scope.current == ShellScreen.lyrics;
     final title = switch (scope.current) {

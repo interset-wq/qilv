@@ -46,6 +46,17 @@ extension ShellScreenInfo on ShellScreen {
   };
 }
 
+/// Top-level sections shown in the mobile Library tab bar.
+enum LibrarySection { songs, playlists, favorites }
+
+extension LibrarySectionInfo on LibrarySection {
+  String get label => switch (this) {
+    LibrarySection.songs => '歌曲',
+    LibrarySection.playlists => '歌单',
+    LibrarySection.favorites => '收藏',
+  };
+}
+
 class ShellScope extends InheritedWidget {
   const ShellScope({
     super.key,
@@ -53,6 +64,8 @@ class ShellScope extends InheritedWidget {
     required this.navigate,
     required this.back,
     required this.canGoBack,
+    required this.librarySection,
+    required this.selectLibrarySection,
     required super.child,
   });
 
@@ -60,6 +73,8 @@ class ShellScope extends InheritedWidget {
   final void Function(ShellScreen screen, {bool root}) navigate;
   final VoidCallback back;
   final bool canGoBack;
+  final LibrarySection librarySection;
+  final ValueChanged<LibrarySection> selectLibrarySection;
 
   static ShellScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<ShellScope>();
@@ -69,5 +84,7 @@ class ShellScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(ShellScope oldWidget) =>
-      current != oldWidget.current || canGoBack != oldWidget.canGoBack;
+      current != oldWidget.current ||
+      canGoBack != oldWidget.canGoBack ||
+      librarySection != oldWidget.librarySection;
 }
