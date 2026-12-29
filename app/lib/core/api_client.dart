@@ -628,13 +628,29 @@ class ApiClient {
     return '${data['answer'] ?? ''}';
   }
 
-  /// Streams assistant answer deltas from the local core using SSE events.
-  Stream<String> chatStream({
+  /// Executes or cancels a pending assistant write-tool confirmation.
+  Future<AssistantConfirmOutcome> confirmAssistant({
+    required String id,
+    required bool approved,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/assistant/confirm',
+      body: {'id': id, 'approved': approved},
+      timeout: const Duration(seconds: 50),
+    );
+    return AssistantConfirmOutcome.fromJson(data);
+  }
+
+  /// Streams typed assistant events (deltas, tool statuses, confirmations).
+  Stream<AssistantEvent> chatStream({
     required String baseUrl,
     required String model,
     required String apiKey,
     required List<AssistantMessage> messages,
     bool includeLibrary = false,
+    Map<String, bool> tools = const {},
+    bool enableWrites = false,
   }) async* {
     final client = http.Client();
     try {
@@ -653,6 +669,8 @@ class ApiClient {
           'model': model,
           'apiKey': apiKey,
           'includeLibrary': includeLibrary,
+          'tools': tools,
+          'enableWrites': enableWrites,
         },
         'messages': messages.map((message) => message.toJson()).toList(),
       });
@@ -693,14 +711,15 @@ class ApiClient {
           continue;
         }
         if (decoded is! Map) continue;
-        if (decoded['error'] is String &&
-            (decoded['error'] as String).isNotEmpty) {
-          throw ApiException(decoded['error'] as String);
+        final event = AssistantEvent.fromJson(
+          Map<String, dynamic>.from(decoded),
+        );
+        if (event.error.isNotEmpty) {
+          throw ApiException(event.error);
         }
-        final delta = decoded['delta'];
-        if (delta is String && delta.isNotEmpty) {
-          yield delta;
-        }
+        if (event.type == 'delta' && event.delta.isEmpty) continue;
+        if (event.type.isEmpty) continue;
+        yield event;
       }
     } on ApiException {
       rethrow;

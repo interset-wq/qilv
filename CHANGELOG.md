@@ -2,6 +2,14 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v2.7.0 - AI assistant v2 and safe automation
+
+- Added assistant connection test, retry for failed turns, safe native Markdown rendering (HTML rendered as literal text, links never executed), and streaming/tool activity status.
+- Added OpenAI-compatible tool calling backed by shared Go core use cases: local read-only tools (`library_search`, `library_stats`, `playlist_inspect`, `duplicate_inspect`, `local_lyrics`) enabled by default; opt-in online tools (`online_search`, `remote_lyrics`) requiring online consent; opt-in write tools (`favorite_set`, `playlist_add`, `playlist_remove`, `metadata_edit`) disabled by default.
+- Added per-tool privacy switches, path redaction in tool results/audit entries, argument/result/round/time limits, prompt-injection wrapping, and offline/provider-unavailable degradation.
+- Added single-use five-minute write confirmations via `POST /api/v1/assistant/confirm` with explicit in-app buttons and a local JSONL audit log without paths, API keys, or cookies.
+- Added mocked assistant/tool/confirmation/HTTP tests and documented assistant capabilities, permissions, limits, and data flow in `docs/assistant.md`; updated FAQ/security/known-issues docs.
+
 ## v2.6.0 - Preview-only providers and compliance
 
 - Added `apple` and `spotify` preview-only adapters/capabilities (metadata/search/rankings/playlists/albums/lyrics, preview playback only).

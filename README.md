@@ -49,6 +49,7 @@ Android 构建按单一 ABI 进行：脚本会用同一个架构分别构建 Flu
 - `v2.x.x → v3.0.0` 开发计划：[`docs/roadmap-v3.md`](docs/roadmap-v3.md)
 - 发布资产命名规范：[`docs/asset-naming.md`](docs/asset-naming.md)
 - 安全、隐私与许可证审查：[`docs/security-privacy.md`](docs/security-privacy.md)
+- AI 助手工具、权限与数据流：[docs/assistant.md](docs/assistant.md)
 - 发布流程与签名输入：[`docs/release-process.md`](docs/release-process.md)
 - 性能预算：[`docs/performance-budgets.md`](docs/performance-budgets.md)
 

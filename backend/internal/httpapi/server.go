@@ -41,6 +41,9 @@ func NewServerWithServices(
 	assistantService *assistant.Service,
 ) *Server {
 	downloadManager, downloadErr := downloads.NewManager(filepath.Join(store.DataDir(), "downloads"))
+	if assistantService != nil && sourceService != nil {
+		assistantService.SetSourceService(sourceService)
+	}
 	return &Server{
 		store: store, scanner: scanner, sources: sourceService,
 		assistant: assistantService, downloads: downloadManager,
@@ -98,6 +101,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/downloads/{id}", s.deleteDownload)
 	mux.HandleFunc("POST /api/v1/assistant/chat", s.chat)
 	mux.HandleFunc("POST /api/v1/assistant/test", s.assistantTest)
+	mux.HandleFunc("POST /api/v1/assistant/confirm", s.assistantConfirm)
 	mux.HandleFunc("POST /api/v1/assistant/chat/stream", s.chatStream)
 	return s.securityHeaders(s.authenticate(mux))
 }

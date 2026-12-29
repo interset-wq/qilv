@@ -1,4 +1,4 @@
-# Known Issues and Limitations (v2.0.0)
+# Known Issues and Limitations (v2.7.0)
 
 - **iOS build not verified**: The iOS target, `QilvCore.xcframework` build script, document-picker import, and `Info.plist` background audio configuration are implemented in source, but the target was not compiled or run on macOS/Xcode in this environment.
 - **Android physical devices not verified**: Verification used an Android 16 x86_64 emulator. `arm64-v8a` and `armeabi-v7a` builds are produced by the same single-ABI pipeline but were not run on physical hardware.
@@ -8,6 +8,6 @@
 - **No external beta program**: An opt-in beta with real users and crash/stability feedback was not conducted; verification consists of automated tests, mocked providers/servers, and local Windows/Android emulator smoke tests.
 - **Online downloads**: Files are saved to the app data directory (`<data dir>/downloads/`), not exported into the user's public Downloads/Music folder via SAF/storage picker. Downloads use provider stream URLs that expire; interrupted jobs are marked `download_interrupted` after an app restart and must be recreated. Cover art is not embedded and tags are not rewritten by policy.
 - **Toolbox scope**: Metadata editing is library-side display metadata only (does not write audio tags); duplicate handling is inspection-only with no deletion; batch rename/organize and M3U import are not implemented.
-- **AI assistant scope**: Provider settings do not include a dedicated connection-test button or retry action, and assistant answers are shown as plain selectable text rather than rendered Markdown. The assistant is read-only and does not expose tool calls for library edits.
+- **AI assistant scope**: Tool calling requires an OpenAI-compatible model that supports function/tool calls; models without tool calling still work for plain chat. Write tools are disabled by default and always require manual confirmation. The audit log is a local append-only JSONL file without rotation or a dedicated viewer UI; delete it manually if needed. Local read-only tools require the desktop/embedded core (normal app setup). See [`assistant.md`](assistant.md).
 - **Desktop development token**: The standalone desktop core still falls back to `qilv-local-dev` unless `QILV_API_TOKEN` is provided; production desktop packaging must supply a per-install random token (mobile already generates one and stores it in secure storage).
 - **No telemetry**: QILV includes no crash reporting or analytics; stability feedback requires manual reports.

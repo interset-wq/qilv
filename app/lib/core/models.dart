@@ -777,3 +777,89 @@ class AssistantMessage {
 
   Map<String, String> toJson() => {'role': role, 'content': content};
 }
+
+class AssistantEvent {
+  const AssistantEvent({
+    required this.type,
+    this.delta = '',
+    this.tool = '',
+    this.status = '',
+    this.summary = '',
+    this.id = '',
+    this.arguments = '',
+    this.error = '',
+  });
+
+  final String type;
+  final String delta;
+  final String tool;
+  final String status;
+  final String summary;
+  final String id;
+  final String arguments;
+  final String error;
+
+  factory AssistantEvent.fromJson(Map<String, dynamic> json) => AssistantEvent(
+    type: '${json['type'] ?? (json.containsKey('delta') ? 'delta' : '')}',
+    delta: '${json['delta'] ?? ''}',
+    tool: '${json['tool'] ?? ''}',
+    status: '${json['status'] ?? ''}',
+    summary: '${json['summary'] ?? ''}',
+    id: '${json['id'] ?? ''}',
+    arguments: '${json['arguments'] ?? ''}',
+    error: '${json['error'] ?? ''}',
+  );
+}
+
+class AssistantConfirmation {
+  const AssistantConfirmation({
+    required this.id,
+    required this.tool,
+    required this.arguments,
+    required this.summary,
+  });
+
+  final String id;
+  final String tool;
+  final String arguments;
+  final String summary;
+
+  factory AssistantConfirmation.fromJson(Map<String, dynamic> json) =>
+      AssistantConfirmation(
+        id: '${json['id'] ?? ''}',
+        tool: '${json['tool'] ?? ''}',
+        arguments: '${json['arguments'] ?? ''}',
+        summary: '${json['summary'] ?? ''}',
+      );
+}
+
+class AssistantToolActivity {
+  const AssistantToolActivity({
+    required this.tool,
+    required this.status,
+    this.summary = '',
+  });
+
+  final String tool;
+  final String status;
+  final String summary;
+}
+
+class AssistantConfirmOutcome {
+  const AssistantConfirmOutcome({
+    required this.status,
+    required this.tool,
+    this.result = '',
+  });
+
+  final String status;
+  final String tool;
+  final String result;
+
+  factory AssistantConfirmOutcome.fromJson(Map<String, dynamic> json) =>
+      AssistantConfirmOutcome(
+        status: '${json['status'] ?? ''}',
+        tool: '${json['tool'] ?? ''}',
+        result: '${json['result'] ?? ''}',
+      );
+}

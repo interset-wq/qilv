@@ -94,12 +94,12 @@ Exit criteria: Apple/Spotify are usable for metadata, rankings, and labeled prev
 
 Goal: make the assistant genuinely useful with music-lib and library context under explicit control.
 
-- [ ] Add a connection test, retry, safe Markdown rendering, and clear streaming/tool-call status states in assistant settings/UI.
-- [ ] Implement read-only assistant tools backed by shared Go use cases: library search, library statistics, metadata/playlist/duplicate inspection, local/remote lyrics lookup, and opt-in online catalog search.
-- [ ] Add per-tool privacy controls, path redaction, request/size limits, prompt-injection defenses, and offline/provider-unavailable degradation.
-- [ ] Add optional write tools (favorite, playlist add/remove, library metadata edit) only with explicit button confirmation and an audit log; default off.
-- [ ] Add mocked-provider tests for streaming, tool calls, permission prompts, errors, delays, and confirmation flows; verify secrets never appear in logs.
-- [ ] Document assistant capabilities, limits, and data flow.
+- [x] Add a connection test, retry, safe Markdown rendering, and clear streaming/tool-call status states in assistant settings/UI.
+- [x] Implement read-only assistant tools backed by shared Go use cases: library search, library statistics, metadata/playlist/duplicate inspection, local/remote lyrics lookup, and opt-in online catalog search.
+- [x] Add per-tool privacy controls, path redaction, request/size limits, prompt-injection defenses, and offline/provider-unavailable degradation.
+- [x] Add optional write tools (favorite, playlist add/remove, library metadata edit) only with explicit button confirmation and an audit log; default off.
+- [x] Add mocked-provider tests for streaming, tool calls, permission prompts, errors, delays, and confirmation flows; verify secrets never appear in logs.
+- [x] Document assistant capabilities, limits, and data flow.
 
 Exit criteria: assistant tools are read-only by default, any write requires explicit confirmation and audit logging, mocked tests cover tool and error flows, and assistant remains usable offline with clear errors.
 

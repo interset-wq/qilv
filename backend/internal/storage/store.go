@@ -457,6 +457,37 @@ ON CONFLICT(playlist_id, track_path) DO NOTHING`, id, path, position); err != ni
 	return tx.Commit()
 }
 
+// RemovePlaylistTracks removes the given track paths from one playlist and
+// reports how many playlist entries were actually removed.
+func (s *Store) RemovePlaylistTracks(ctx context.Context, id int64, paths []string) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	var removed int64
+	for _, path := range paths {
+		path = strings.TrimSpace(path)
+		if path == "" {
+			continue
+		}
+		result, err := tx.ExecContext(ctx,
+			`DELETE FROM playlist_tracks WHERE playlist_id = ? AND track_path = ?`, id, path)
+		if err != nil {
+			return 0, err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return 0, err
+		}
+		removed += affected
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return removed, nil
+}
+
 func (s *Store) PlaylistTracks(ctx context.Context, id int64) ([]Track, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT t.path, t.title, t.artist, t.album, t.format, t.size, t.duration, t.favorite, t.updated_at

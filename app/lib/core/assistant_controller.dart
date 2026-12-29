@@ -7,23 +7,145 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api_client.dart';
 import 'models.dart';
 
+class AssistantToolSetting {
+  const AssistantToolSetting({
+    required this.name,
+    required this.label,
+    required this.description,
+    required this.group,
+    required this.defaultEnabled,
+  });
+
+  final String name;
+  final String label;
+  final String description;
+  final String group;
+  final bool defaultEnabled;
+}
+
+const assistantToolSettings = <AssistantToolSetting>[
+  AssistantToolSetting(
+    name: 'library_search',
+    label: '搜索曲库',
+    description: '按曲名、歌手、专辑检索本地曲库（不返回文件路径）',
+    group: 'local',
+    defaultEnabled: true,
+  ),
+  AssistantToolSetting(
+    name: 'library_stats',
+    label: '曲库统计',
+    description: '查看曲目、收藏、歌单与重复组数量',
+    group: 'local',
+    defaultEnabled: true,
+  ),
+  AssistantToolSetting(
+    name: 'playlist_inspect',
+    label: '歌单检查',
+    description: '列出本地歌单或查看指定歌单曲目',
+    group: 'local',
+    defaultEnabled: true,
+  ),
+  AssistantToolSetting(
+    name: 'duplicate_inspect',
+    label: '重复歌曲检查',
+    description: '只读查看疑似重复曲目分组，不删除文件',
+    group: 'local',
+    defaultEnabled: true,
+  ),
+  AssistantToolSetting(
+    name: 'local_lyrics',
+    label: '本地歌词',
+    description: '读取曲目同目录的 .lrc 歌词文件',
+    group: 'local',
+    defaultEnabled: true,
+  ),
+  AssistantToolSetting(
+    name: 'online_search',
+    label: '在线曲库搜索',
+    description: '需要先开启在线功能并接受使用说明；仅返回元数据',
+    group: 'online',
+    defaultEnabled: false,
+  ),
+  AssistantToolSetting(
+    name: 'remote_lyrics',
+    label: '在线歌词',
+    description: '通过已启用的音乐源查询歌词；需要在线许可',
+    group: 'online',
+    defaultEnabled: false,
+  ),
+  AssistantToolSetting(
+    name: 'favorite_set',
+    label: '设置收藏',
+    description: '修改曲目收藏状态，每次执行前必须手动确认',
+    group: 'write',
+    defaultEnabled: true,
+  ),
+  AssistantToolSetting(
+    name: 'playlist_add',
+    label: '添加到歌单',
+    description: '将曲目加入已有歌单，每次执行前必须手动确认',
+    group: 'write',
+    defaultEnabled: true,
+  ),
+  AssistantToolSetting(
+    name: 'playlist_remove',
+    label: '从歌单移除',
+    description: '从歌单移除曲目，每次执行前必须手动确认',
+    group: 'write',
+    defaultEnabled: true,
+  ),
+  AssistantToolSetting(
+    name: 'metadata_edit',
+    label: '修改显示元数据',
+    description: '只修改曲库显示信息，不改动音频文件；需手动确认',
+    group: 'write',
+    defaultEnabled: true,
+  ),
+];
+
 class AssistantController extends ChangeNotifier {
   AssistantController(this._api);
 
   final ApiClient _api;
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   final List<AssistantMessage> messages = [];
+  final Map<String, bool> toolEnabled = {
+    for (final tool in assistantToolSettings) tool.name: tool.defaultEnabled,
+  };
+  final List<AssistantToolActivity> toolActivity = [];
   String baseUrl = 'https://api.openai.com/v1';
   String model = '';
   String apiKey = '';
   bool includeLibrary = false;
+  bool enableWrites = false;
   String? error;
   bool sending = false;
   bool testing = false;
+  bool confirming = false;
   String? testStatus;
-  StreamSubscription<String>? _streamSubscription;
+  AssistantConfirmation? pendingConfirmation;
+  StreamSubscription<AssistantEvent>? _streamSubscription;
   Completer<void>? _streamDone;
   bool _cancelled = false;
+
+  bool get canRetry =>
+      !sending &&
+      error != null &&
+      messages.isNotEmpty &&
+      messages.last.role == 'user';
+
+  String? get activityLabel {
+    if (toolActivity.isEmpty) return null;
+    final last = toolActivity.last;
+    return switch (last.status) {
+      'running' => '正在调用工具：${last.tool}…',
+      'confirm_required' => '等待你确认写入操作：${last.tool}',
+      'done' => '已完成工具调用：${last.tool}',
+      'denied' => '工具调用被拒绝：${last.tool}',
+      'error' => '工具调用失败：${last.tool}',
+      _ => '工具状态：${last.tool} (${last.status})',
+    };
+  }
 
   Future<void> load() async {
     baseUrl =
@@ -33,6 +155,21 @@ class AssistantController extends ChangeNotifier {
     apiKey = await _secureStorage.read(key: 'ai.apiKey') ?? '';
     includeLibrary =
         await _secureStorage.read(key: 'ai.includeLibrary') == 'true';
+    enableWrites = await _secureStorage.read(key: 'ai.enableWrites') == 'true';
+    final storedTools = await _secureStorage.read(key: 'ai.tools');
+    if (storedTools != null && storedTools.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(storedTools);
+        if (decoded is Map) {
+          for (final entry in toolEnabled.entries) {
+            final value = decoded[entry.key];
+            if (value is bool) toolEnabled[entry.key] = value;
+          }
+        }
+      } catch (_) {
+        // Ignore corrupt tool permissions and keep safe defaults.
+      }
+    }
     final history = await _secureStorage.read(key: 'ai.history');
     if (history != null && history.isNotEmpty && messages.isEmpty) {
       try {
@@ -108,9 +245,27 @@ class AssistantController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setEnableWrites(bool value) async {
+    enableWrites = value;
+    await _secureStorage.write(
+      key: 'ai.enableWrites',
+      value: value ? 'true' : 'false',
+    );
+    notifyListeners();
+  }
+
+  Future<void> setToolEnabled(String name, bool value) async {
+    if (!toolEnabled.containsKey(name)) return;
+    toolEnabled[name] = value;
+    await _secureStorage.write(key: 'ai.tools', value: jsonEncode(toolEnabled));
+    notifyListeners();
+  }
+
   Future<void> clearHistory() async {
     await stop();
     messages.clear();
+    pendingConfirmation = null;
+    toolActivity.clear();
     error = null;
     await _secureStorage.delete(key: 'ai.history');
     notifyListeners();
@@ -135,6 +290,11 @@ class AssistantController extends ChangeNotifier {
   Future<void> send(String text) async {
     final content = text.trim();
     if (content.isEmpty || sending) return;
+    if (pendingConfirmation != null) {
+      error = '请先确认或取消待处理的写入操作。';
+      notifyListeners();
+      return;
+    }
     if (apiKey.isEmpty || model.isEmpty || baseUrl.isEmpty) {
       error = '请先在设置里填写兼容 OpenAI 的服务地址、模型和 API Key。';
       notifyListeners();
@@ -142,9 +302,20 @@ class AssistantController extends ChangeNotifier {
     }
     messages.add(AssistantMessage(role: 'user', content: content));
     messages.add(const AssistantMessage(role: 'assistant', content: ''));
+    await _startStream();
+  }
+
+  Future<void> retryLast() async {
+    if (sending || messages.isEmpty || messages.last.role != 'user') return;
+    messages.add(const AssistantMessage(role: 'assistant', content: ''));
+    await _startStream();
+  }
+
+  Future<void> _startStream() async {
     sending = true;
     _cancelled = false;
     error = null;
+    toolActivity.clear();
     notifyListeners();
 
     final history = messages.sublist(0, messages.length - 1);
@@ -159,14 +330,47 @@ class AssistantController extends ChangeNotifier {
         apiKey: apiKey,
         messages: requestMessages,
         includeLibrary: includeLibrary,
+        tools: Map<String, bool>.from(toolEnabled),
+        enableWrites: enableWrites,
       );
       _streamSubscription = stream.listen(
-        (delta) {
-          answer += delta;
-          messages[messages.length - 1] = AssistantMessage(
-            role: 'assistant',
-            content: answer,
-          );
+        (event) {
+          switch (event.type) {
+            case 'delta':
+              answer += event.delta;
+              messages[messages.length - 1] = AssistantMessage(
+                role: 'assistant',
+                content: answer,
+              );
+              break;
+            case 'tool':
+              toolActivity.add(
+                AssistantToolActivity(
+                  tool: event.tool,
+                  status: event.status,
+                  summary: event.summary,
+                ),
+              );
+              if (toolActivity.length > 6) {
+                toolActivity.removeRange(0, toolActivity.length - 6);
+              }
+              break;
+            case 'confirm':
+              pendingConfirmation = AssistantConfirmation(
+                id: event.id,
+                tool: event.tool,
+                arguments: event.arguments,
+                summary: event.summary,
+              );
+              break;
+            case 'error':
+              if (event.error.isNotEmpty) {
+                error = event.error;
+              }
+              break;
+            case 'done':
+              break;
+          }
           notifyListeners();
         },
         onError: (Object exception, StackTrace _) {
@@ -194,12 +398,47 @@ class AssistantController extends ChangeNotifier {
         messages.last.content.isEmpty) {
       messages.removeLast();
     }
-    if (!_cancelled && answer.trim().isEmpty) {
-      error ??= 'AI 提供方返回了空响应';
+    if (!_cancelled &&
+        answer.trim().isEmpty &&
+        pendingConfirmation == null &&
+        error == null) {
+      error = 'AI 提供方返回了空响应';
     }
     sending = false;
     await _saveHistory();
     notifyListeners();
+  }
+
+  Future<void> resolveConfirmation(bool approved) async {
+    final pending = pendingConfirmation;
+    if (pending == null || confirming) return;
+    confirming = true;
+    error = null;
+    notifyListeners();
+    try {
+      final outcome = await _api.confirmAssistant(
+        id: pending.id,
+        approved: approved,
+      );
+      pendingConfirmation = null;
+      final message = switch (outcome.status) {
+        'executed' =>
+          '已执行 ${outcome.tool}：${outcome.result.isEmpty ? '完成' : outcome.result}',
+        'denied' => '已取消 ${outcome.tool} 的执行。',
+        _ =>
+          '${outcome.tool} 执行失败：${outcome.result.isEmpty ? '未知错误' : outcome.result}',
+      };
+      messages.add(AssistantMessage(role: 'assistant', content: message));
+      await _saveHistory();
+    } catch (exception) {
+      error = exception is ApiException ? exception.message : '$exception';
+      if (exception is ApiException && exception.status == 404) {
+        pendingConfirmation = null;
+      }
+    } finally {
+      confirming = false;
+      notifyListeners();
+    }
   }
 
   void _finishStream() {

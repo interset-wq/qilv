@@ -64,14 +64,31 @@ func (s *Server) chatStream(w http.ResponseWriter, r *http.Request) {
 		flusher.Flush()
 		return nil
 	}
-	err := s.assistant.StreamChat(ctx, request.Config, request.Messages, func(delta string) error {
-		return writeEvent("delta", map[string]string{"delta": delta})
+	err := s.assistant.StreamChatEvents(ctx, request.Config, request.Messages, func(event assistant.Event) error {
+		return writeEvent(event.Type, event)
 	})
 	if err != nil {
-		_ = writeEvent("error", map[string]string{"error": err.Error()})
+		_ = writeEvent("error", assistant.Event{Type: "error", Error: err.Error()})
+	}
+}
+
+func (s *Server) assistantConfirm(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		ID       string `json:"id"`
+		Approved bool   `json:"approved"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
 		return
 	}
-	_ = writeEvent("done", map[string]bool{"done": true})
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+	defer cancel()
+	result, err := s.assistant.Confirm(ctx, request.ID, request.Approved)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "confirmation_unavailable", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (s *Server) assistantTest(w http.ResponseWriter, r *http.Request) {

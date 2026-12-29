@@ -30,6 +30,12 @@ No. The toolbox metadata editor updates QILV's library display metadata only. Or
 
 Not by default. The "发送曲库元数据作为上下文" switch is off by default. When enabled, only track titles, artists, and albums are sent; file paths are never sent. Your API key is stored in device secure storage and is not logged.
 
+The assistant can also use individually switchable tools. Local read-only tools (library search, statistics, playlist/duplicate inspection, local lyrics) are enabled by default; online search/lyrics are off until you enable them and accept the online notice. Tool results never include file paths. Write tools (favorite, playlist add/remove, metadata edit) are disabled by default and every action requires an in-app confirmation; confirmed/denied actions are recorded in a local audit log. See [`assistant.md`](assistant.md) for the full data flow and limits.
+
+## Why does the assistant say a tool is disabled or online features are unavailable?
+
+Each tool has its own privacy switch in assistant settings. Online tools additionally require the online usage notice to be accepted in Discover and a reachable provider. When a provider is offline or a tool is disabled, the assistant reports the limitation and can still answer without that tool. The assistant also works offline for local questions and local tools.
+
 ## How do backups work?
 
 Export JSON from the toolbox, then import on the same or another install. Import merges roots, tracks, favorites, playlists, and non-sensitive settings without deleting existing local content. Online consent and credentials are intentionally excluded and must be granted again on the new install.

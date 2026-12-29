@@ -21,10 +21,12 @@ This review covers the v2.0.0 codebase and its release inputs. No production sig
 
 ## AI assistant
 
-- The assistant uses a user-configured OpenAI-compatible endpoint. The endpoint, model, API key, opt-in flag, and local history are stored in `flutter_secure_storage`.
+- The assistant uses a user-configured OpenAI-compatible endpoint. The endpoint, model, API key, opt-in flag, tool permissions, write-tools master switch, and local history are stored in `flutter_secure_storage`.
 - Library context is opt-in (`includeLibrary`, default off). When enabled, only track titles, artists, and albums are sent; file paths are never included.
 - History is capped (40 stored messages, 12 sent per request), and users can clear history or stop generation.
-- The assistant is read-only: it has no tools that modify files, playlists, favorites, or metadata.
+- Read-only tools are individually switchable; local read-only tools are on by default and online tools are off by default. Tool results never include file paths or stream URLs, are capped at 16 KB, and are wrapped as untrusted data. Prompt-injection defenses are described in [`assistant.md`](assistant.md).
+- Write tools (favorite, playlist add/remove, library metadata edit) are disabled by default (`enableWrites=false`), require an explicit in-app confirmation button for every action (single-use id, five-minute expiry), and append a bounded audit entry to `<core data dir>/assistant_audit.jsonl` without paths, API keys, or cookies.
+- The desktop/Android core logs only HTTP method and path; assistant request bodies, model responses, tool arguments, and secrets are never logged. Provider errors never echo the API key.
 
 ## Downloads
 
