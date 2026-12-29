@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../library/track_actions.dart';
 import 'now_playing_lyrics.dart';
+import 'player_source_sheet.dart';
 import 'sleep_timer_sheet.dart';
 import '../shared/cover_art.dart';
 
@@ -94,15 +95,11 @@ class _NowPlayingViewState extends State<NowPlayingView> {
                             size: 30,
                           ),
                         ),
-                        const Expanded(
-                          child: Text(
-                            '正在播放',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: .4,
+                        Expanded(
+                          child: Center(
+                            child: PlaybackSourcePill(
+                              player: player,
+                              track: track,
                             ),
                           ),
                         ),

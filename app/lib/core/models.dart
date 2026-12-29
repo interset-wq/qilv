@@ -50,6 +50,24 @@ class LocalTrack {
     remotePayload: remotePayload,
   );
 
+  /// Returns a copy with another provider quality. Remote quality switches
+  /// must drop the previously resolved stream URL so it is resolved again.
+  LocalTrack withRemoteQuality(String newQuality) => LocalTrack(
+    path: isRemote ? '' : path,
+    title: title,
+    artist: artist,
+    album: album,
+    format: format,
+    size: size,
+    duration: duration,
+    favorite: favorite,
+    cover: cover,
+    remoteSource: remoteSource,
+    remoteId: remoteId,
+    remoteQuality: newQuality,
+    remotePayload: remotePayload,
+  );
+
   String get filename => path.split(RegExp(r'[/\\]')).last;
 
   String get subtitle =>

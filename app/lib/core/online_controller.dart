@@ -35,6 +35,7 @@ class OnlineController extends ChangeNotifier {
   OnlineState online = const OnlineState.disabled();
   List<DownloadJob> downloads = const [];
   final Map<String, String> _cookies = {};
+  final Map<String, List<QualityOption>> _qualitiesCache = {};
   final Map<String, Set<int>> _pendingPlaylistJobs = {};
   bool loading = false;
   String? error;
@@ -200,6 +201,7 @@ class OnlineController extends ChangeNotifier {
           value: trimmed,
         );
       }
+      _qualitiesCache.remove(sourceId);
       error = null;
     } catch (exception) {
       error = '无法保存 Cookie：$exception';
@@ -231,8 +233,61 @@ class OnlineController extends ChangeNotifier {
 
   Future<void> clearCookie(String sourceId) => saveCookie(sourceId, '');
 
-  Future<List<QualityOption>> fetchQualities(String sourceId) =>
-      _api.sourceQualities(sourceId, cookie: cookieFor(sourceId));
+  List<QualityOption>? cachedQualities(String sourceId) =>
+      _qualitiesCache[sourceId];
+
+  Future<List<QualityOption>> fetchQualities(
+    String sourceId, {
+    bool refresh = false,
+  }) async {
+    if (!refresh) {
+      final cached = _qualitiesCache[sourceId];
+      if (cached != null) return cached;
+    }
+    final options = await _api.sourceQualities(
+      sourceId,
+      cookie: cookieFor(sourceId),
+    );
+    _qualitiesCache[sourceId] = options;
+    notifyListeners();
+    return options;
+  }
+
+  /// Searches a single provider for a track so the player can switch source
+  /// in place while preserving the current queue and playback position.
+  Future<List<RemoteTrack>> searchTracksOnSource(
+    String sourceId,
+    String query,
+  ) async {
+    final cookie = cookieFor(sourceId).trim();
+    final result = await _api.searchOnline(query, [
+      sourceId,
+    ], credentials: cookie.isEmpty ? const {} : {sourceId: cookie});
+    final rawGroups = result['groups'];
+    if (rawGroups is! List) return const [];
+    final tracks = <RemoteTrack>[];
+    String? groupError;
+    for (final raw in rawGroups.whereType<Map>()) {
+      final group = Map<String, dynamic>.from(raw);
+      final source = '${group['source'] ?? sourceId}';
+      final message = '${group['error'] ?? ''}'.trim();
+      if (message.isNotEmpty) groupError = message;
+      final songs = group['songs'];
+      if (songs is! List) continue;
+      for (final rawSong in songs.whereType<Map>()) {
+        tracks.add(
+          RemoteTrack.fromJson(
+            Map<String, dynamic>.from(rawSong),
+            fallbackSource: source,
+          ),
+        );
+      }
+    }
+    if (tracks.isEmpty && groupError != null && groupError.isNotEmpty) {
+      throw ApiException(groupError);
+    }
+    return tracks;
+  }
 
   Future<StreamInfo> resolveStream(RemoteTrack track, String quality) =>
       _api.resolveStream(

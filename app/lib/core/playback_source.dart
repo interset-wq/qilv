@@ -1,0 +1,263 @@
+import 'dart:convert';
+
+import 'models.dart';
+
+/// Returns the display key used to resolve a track's source logo: `local`
+/// for files on disk and the provider id for remote tracks.
+String trackSourceKey(LocalTrack track) =>
+    track.isRemote ? track.remoteSource : 'local';
+
+/// Returns the provider metadata map attached to a remote queue track.
+Map<String, dynamic> _remoteRaw(LocalTrack track) {
+  final payload = track.remotePayload;
+  return payload ?? const <String, dynamic>{};
+}
+
+/// Finds the quality option matching the track's requested quality, if the
+/// provider's option list has been loaded.
+QualityOption? selectedQualityOption(
+  LocalTrack track,
+  List<QualityOption>? qualities,
+) {
+  if (!track.isRemote || qualities == null || qualities.isEmpty) return null;
+  final value = track.remoteQuality.trim().isEmpty
+      ? 'auto'
+      : track.remoteQuality.trim();
+  for (final option in qualities) {
+    if (option.value == value) return option;
+  }
+  return null;
+}
+
+/// Effective bitrate in kbps from provider metadata, the selected quality
+/// option, or a local file's byte size and duration. Returns 0 when unknown.
+int trackBitrateKbps(LocalTrack track, {List<QualityOption>? qualities}) {
+  if (!track.isRemote) {
+    if (track.size <= 0 || track.duration <= 0) return 0;
+    return (track.size * 8 / 1000 / track.duration).round();
+  }
+  final option = selectedQualityOption(track, qualities);
+  if (option != null && option.value != 'auto' && option.bitrate > 0) {
+    return option.bitrate;
+  }
+  final raw = _remoteRaw(track);
+  final rawBitrate = raw['bitrate'];
+  if (rawBitrate is num && rawBitrate > 0) return rawBitrate.toInt();
+  if (rawBitrate is String) {
+    final parsed = int.tryParse(rawBitrate.trim());
+    if (parsed != null && parsed > 0) return parsed;
+  }
+  final rawSize = raw['size'];
+  final size = rawSize is num && rawSize > 0 ? rawSize.toInt() : track.size;
+  if (size > 0 && track.duration > 0) {
+    return (size * 8 / 1000 / track.duration).round();
+  }
+  return _urlBitrateHint(track.path);
+}
+
+/// Some providers expose the actual CDN quality in the stream URL. Netease
+/// encodes a `cdntag` token such as `quality_exhigh` (320 kbps) for the tier
+/// that was really resolved, which fills the gap when list metadata has no
+/// bitrate. Lossless tiers return 0 so callers show the lossless badge.
+int _urlBitrateHint(String url) {
+  if (url.isEmpty) return 0;
+  try {
+    final tag = Uri.tryParse(url)?.queryParameters['cdntag'] ?? '';
+    if (tag.isEmpty) return 0;
+    final padded = tag.padRight((tag.length + 3) & ~3, '=');
+    final decoded = utf8
+        .decode(base64Url.decode(padded), allowMalformed: true)
+        .toLowerCase();
+    if (decoded.contains('quality_standard')) return 128;
+    if (decoded.contains('quality_higher')) return 192;
+    if (decoded.contains('quality_exhigh')) return 320;
+  } catch (_) {
+    // URL format changed or is not a base64 token; keep bitrate unknown.
+  }
+  return 0;
+}
+
+/// File or resolved stream format such as `flac` or `mp3`.
+String trackPlaybackFormat(
+  LocalTrack track, {
+  String resolvedFormat = '',
+  List<QualityOption>? qualities,
+}) {
+  final resolved = _cleanFormat(resolvedFormat);
+  if (resolved.isNotEmpty) return resolved;
+  if (track.isRemote) {
+    final raw = _remoteRaw(track);
+    final rawExt = _cleanFormat('${raw['ext'] ?? ''}');
+    if (rawExt.isNotEmpty) return rawExt;
+    final option = selectedQualityOption(track, qualities);
+    if (option != null && option.value != 'auto') {
+      final optionFormat = _cleanFormat(option.format);
+      if (optionFormat.isNotEmpty) return optionFormat;
+    }
+  }
+  return _cleanFormat(track.format);
+}
+
+String _cleanFormat(String value) =>
+    value.trim().replaceFirst(RegExp(r'^\.'), '').toLowerCase();
+
+const _losslessFormats = <String>{
+  'flac',
+  'wav',
+  'alac',
+  'ape',
+  'aiff',
+  'dsf',
+  'dff',
+};
+
+bool isLosslessFormat(String format) =>
+    _losslessFormats.contains(format.toLowerCase());
+
+/// Compact label shown beside the source in the now-playing top pill, e.g.
+/// `320 kbps`, `无损`, `FLAC` or the selected provider quality label.
+String playbackQualityBadge(
+  LocalTrack track, {
+  String resolvedFormat = '',
+  String resolvedQuality = '',
+  List<QualityOption>? qualities,
+}) {
+  final format = trackPlaybackFormat(
+    track,
+    resolvedFormat: resolvedFormat,
+    qualities: qualities,
+  );
+  final bitrate = trackBitrateKbps(track, qualities: qualities);
+  if (bitrate > 0) return '$bitrate kbps';
+  if (isLosslessFormat(format)) return '无损';
+  if (format.isNotEmpty) return format.toUpperCase();
+  final option = selectedQualityOption(track, qualities);
+  if (option != null && option.value != 'auto') {
+    final label = option.label.trim();
+    if (label.isNotEmpty) return label;
+  }
+  if (track.isRemote &&
+      resolvedQuality.isNotEmpty &&
+      resolvedQuality != 'auto') {
+    return _qualityFallbackLabel(resolvedQuality);
+  }
+  return '';
+}
+
+String _qualityFallbackLabel(String value) {
+  return switch (value.trim().toLowerCase()) {
+    'preview' => '试听',
+    'low' => '低音质',
+    'standard' => '标准音质',
+    'higher' => '较高音质',
+    'high' => '高品质',
+    'lossless' => '无损',
+    'hires' => 'Hi-Res',
+    'ultra' => '超高品质',
+    'spatial' => '沉浸声',
+    'vivid' => '臻音全景声',
+    'atmos' => '杜比全景声',
+    'atmos_51' => '全景声 5.1',
+    'master' => '臻品母带',
+    _ => value,
+  };
+}
+
+/// Detailed quality summary used inside the source & quality sheet.
+String playbackQualityDetail(
+  LocalTrack track, {
+  String resolvedFormat = '',
+  String resolvedQuality = '',
+  List<QualityOption>? qualities,
+}) {
+  final format = trackPlaybackFormat(
+    track,
+    resolvedFormat: resolvedFormat,
+    qualities: qualities,
+  );
+  final bitrate = trackBitrateKbps(track, qualities: qualities);
+  final parts = <String>[];
+  final option = selectedQualityOption(track, qualities);
+  if (option != null &&
+      option.value != 'auto' &&
+      option.label.trim().isNotEmpty) {
+    parts.add(option.label.trim());
+  } else if (track.isRemote && track.remoteQuality.trim().isNotEmpty) {
+    final selected = track.remoteQuality.trim();
+    if (selected != 'auto') parts.add(selected == 'preview' ? '试听' : selected);
+  }
+  if (format.isNotEmpty) parts.add(format.toUpperCase());
+  if (bitrate > 0) {
+    parts.add('$bitrate kbps');
+  } else if (isLosslessFormat(format)) {
+    parts.add('无损');
+  } else if (track.isRemote &&
+      resolvedQuality.isNotEmpty &&
+      resolvedQuality != 'auto') {
+    parts.add(_qualityFallbackLabel(resolvedQuality));
+  }
+  return parts.join(' · ');
+}
+
+String _normalizeMatchText(String value) => value
+    .toLowerCase()
+    .replaceAll(RegExp(r'\s+'), '')
+    .replaceAll(RegExp(r'[\(（\[【].*?[\)）\]】]'), '');
+
+/// Picks the candidate most likely to be the same recording. Exact title match
+/// is required, then artist overlap and duration proximity reinforce the match;
+/// unrelated covers or live versions are rejected rather than silently played.
+RemoteTrack? bestSourceMatch(
+  Iterable<RemoteTrack> candidates, {
+  required String title,
+  required String artist,
+  required int duration,
+  required String sourceId,
+}) {
+  final wantedTitle = _normalizeMatchText(title);
+  if (wantedTitle.isEmpty) return null;
+  String firstArtist(String value) {
+    final split = value.split(RegExp(r'[/,、&]'));
+    return split.isEmpty ? '' : _normalizeMatchText(split.first);
+  }
+
+  final wantedArtist = firstArtist(artist);
+  RemoteTrack? best;
+  var bestScore = 0.0;
+  for (final candidate in candidates) {
+    if (sourceId.isNotEmpty && candidate.source != sourceId) continue;
+    final candidateTitle = _normalizeMatchText(candidate.name);
+    var score = 0.0;
+    if (candidateTitle == wantedTitle) {
+      score += 6;
+    } else if (candidateTitle.contains(wantedTitle) ||
+        wantedTitle.contains(candidateTitle)) {
+      score += 2;
+    } else {
+      continue;
+    }
+    final candidateArtist = _normalizeMatchText(candidate.artist);
+    if (candidateArtist.isNotEmpty &&
+        wantedArtist.isNotEmpty &&
+        (candidateArtist.contains(wantedArtist) ||
+            wantedArtist.contains(candidateArtist))) {
+      score += 3;
+    }
+    if (duration > 0 && candidate.duration > 0) {
+      final difference = (duration - candidate.duration).abs();
+      if (difference <= 3) {
+        score += 4;
+      } else if (difference <= 8) {
+        score += 1;
+      } else if (difference > 30) {
+        score -= 3;
+      }
+    }
+    if (candidate.isVip) score -= 0.5;
+    if (score > bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
+  }
+  return bestScore >= 6 ? best : null;
+}

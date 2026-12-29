@@ -7,10 +7,20 @@ import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'android_library_bridge.dart';
+import 'api_client.dart';
 import 'audio_handler.dart';
 import 'models.dart';
 
 enum PlaybackRepeat { off, all, one }
+
+/// Resolved remote audio stream and the provider quality that produced it.
+class RemoteStream {
+  const RemoteStream({required this.url, this.quality = '', this.format = ''});
+
+  final String url;
+  final String quality;
+  final String format;
+}
 
 class PlayerController extends ChangeNotifier {
   PlayerController({this.audioHandler, this.remoteResolver, this.onPlayed})
@@ -32,7 +42,7 @@ class PlayerController extends ChangeNotifier {
 
   /// Resolves a fresh stream URL for a remote queue item. Used on first open
   /// and whenever a provider stream URL expires or playback reports an error.
-  final Future<String> Function(LocalTrack track)? remoteResolver;
+  final Future<RemoteStream> Function(LocalTrack track)? remoteResolver;
 
   /// Called after a track starts playing so the app can persist play history.
   final void Function(LocalTrack track)? onPlayed;
@@ -44,6 +54,8 @@ class PlayerController extends ChangeNotifier {
   List<LocalTrack> queue = const [];
   int index = -1;
   bool playing = false;
+  String resolvedQuality = '';
+  String resolvedFormat = '';
   Duration position = Duration.zero;
   Duration duration = Duration.zero;
   Object? error;
@@ -152,6 +164,68 @@ class PlayerController extends ChangeNotifier {
     await _saveSnapshot();
   }
 
+  /// Replaces the current queue entry while preserving the playback position
+  /// and paused/playing state. Returns an error message and restores the
+  /// previous track when the replacement cannot be opened.
+  Future<String?> replaceCurrent(LocalTrack replacement) async {
+    final previous = current;
+    if (previous == null || index < 0 || index >= queue.length) {
+      await playTrack(replacement);
+      return null;
+    }
+    final previousQueue = queue;
+    final previousIndex = index;
+    final previousResolvedFormat = resolvedFormat;
+    final previousResolvedQuality = resolvedQuality;
+    final shouldPlay = playing || error != null;
+    final resumeAt = position;
+    final updated = List<LocalTrack>.from(queue);
+    updated[index] = replacement;
+    queue = List.unmodifiable(updated);
+    error = null;
+    _notify();
+    await _openCurrent(
+      autoPlay: shouldPlay,
+      seekTo: resumeAt > const Duration(milliseconds: 500) ? resumeAt : null,
+      refreshRemote: replacement.isRemote,
+    );
+    final failure = error;
+    if (failure != null) {
+      queue = previousQueue;
+      index = previousIndex;
+      resolvedFormat = previousResolvedFormat;
+      resolvedQuality = previousResolvedQuality;
+      error = null;
+      _notify();
+      await _openCurrent(
+        autoPlay: shouldPlay,
+        seekTo: resumeAt > const Duration(milliseconds: 500) ? resumeAt : null,
+        recordPlay: false,
+      );
+      if (error == null) {
+        resolvedFormat = previousResolvedFormat;
+        resolvedQuality = previousResolvedQuality;
+        _notify();
+      }
+      return failure is ApiException
+          ? failure.friendlyMessage
+          : failure.toString();
+    }
+    await _saveSnapshot();
+    return null;
+  }
+
+  /// Re-resolves the current remote track at [quality] from the current
+  /// position, restoring the previous quality if the provider rejects it.
+  Future<String?> changeRemoteQuality(String quality) async {
+    final track = current;
+    if (track == null || !track.isRemote) {
+      return '当前曲目不是在线曲目，无法切换音质。';
+    }
+    if (track.remoteQuality == quality) return null;
+    return replaceCurrent(track.withRemoteQuality(quality));
+  }
+
   bool _sameTrack(LocalTrack a, LocalTrack b) =>
       a.isRemote == b.isRemote &&
       (a.isRemote
@@ -209,17 +283,23 @@ class PlayerController extends ChangeNotifier {
     bool autoPlay = true,
     Duration? seekTo,
     bool refreshRemote = false,
+    bool recordPlay = true,
   }) async {
     var track = current;
     if (track == null) return;
     _opening = true;
+    resolvedQuality = '';
+    resolvedFormat = '';
     var shouldRecover = false;
     try {
       if (track.isRemote &&
           remoteResolver != null &&
           (refreshRemote || track.path.trim().isEmpty)) {
-        final url = await remoteResolver!(track);
-        if (url.trim().isNotEmpty) {
+        final stream = await remoteResolver!(track);
+        final url = stream.url.trim();
+        if (url.isNotEmpty) {
+          resolvedQuality = stream.quality;
+          resolvedFormat = stream.format;
           track = track.withPath(url);
           final updated = List<LocalTrack>.from(queue);
           updated[index] = track;
@@ -243,7 +323,7 @@ class PlayerController extends ChangeNotifier {
       error = null;
       _recoverAttempts = 0;
       audioHandler?.setTrack(track);
-      if (autoPlay && !refreshRemote) onPlayed?.call(track);
+      if (autoPlay && !refreshRemote && recordPlay) onPlayed?.call(track);
     } catch (exception) {
       error = exception;
       playing = false;
@@ -533,6 +613,8 @@ class PlayerController extends ChangeNotifier {
         0,
         queue.length - 1,
       );
+      resolvedQuality = '';
+      resolvedFormat = '';
       shuffle = data['shuffle'] == true;
       repeat =
           PlaybackRepeat.values

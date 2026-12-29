@@ -50,7 +50,7 @@ class QilvApp extends StatelessWidget {
               onPlayed: library.recordPlay,
               remoteResolver: (track) async {
                 final payload = track.remotePayload;
-                if (payload == null) return '';
+                if (payload == null) return const RemoteStream(url: '');
                 final remote = RemoteTrack.fromJson(
                   Map<String, dynamic>.from(payload),
                   fallbackSource: track.remoteSource,
@@ -59,7 +59,11 @@ class QilvApp extends StatelessWidget {
                   remote,
                   track.remoteQuality.isEmpty ? 'auto' : track.remoteQuality,
                 );
-                return stream.url;
+                return RemoteStream(
+                  url: stream.url,
+                  quality: stream.quality,
+                  format: stream.format,
+                );
               },
             )..initialize();
           },
