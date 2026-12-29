@@ -30,15 +30,12 @@ type hotSongsClient interface {
 type playlistCategoryClient interface {
 	GetPlaylistCategories() ([]model.PlaylistCategory, error)
 }
-type categoryPlaylistsByPageClient interface {
-	GetCategoryPlaylistsByPage(categoryID string, page, limit int) ([]model.Playlist, error)
-}
 type categoryPlaylistsClient interface {
-	GetCategoryPlaylists(categoryID string, limit int) ([]model.Playlist, error)
+	GetCategoryPlaylists(categoryID string, page, limit int) ([]model.Playlist, error)
 }
 
 type recommendPlaylistClient interface {
-	GetRecommendedPlaylists(limit int) ([]model.Playlist, error)
+	GetRecommendedPlaylists() ([]model.Playlist, error)
 }
 
 func (s *Service) nativeClient(source Source, cookie string) (any, bool) {
@@ -359,14 +356,14 @@ func (s *Service) CategoryPlaylists(ctx context.Context, sourceID, categoryID st
 			rt.end()
 			return nil, ErrUnsupported
 		}
-		if pc, cok := client.(categoryPlaylistsByPageClient); cok {
-			items, err = runWithContext(ctx, func() ([]model.Playlist, error) { return pc.GetCategoryPlaylistsByPage(categoryID, page, limit) })
-		} else if pc, cok := client.(categoryPlaylistsClient); cok {
-			items, err = runWithContext(ctx, func() ([]model.Playlist, error) { return pc.GetCategoryPlaylists(categoryID, limit) })
-		} else {
+		pc, cok := client.(categoryPlaylistsClient)
+		if !cok {
 			rt.end()
 			return nil, ErrUnsupported
 		}
+		items, err = runWithContext(ctx, func() ([]model.Playlist, error) {
+			return pc.GetCategoryPlaylists(categoryID, page, limit)
+		})
 	}
 	rt.end()
 	s.noteSourceOutcome(source.ID, err)
@@ -464,23 +461,21 @@ func (s *Service) RecommendedPlaylists(ctx context.Context, sourceID string, lim
 	}
 	rec, ok := client.(recommendPlaylistClient)
 	if !ok {
-		// Fallback: try categories -> first category playlists.
-		items, err := s.CategoryPlaylists(ctx, sourceID, "", 1, limit, cookie)
-		if err == nil {
-			return items, nil
-		}
 		return nil, ErrUnsupported
 	}
 	rt, err := s.beginSourceCall(ctx, source.ID)
 	if err != nil {
 		return nil, err
 	}
-	items, err := runWithContext(ctx, func() ([]model.Playlist, error) { return rec.GetRecommendedPlaylists(limit) })
+	items, err := runWithContext(ctx, rec.GetRecommendedPlaylists)
 	rt.end()
 	s.noteSourceOutcome(source.ID, err)
 	s.recordStatus(source.ID, err)
 	if err != nil {
 		return nil, err
+	}
+	if len(items) > limit {
+		items = items[:limit]
 	}
 	if items == nil {
 		items = []model.Playlist{}
