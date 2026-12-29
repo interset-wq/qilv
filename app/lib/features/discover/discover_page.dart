@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/discovery_controller.dart';
+import '../../core/discovery_feed.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import '../shared/mobile_ui.dart';
@@ -27,13 +30,17 @@ class _DiscoverPageState extends State<DiscoverPage> {
   final _query = TextEditingController();
   bool _browseRequested = false;
   bool _loadingHot = false;
-  String? _hotError;
-  String? _hotSource;
-  List<RemoteTrack> _hotSongs = const [];
+  List<MusicSource> _hotSources = const [];
+  Map<String, List<RemoteTrack>> _hotBySource = {};
+  Map<String, String> _hotErrors = {};
+  String _hotFilter = 'all';
+  String? _hotGeneralError;
   bool _loadingRecommended = false;
-  String? _recommendedSource;
-  List<RemotePlaylist> _recommended = const [];
-  String? _recommendedError;
+  List<MusicSource> _recommendedSources = const [];
+  Map<String, List<RemotePlaylist>> _recommendedBySource = {};
+  Map<String, String> _recommendedErrors = {};
+  String _recommendedFilter = 'all';
+  String? _recommendedGeneralError;
 
   @override
   void didChangeDependencies() {
@@ -54,21 +61,66 @@ class _DiscoverPageState extends State<DiscoverPage> {
     super.dispose();
   }
 
-  String? _pickCapableSource(
+  List<MusicSource> _capableSources(
     DiscoveryController discovery,
-    List<MusicSource> sources,
+    OnlineController online,
     bool Function(MusicSource source) test,
   ) {
+    final ordered = <MusicSource>[];
+    final seen = <String>{};
+    void add(MusicSource source) {
+      if (!test(source) || !seen.add(source.id)) return;
+      ordered.add(source);
+    }
+
     for (final id in discovery.selectedSourceIds) {
-      for (final source in sources) {
-        if (source.id == id && test(source)) return source.id;
+      final source = online.sourceById(id);
+      if (source != null) add(source);
+    }
+    if (ordered.isEmpty) {
+      for (final source in online.sources) {
+        if (source.capabilities?.previewOnly != true) add(source);
       }
     }
-    for (final source in sources) {
-      if (test(source)) return source.id;
-    }
-    return null;
+    return ordered;
   }
+
+  String _effectiveFilter(String filter, List<MusicSource> sources) =>
+      filter != 'all' && sources.any((source) => source.id == filter)
+      ? filter
+      : 'all';
+
+  String _feedSourceLabel(
+    OnlineController online,
+    List<MusicSource> sources,
+    String filter,
+  ) {
+    if (filter != 'all') {
+      return online.sourceById(filter)?.name ?? filter;
+    }
+    if (sources.length == 1) return sources.first.name;
+    if (sources.length > 1) return '${sources.length} 个来源';
+    return '';
+  }
+
+  String _feedErrorText(
+    List<MusicSource> sources,
+    Map<String, String> errors,
+    String filter,
+  ) {
+    final parts = <String>[];
+    for (final source in sources) {
+      if (filter != 'all' && source.id != filter) continue;
+      final error = errors[source.id];
+      if (error == null || error.isEmpty) continue;
+      parts.add('${source.name}：$error');
+    }
+    return parts.join('；');
+  }
+
+  List<String> _feedSourceOrder(List<MusicSource> sources) => [
+    for (final source in sources) source.id,
+  ];
 
   Future<void> _loadBrowse() async {
     await Future.wait([_loadHotSongs(), _loadRecommended()]);
@@ -87,86 +139,136 @@ class _DiscoverPageState extends State<DiscoverPage> {
     ).push(MaterialPageRoute<void>(builder: (_) => const DiscoverSearchPage()));
   }
 
-  Future<void> _loadHotSongs({String? source}) async {
+  Future<void> _loadHotSongs() async {
     if (_loadingHot) return;
     final discovery = context.read<DiscoveryController>();
     final online = context.read<OnlineController>();
-    final picked =
-        source ??
-        _pickCapableSource(
-          discovery,
-          online.sources,
-          (item) => item.supportsHotSongs,
-        );
-    if (picked == null) {
-      if (mounted) {
-        setState(() => _hotError = '当前没有支持热门歌曲的音源。');
-      }
+    final sources = _capableSources(
+      discovery,
+      online,
+      (item) => item.supportsHotSongs,
+    );
+    if (sources.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _loadingHot = false;
+        _hotSources = const [];
+        _hotBySource = {};
+        _hotErrors = {};
+        _hotFilter = 'all';
+        _hotGeneralError = '当前没有支持热门歌曲的音源。';
+      });
       return;
     }
     setState(() {
       _loadingHot = true;
-      _hotError = null;
-      _hotSource = picked;
+      _hotSources = sources;
+      _hotErrors = {};
+      _hotGeneralError = null;
+      _hotFilter = _effectiveFilter(_hotFilter, sources);
     });
+    await Future.wait(sources.map((source) => _fetchHotSource(source, online)));
+    if (!mounted) return;
+    setState(() => _loadingHot = false);
+  }
+
+  Future<void> _fetchHotSource(
+    MusicSource source,
+    OnlineController online,
+  ) async {
+    String? error;
+    List<RemoteTrack> songs = const [];
     try {
-      final songs = await online.api.sourceHotSongs(
-        picked,
-        cookie: online.cookieFor(picked),
-        limit: 8,
-      );
-      if (!mounted) return;
-      setState(() => _hotSongs = songs);
+      songs = await online.api
+          .sourceHotSongs(
+            source.id,
+            cookie: online.cookieFor(source.id),
+            limit: 10,
+          )
+          .timeout(const Duration(seconds: 12));
+    } on TimeoutException {
+      error = '请求超时，稍后重试';
     } on ApiException catch (exception) {
-      if (mounted) setState(() => _hotError = exception.friendlyMessage);
+      error = exception.friendlyMessage;
     } catch (exception) {
-      if (mounted) setState(() => _hotError = '$exception');
-    } finally {
-      if (mounted) setState(() => _loadingHot = false);
+      error = '$exception';
     }
+    if (!mounted) return;
+    setState(() {
+      if (error != null) {
+        _hotErrors[source.id] = error;
+      } else {
+        _hotErrors.remove(source.id);
+        _hotBySource[source.id] = songs;
+      }
+    });
   }
 
   Future<void> _loadRecommended() async {
     if (_loadingRecommended) return;
     final discovery = context.read<DiscoveryController>();
     final online = context.read<OnlineController>();
-    final picked = _pickCapableSource(
+    final sources = _capableSources(
       discovery,
-      online.sources,
+      online,
       (item) => item.capabilities?.recommended == true,
     );
-    if (picked == null) {
-      if (mounted) {
-        setState(() {
-          _recommendedSource = null;
-          _recommended = const [];
-          _recommendedError = '当前没有支持推荐歌单的音源。';
-        });
-      }
+    if (sources.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _loadingRecommended = false;
+        _recommendedSources = const [];
+        _recommendedBySource = {};
+        _recommendedErrors = {};
+        _recommendedFilter = 'all';
+        _recommendedGeneralError = '当前没有支持推荐歌单的音源。';
+      });
       return;
     }
     setState(() {
       _loadingRecommended = true;
-      _recommendedSource = picked;
-      _recommendedError = null;
+      _recommendedSources = sources;
+      _recommendedErrors = {};
+      _recommendedGeneralError = null;
+      _recommendedFilter = _effectiveFilter(_recommendedFilter, sources);
     });
+    await Future.wait(
+      sources.map((source) => _fetchRecommendedSource(source, online)),
+    );
+    if (!mounted) return;
+    setState(() => _loadingRecommended = false);
+  }
+
+  Future<void> _fetchRecommendedSource(
+    MusicSource source,
+    OnlineController online,
+  ) async {
+    String? error;
+    List<RemotePlaylist> items = const [];
     try {
-      final items = await online.api.sourceRecommendedPlaylists(
-        picked,
-        limit: 8,
-        cookie: online.cookieFor(picked),
-      );
-      if (!mounted) return;
-      setState(() => _recommended = items);
+      items = await online.api
+          .sourceRecommendedPlaylists(
+            source.id,
+            limit: 12,
+            cookie: online.cookieFor(source.id),
+          )
+          .timeout(const Duration(seconds: 12));
+    } on TimeoutException {
+      error = '请求超时，稍后重试';
     } on ApiException catch (exception) {
-      if (mounted) {
-        setState(() => _recommendedError = exception.friendlyMessage);
-      }
+      error = exception.friendlyMessage;
     } catch (exception) {
-      if (mounted) setState(() => _recommendedError = '$exception');
-    } finally {
-      if (mounted) setState(() => _loadingRecommended = false);
+      error = '$error';
     }
+    if (!mounted) return;
+    setState(() {
+      if (error != null) {
+        _recommendedErrors[source.id] = error;
+      } else {
+        _recommendedErrors.remove(source.id);
+        _recommendedBySource[source.id] = items;
+      }
+    });
   }
 
   @override
@@ -196,7 +298,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 QilvPageHeader(
                   eyebrow: '走出熟悉的旋律',
                   title: '去别处听听。',
-                  subtitle: '跨音源搜歌，也看看此刻正在发生什么。搜索结果会保留来源信息与能力说明。',
+                  subtitle: '跨音源搜歌，也看看各平台为你推荐的歌单与此刻热歌；所有来源信息都会保留。',
                   trailing: OutlinedButton.icon(
                     onPressed: () => showSourceSettingsSheet(context),
                     icon: const Icon(Icons.cloud_outlined, size: 18),
@@ -274,40 +376,79 @@ class _DiscoverPageState extends State<DiscoverPage> {
   ) {
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < 620;
-    final hotSourceName = _hotSource == null
-        ? null
-        : online.sourceById(_hotSource!)?.name;
-    final recommendedSourceName = _recommendedSource == null
-        ? null
-        : online.sourceById(_recommendedSource!)?.name;
+    final recommendedFilter = _effectiveFilter(
+      _recommendedFilter,
+      _recommendedSources,
+    );
+    final hotFilter = _effectiveFilter(_hotFilter, _hotSources);
+    final recommendedItems = selectFeedItems(
+      bySource: _recommendedBySource,
+      sourceOrder: _feedSourceOrder(_recommendedSources),
+      sourceFilter: recommendedFilter,
+      allLimit: 8,
+      sourceLimit: 12,
+    );
+    final hotItems = selectFeedItems(
+      bySource: _hotBySource,
+      sourceOrder: _feedSourceOrder(_hotSources),
+      sourceFilter: hotFilter,
+      allLimit: 8,
+      sourceLimit: 10,
+    );
+    final recommendedError =
+        _recommendedGeneralError ??
+        _feedErrorText(
+          _recommendedSources,
+          _recommendedErrors,
+          recommendedFilter,
+        );
+    final hotError =
+        _hotGeneralError ?? _feedErrorText(_hotSources, _hotErrors, hotFilter);
+    final recommendedLabel = _feedSourceLabel(
+      online,
+      _recommendedSources,
+      recommendedFilter,
+    );
+    final hotLabel = _feedSourceLabel(online, _hotSources, hotFilter);
+    final sourceNames = {
+      for (final source in online.sources) source.id: source.name,
+    };
+    final showRecommended =
+        _loadingRecommended ||
+        _recommendedSources.isNotEmpty ||
+        _recommendedBySource.isNotEmpty ||
+        _recommendedGeneralError != null;
     if (compact) {
       return DiscoverMobileFeed(
-        recommendedSourceName: recommendedSourceName,
-        hotSongs: _hotSongs,
-        hotSourceName: hotSourceName,
-        hotLoading: _loadingHot,
-        hotError: _hotError,
-        recommended: _recommended,
+        recommendedSources: _recommendedSources,
+        recommendedFilter: recommendedFilter,
+        recommendedSourceLabel: recommendedLabel,
+        recommended: recommendedItems,
         recommendedLoading: _loadingRecommended,
-        recommendedError: _recommendedError,
+        recommendedError: recommendedError,
+        onSelectRecommendedSource: (id) =>
+            setState(() => _recommendedFilter = id),
+        hotSources: _hotSources,
+        hotFilter: hotFilter,
+        hotSourceLabel: hotLabel,
+        hotSongs: hotItems,
+        hotLoading: _loadingHot,
+        hotError: hotError,
+        hotSourceNames: sourceNames,
+        onSelectHotSource: (id) => setState(() => _hotFilter = id),
         onRefresh: _loadBrowse,
         onRefreshHot: _loadHotSongs,
         onRefreshRecommended: _loadRecommended,
         onOpenPlaylist: (playlist) => openRemotePlaylist(context, playlist),
       );
     }
-    final showRecommended =
-        _loadingRecommended ||
-        _recommended.isNotEmpty ||
-        _recommendedError != null ||
-        _recommendedSource != null;
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
       children: [
         if (showRecommended) ...[
           QilvSectionHeading(
             title: '为你推荐',
-            meta: recommendedSourceName ?? '在线歌单',
+            meta: recommendedLabel.isEmpty ? '在线歌单' : recommendedLabel,
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -330,32 +471,60 @@ class _DiscoverPageState extends State<DiscoverPage> {
               ],
             ),
           ),
-          const SizedBox(height: 9),
-          if (_recommendedError != null && _recommended.isEmpty)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '推荐歌单暂时不可用：$_recommendedError',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(fontSize: 11.5),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _loadingRecommended ? null : _loadRecommended,
-                  child: const Text('重试'),
-                ),
-              ],
-            )
-          else
-            _recommendedPlaylists(context, compact),
+          const SizedBox(height: 8),
+          if (_recommendedSources.length > 1) ...[
+            DiscoverSourceFilter(
+              sources: _recommendedSources,
+              selectedSourceId: recommendedFilter,
+              onSelected: (id) => setState(() => _recommendedFilter = id),
+            ),
+            const SizedBox(height: 9),
+          ],
+          _recommendedSectionDesktop(
+            context,
+            recommendedItems,
+            recommendedError,
+          ),
           const SizedBox(height: 20),
+        ],
+        QilvSectionHeading(
+          title: '此刻热听',
+          meta: hotLabel.isEmpty ? '在线音源' : hotLabel,
+          trailing: IconButton(
+            tooltip: '刷新热歌',
+            onPressed: online.online.enabled && !_loadingHot
+                ? _loadHotSongs
+                : null,
+            visualDensity: VisualDensity.compact,
+            icon: _loadingHot
+                ? const SizedBox.square(
+                    dimension: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh_rounded, size: 18),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (_hotSources.length > 1) ...[
+          DiscoverSourceFilter(
+            sources: _hotSources,
+            selectedSourceId: hotFilter,
+            onSelected: (id) => setState(() => _hotFilter = id),
+          ),
+          const SizedBox(height: 9),
         ],
         Align(
           alignment: Alignment.centerLeft,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
-            child: _hotPanel(context, online),
+            child: _hotPanel(
+              context,
+              online,
+              hotItems,
+              hotError,
+              sourceNames,
+              showSource: _hotSources.length > 1 && hotFilter == 'all',
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -364,52 +533,82 @@ class _DiscoverPageState extends State<DiscoverPage> {
     );
   }
 
-  Widget _hotPanel(BuildContext context, OnlineController online) {
+  Widget _recommendedSectionDesktop(
+    BuildContext context,
+    List<RemotePlaylist> items,
+    String error,
+  ) {
     final theme = Theme.of(context);
-    final sourceName = _hotSource == null
-        ? null
-        : online.sourceById(_hotSource!)?.name;
+    if (items.isEmpty) {
+      if (_loadingRecommended) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 24),
+          child: Center(
+            child: SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        );
+      }
+      if (error.isNotEmpty) {
+        return Row(
+          children: [
+            Expanded(
+              child: Text(
+                '推荐歌单暂时不可用：$error',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 11.5,
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: _loadingRecommended ? null : _loadRecommended,
+              child: const Text('重试'),
+            ),
+          ],
+        );
+      }
+      return Text(
+        '这个来源暂时没有返回推荐歌单，可以稍后刷新或切换来源。',
+        style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _recommendedPlaylists(context, items),
+        if (error.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              '部分来源加载失败：$error',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _hotPanel(
+    BuildContext context,
+    OnlineController online,
+    List<RemoteTrack> songs,
+    String error,
+    Map<String, String> sourceNames, {
+    required bool showSource,
+  }) {
+    final theme = Theme.of(context);
     return QilvPanel(
       padding: const EdgeInsets.fromLTRB(15, 12, 11, 10),
       radius: 16,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '此刻热听',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Text(
-                sourceName ?? '跨音源分组',
-                style: theme.textTheme.bodySmall?.copyWith(fontSize: 10),
-              ),
-              IconButton(
-                tooltip: '刷新热歌',
-                onPressed: online.online.enabled && !_loadingHot
-                    ? () => _loadHotSongs()
-                    : null,
-                icon: _loadingHot
-                    ? const SizedBox.square(
-                        dimension: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh_rounded, size: 17),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 30,
-                  height: 30,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 3),
           if (!online.online.enabled)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -418,15 +617,15 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
               ),
             )
-          else if (_hotError != null)
+          else if (songs.isEmpty && error.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
-                      _hotError!,
-                      maxLines: 2,
+                      error,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontSize: 10.5,
@@ -435,13 +634,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
                     ),
                   ),
                   TextButton(
-                    onPressed: _loadingHot ? null : () => _loadHotSongs(),
+                    onPressed: _loadingHot ? null : _loadHotSongs,
                     child: const Text('重试'),
                   ),
                 ],
               ),
             )
-          else if (_hotSongs.isEmpty && _loadingHot)
+          else if (songs.isEmpty && _loadingHot)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
               child: Center(
@@ -451,18 +650,18 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 ),
               ),
             )
-          else if (_hotSongs.isEmpty)
+          else if (songs.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                '暂时没有热歌数据，可以稍后刷新。',
+                '暂时没有热歌数据，可以稍后刷新或切换来源。',
                 style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
               ),
             )
-          else
-            for (var i = 0; i < _hotSongs.length && i < 5; i++)
+          else ...[
+            for (var i = 0; i < songs.length; i++)
               InkWell(
-                onTap: () => showRemoteTrackSheet(context, _hotSongs[i]),
+                onTap: () => showRemoteTrackSheet(context, songs[i]),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 32),
                   decoration: BoxDecoration(
@@ -492,8 +691,10 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       Expanded(
                         child: Text(
                           [
-                            _hotSongs[i].name,
-                            _hotSongs[i].artist,
+                            songs[i].name,
+                            songs[i].artist,
+                            if (showSource)
+                              sourceNames[songs[i].source] ?? songs[i].source,
                           ].where((v) => v.isNotEmpty).join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -512,41 +713,27 @@ class _DiscoverPageState extends State<DiscoverPage> {
                   ),
                 ),
               ),
+            if (error.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '部分来源加载失败：$error',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 10.5,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _recommendedPlaylists(BuildContext context, bool compact) {
-    if (_loadingRecommended && _recommended.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 14),
-        child: Center(
-          child: SizedBox.square(
-            dimension: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
-    }
-    final items = _recommended.take(8).toList();
-    if (compact) {
-      return SizedBox(
-        height: 186,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: items.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 9),
-          itemBuilder: (_, index) => SizedBox(
-            width: 150,
-            child: RemotePlaylistCard(
-              playlist: items[index],
-              onTap: () => openRemotePlaylist(context, items[index]),
-            ),
-          ),
-        ),
-      );
-    }
+  Widget _recommendedPlaylists(
+    BuildContext context,
+    List<RemotePlaylist> items,
+  ) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final cols = constraints.maxWidth < 600

@@ -6,33 +6,47 @@ import '../shell/shell_navigation.dart';
 import 'discover_widgets.dart';
 import 'remote_track_sheet.dart';
 
-/// Mobile recommendation feed: recommended playlists first, then hot songs,
-/// with a non-duplicative entry to the synced lyrics screen.
+/// Mobile recommendation feed: multi-source recommended playlists first, then
+/// multi-source hot songs, with provider filters and a lyrics entry.
 class DiscoverMobileFeed extends StatelessWidget {
   const DiscoverMobileFeed({
     super.key,
-    required this.recommendedSourceName,
-    required this.hotSongs,
-    required this.hotSourceName,
-    required this.hotLoading,
-    required this.hotError,
+    required this.recommendedSources,
+    required this.recommendedFilter,
+    required this.recommendedSourceLabel,
     required this.recommended,
     required this.recommendedLoading,
     required this.recommendedError,
+    required this.onSelectRecommendedSource,
+    required this.hotSources,
+    required this.hotFilter,
+    required this.hotSourceLabel,
+    required this.hotSongs,
+    required this.hotLoading,
+    required this.hotError,
+    required this.hotSourceNames,
+    required this.onSelectHotSource,
     required this.onRefresh,
     required this.onRefreshHot,
     required this.onRefreshRecommended,
     required this.onOpenPlaylist,
   });
 
-  final String? recommendedSourceName;
-  final List<RemoteTrack> hotSongs;
-  final String? hotSourceName;
-  final bool hotLoading;
-  final String? hotError;
+  final List<MusicSource> recommendedSources;
+  final String recommendedFilter;
+  final String recommendedSourceLabel;
   final List<RemotePlaylist> recommended;
   final bool recommendedLoading;
-  final String? recommendedError;
+  final String recommendedError;
+  final ValueChanged<String> onSelectRecommendedSource;
+  final List<MusicSource> hotSources;
+  final String hotFilter;
+  final String hotSourceLabel;
+  final List<RemoteTrack> hotSongs;
+  final bool hotLoading;
+  final String hotError;
+  final Map<String, String> hotSourceNames;
+  final ValueChanged<String> onSelectHotSource;
   final Future<void> Function() onRefresh;
   final VoidCallback onRefreshHot;
   final VoidCallback onRefreshRecommended;
@@ -43,9 +57,9 @@ class DiscoverMobileFeed extends StatelessWidget {
     final theme = Theme.of(context);
     final showRecommended =
         recommendedLoading ||
+        recommendedSources.isNotEmpty ||
         recommended.isNotEmpty ||
-        recommendedError != null ||
-        recommendedSourceName != null;
+        recommendedError.isNotEmpty;
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
@@ -57,13 +71,23 @@ class DiscoverMobileFeed extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: QilvMobileSectionTitle(
                 title: '为你推荐',
-                subtitle: recommendedSourceName,
+                subtitle: recommendedSourceLabel.isEmpty
+                    ? null
+                    : recommendedSourceLabel,
                 actionLabel: '分类歌单',
                 onAction: () =>
                     ShellScope.of(context).navigate(ShellScreen.collections),
               ),
             ),
             const SizedBox(height: 10),
+            if (recommendedSources.length > 1) ...[
+              DiscoverSourceFilter(
+                sources: recommendedSources,
+                selectedSourceId: recommendedFilter,
+                onSelected: onSelectRecommendedSource,
+              ),
+              const SizedBox(height: 10),
+            ],
             _recommendedSection(context, theme),
             const SizedBox(height: 22),
           ],
@@ -71,13 +95,21 @@ class DiscoverMobileFeed extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: QilvMobileSectionTitle(
               title: '此刻热听',
-              subtitle: hotSourceName,
+              subtitle: hotSourceLabel.isEmpty ? null : hotSourceLabel,
               actionLabel: '刷新',
               actionIcon: Icons.refresh_rounded,
               onAction: hotLoading ? null : onRefreshHot,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
+          if (hotSources.length > 1) ...[
+            DiscoverSourceFilter(
+              sources: hotSources,
+              selectedSourceId: hotFilter,
+              onSelected: onSelectHotSource,
+            ),
+            const SizedBox(height: 10),
+          ],
           _hotSongs(context, theme),
           const SizedBox(height: 16),
           const DiscoverLyricsEntry(compact: true),
@@ -98,10 +130,9 @@ class DiscoverMobileFeed extends StatelessWidget {
         ),
       );
     }
-    if (recommendedError != null && recommended.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
+    if (recommended.isEmpty) {
+      if (recommendedError.isNotEmpty) {
+        return Row(
           children: [
             Expanded(
               child: Text(
@@ -119,46 +150,59 @@ class DiscoverMobileFeed extends StatelessWidget {
               child: const Text('重试'),
             ),
           ],
-        ),
-      );
-    }
-    if (recommended.isEmpty) {
+        );
+      }
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Text(
-          '这个音源暂时没有返回推荐歌单，稍后刷新或切换音源试试。',
+          '这个来源暂时没有返回推荐歌单，稍后刷新或切换来源试试。',
           style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
         ),
       );
     }
-    final items = recommended.take(8).toList();
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: items.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 14,
-        crossAxisSpacing: 13,
-        childAspectRatio: .68,
-      ),
-      itemBuilder: (context, index) => RemotePlaylistCard(
-        playlist: items[index],
-        onTap: () => onOpenPlaylist(items[index]),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: recommended.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 14,
+            crossAxisSpacing: 13,
+            childAspectRatio: .68,
+          ),
+          itemBuilder: (context, index) => RemotePlaylistCard(
+            playlist: recommended[index],
+            onTap: () => onOpenPlaylist(recommended[index]),
+          ),
+        ),
+        if (recommendedError.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              '部分来源加载失败：$recommendedError',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11.5,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+      ],
     );
   }
 
   Widget _hotSongs(BuildContext context, ThemeData theme) {
-    if (hotError != null) {
+    if (hotError.isNotEmpty && hotSongs.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
             Expanded(
               child: Text(
-                hotError!,
-                maxLines: 2,
+                '热歌暂时不可用：$hotError',
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontSize: 12,
@@ -190,9 +234,11 @@ class DiscoverMobileFeed extends StatelessWidget {
         ),
       );
     }
+    final showSource = hotSources.length > 1 && hotFilter == 'all';
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < hotSongs.length && i < 5; i++)
+        for (var i = 0; i < hotSongs.length; i++)
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -218,10 +264,25 @@ class DiscoverMobileFeed extends StatelessWidget {
               Expanded(
                 child: RemoteTrackRow(
                   track: hotSongs[i],
+                  sourceLabel: showSource
+                      ? (hotSourceNames[hotSongs[i].source] ??
+                            hotSongs[i].source)
+                      : '',
                   onTap: () => showRemoteTrackSheet(context, hotSongs[i]),
                 ),
               ),
             ],
+          ),
+        if (hotError.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              '部分来源加载失败：$hotError',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11.5,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
       ],
     );

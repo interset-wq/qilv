@@ -46,7 +46,7 @@ void main() {
   });
 
   testWidgets(
-    'mobile recommendation feed shows recommended playlists before hot songs',
+    'mobile feed mixes recommended playlists and hot songs from all sources',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(420, 1200));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -55,7 +55,35 @@ void main() {
           theme: AppTheme.light(),
           home: Scaffold(
             body: DiscoverMobileFeed(
-              recommendedSourceName: '网易云音乐',
+              recommendedSources: const [
+                MusicSource(id: 'netease', name: '网易云音乐', search: true),
+                MusicSource(id: 'qq', name: 'QQ 音乐', search: true),
+              ],
+              recommendedFilter: 'all',
+              recommendedSourceLabel: '2 个来源',
+              recommended: const [
+                RemotePlaylist(
+                  id: 'p1',
+                  name: '为你推荐的歌单',
+                  source: 'netease',
+                  creator: '栖岸',
+                ),
+                RemotePlaylist(
+                  id: 'p2',
+                  name: '另一平台的歌单',
+                  source: 'qq',
+                  creator: '栖岸',
+                ),
+              ],
+              recommendedLoading: false,
+              recommendedError: '',
+              onSelectRecommendedSource: (_) {},
+              hotSources: const [
+                MusicSource(id: 'netease', name: '网易云音乐', search: true),
+                MusicSource(id: 'qq', name: 'QQ 音乐', search: true),
+              ],
+              hotFilter: 'all',
+              hotSourceLabel: '2 个来源',
               hotSongs: const [
                 RemoteTrack(
                   id: 'h1',
@@ -65,20 +93,19 @@ void main() {
                   source: 'netease',
                   duration: 200,
                 ),
-              ],
-              hotSourceName: '网易云音乐',
-              hotLoading: false,
-              hotError: null,
-              recommended: const [
-                RemotePlaylist(
-                  id: 'p1',
-                  name: '为你推荐的歌单',
-                  source: 'netease',
-                  creator: '栖岸',
+                RemoteTrack(
+                  id: 'h2',
+                  name: '热歌二',
+                  artist: '另一歌手',
+                  album: '',
+                  source: 'qq',
+                  duration: 180,
                 ),
               ],
-              recommendedLoading: false,
-              recommendedError: null,
+              hotLoading: false,
+              hotError: '',
+              hotSourceNames: const {'netease': '网易云音乐', 'qq': 'QQ 音乐'},
+              onSelectHotSource: (_) {},
               onRefresh: () async {},
               onRefreshHot: () {},
               onRefreshRecommended: () {},
@@ -98,6 +125,11 @@ void main() {
         lessThan(tester.getTopLeft(hot).dy),
       );
       expect(find.text('为你推荐的歌单'), findsOneWidget);
+      expect(find.text('另一平台的歌单'), findsOneWidget);
+      expect(find.text('全部'), findsNWidgets(2));
+      expect(find.text('QQ 音乐'), findsNWidgets(2));
+      expect(find.text('热歌一'), findsOneWidget);
+      expect(find.text('热歌二'), findsOneWidget);
     },
   );
 }

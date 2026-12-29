@@ -358,10 +358,16 @@ class DiscoverOnlineBanner extends StatelessWidget {
 
 /// Single remote track row used by search groups, hot songs, and sheets.
 class RemoteTrackRow extends StatelessWidget {
-  const RemoteTrackRow({super.key, required this.track, required this.onTap});
+  const RemoteTrackRow({
+    super.key,
+    required this.track,
+    required this.onTap,
+    this.sourceLabel = '',
+  });
 
   final RemoteTrack track;
   final VoidCallback onTap;
+  final String sourceLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -376,6 +382,7 @@ class RemoteTrackRow extends StatelessWidget {
     );
     final subtitle = [
       track.artist,
+      if (sourceLabel.isNotEmpty) sourceLabel,
       track.album,
     ].where((value) => value.isNotEmpty).join(' · ');
     return Material(
@@ -756,6 +763,48 @@ class DiscoverLyricsEntry extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Horizontal provider chips for a multi-source Discover feed section.
+class DiscoverSourceFilter extends StatelessWidget {
+  const DiscoverSourceFilter({
+    super.key,
+    required this.sources,
+    required this.selectedSourceId,
+    required this.onSelected,
+  });
+
+  final List<MusicSource> sources;
+  final String selectedSourceId;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    if (sources.length <= 1) return const SizedBox.shrink();
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          QilvMobilePill(
+            label: '全部',
+            selected: selectedSourceId == 'all',
+            onTap: () => onSelected('all'),
+          ),
+          for (final source in sources) ...[
+            const SizedBox(width: 7),
+            QilvSourcePill(
+              label: source.name,
+              sourceId: source.id,
+              compact: true,
+              selected: selectedSourceId == source.id,
+              onTap: () => onSelected(source.id),
+            ),
+          ],
+        ],
       ),
     );
   }
