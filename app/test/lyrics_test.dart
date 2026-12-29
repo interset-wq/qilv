@@ -47,4 +47,36 @@ void main() {
     expect(parsed.activeIndexAt(const Duration(seconds: 20)), 1);
     expect(parsed.activeIndexAt(const Duration(seconds: 35)), 2);
   });
+
+  test('groups music-lib original, romanization, and translation tracks', () {
+    const raw = '''
+[ti:潮汐之间]
+[ar:林屿]
+[00:01.00]潮汐之间
+[00:01.00]Chao xi zhi jian
+[00:01.00]Between the tides
+[00:04.50]月光把远方留在这里
+[00:04.50]Between the tides I hear my voice
+''';
+    final parsed = parseLyrics(raw);
+    expect(parsed.isTimed, isTrue);
+    expect(parsed.lines, hasLength(2));
+    expect(parsed.lines.first.text, '潮汐之间');
+    expect(parsed.lines.first.romanization, 'Chao xi zhi jian');
+    expect(parsed.lines.first.translation, 'Between the tides');
+    expect(parsed.hasRomanization, isTrue);
+    expect(parsed.hasTranslation, isTrue);
+    // Only translation provided: keep it in translation, not romanization.
+    expect(parsed.lines[1].translation, 'Between the tides I hear my voice');
+    expect(parsed.lines[1].romanization, isEmpty);
+  });
+
+  test('recognizes Chinese translation lines without mislabeling them', () {
+    final parsed = parseLyrics(
+      '[00:01.00]光の中へ\n[00:01.00]Hikari no naka e\n[00:01.00]走向光里',
+    );
+    expect(parsed.lines.first.text, '光の中へ');
+    expect(parsed.lines.first.romanization, 'Hikari no naka e');
+    expect(parsed.lines.first.translation, '走向光里');
+  });
 }

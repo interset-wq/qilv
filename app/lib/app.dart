@@ -26,7 +26,11 @@ class QilvApp extends StatelessWidget {
       providers: [
         Provider<ApiClient>.value(value: api),
         ChangeNotifierProvider(create: (_) => LibraryController(api)..load()),
-        ChangeNotifierProvider(create: (_) => OnlineController(api)..load()),
+        ChangeNotifierProvider(
+          create: (context) => OnlineController(api)
+            ..onLibraryChanged = context.read<LibraryController>().refresh
+            ..load(),
+        ),
         ChangeNotifierProvider(
           create: (context) {
             final online = context.read<OnlineController>();

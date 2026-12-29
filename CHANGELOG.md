@@ -4,6 +4,11 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Added full online collection, rankings, link-import, lyrics, and source-management screens matching `docs/ui-design.html`: desktop sidebar with online music routes, topbar crumb/global local search, mobile online context tabs, chart feature/hot songs/quick entries/recommended playlists on Discover, per-source chart catalog with playable ranked lists, recommended/category playlist browsing with inline collection detail, link parsing preview with preserved playlist/album metadata, synchronized lyrics panel with original/translation/romanization modes, and source capability/account cards.
+- Shared-link parsing now returns the provider's playlist/album metadata (`kind` + `playlist`) alongside songs, so imported collections keep name, cover, creator, description, counts, link, and provider `extra` fields.
+- Completed Flutter models for `RemoteTopList` (frequency, counts, link, extra) and `PlaylistCategory` (count, extra); added shared online playback/queue/import/download actions and full queue insertion support for remote tracks.
+- Fixed remote collection import: downloads that complete after the import are automatically linked into the created local playlist, and completed downloads are indexed into the local library via a backend completion callback.
+- Enhanced lyrics parsing groups `music-lib` original/romanization/translation lines that share timestamps and renders them in synced lyrics views instead of duplicating lines.
 - Corrected the provider capability matrix to match `music-lib v1.1.2` (parse link, album/playlist/album search, ranking/hot songs, categories, recommendations, user playlists, QR/account) and added explicit `searchAlbum`/`searchPlaylist`/`hotSongs`/`recommended` flags to the API and Flutter models.
 - Fixed shared-link parsing for all wired providers (including Apple Music, Spotify, Qianqian, Jamendo, 5sing, and Migu) with song/playlist/album link heuristics and domain detection.
 - Added typed album and playlist search endpoints (`POST /api/v1/search/albums`, `POST /api/v1/search/playlists`) with per-source credentials, capability skipping, and provider-order preservation; Discover now has 单曲/歌单/专辑 search modes and renders album/playlist result groups with detail import/download actions.

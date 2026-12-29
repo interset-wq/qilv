@@ -6,15 +6,26 @@ Exploration date: 2026-12-28. Inspected dependency `github.com/guohuiyuan/music-
 
 ## What QILV uses today
 
-QILV currently wires four providers (`netease`, `qq`, `kugou`, `kuwo`) behind `backend/internal/sources/adapters.go` and uses:
+QILV wires all eleven reviewed providers (`netease`, `qq`, `kugou`, `kuwo`,
+`migu`, `qianqian`, `jamendo`, `fivesing`, `bilibili`, `apple`, `spotify`)
+behind `backend/internal/sources/adapters.go` and uses:
 
-- `Search(keyword)` for online search
-- `AvailableQualityOptions()` for account-aware quality tiers
-- `GetDownloadURLWithQuality(song, quality)` for exact-quality stream resolution
-- `GetLyrics(song)` for remote lyrics
-- `New(cookie)` per request, with provider cookies kept in platform secure storage
+- `Search`, `SearchAlbum`, `SearchPlaylist` for typed online search
+- `AvailableQualityOptions()` and `GetDownloadURLWithQuality` for exact-quality
+  stream resolution
+- `GetLyrics(song)` for enhanced lyrics; the Flutter parser groups same-timestamp
+  original/romanization/translation lines returned by `ConvertVerbatimLRC`
+- Native capability helpers for top lists, hot songs, playlist/album details,
+  categories, recommendations, user playlists, shared-link parsing, QR login,
+  account status, and provider-specific quality/token configuration
+- Per-source client reuse keyed by cookie fingerprint, with credentials kept in
+  platform secure storage
 
-Provider song JSON (including `Extra`, `IsVIP`, `Cover`, `Link`, `AlbumID`, `Size`, `Bitrate`) is preserved end to end.
+Provider JSON (songs, playlists, top lists, categories, including `Extra`,
+`IsVIP`, `Cover`, `Link`, `AlbumID`, `Size`, `Bitrate`, counts, and update
+frequency) is preserved end to end. The historical sections below record the
+original exploration; current runtime behavior lives in
+[`provider-capabilities.md`](provider-capabilities.md).
 
 ## Provider capability matrix (v1.1.2)
 

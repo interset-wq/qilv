@@ -360,7 +360,7 @@ class ApiClient {
         .toList();
   }
 
-  Future<List<RemoteTrack>> parseSourceLink(
+  Future<ParsedSourceLink> parseSourceLink(
     String link, {
     String source = '',
     String cookie = '',
@@ -377,16 +377,22 @@ class ApiClient {
     );
     final raw = data['songs'];
     final detected = (data['source'] ?? source).toString();
-    if (raw is! List) return const [];
-    return raw
-        .whereType<Map>()
-        .map(
-          (item) => RemoteTrack.fromJson(
-            Map<String, dynamic>.from(item),
-            fallbackSource: detected,
-          ),
-        )
-        .toList();
+    final tracks = raw is List
+        ? raw
+              .whereType<Map>()
+              .map(
+                (item) => RemoteTrack.fromJson(
+                  Map<String, dynamic>.from(item),
+                  fallbackSource: detected,
+                ),
+              )
+              .toList()
+        : <RemoteTrack>[];
+    return ParsedSourceLink.fromJson(
+      data,
+      tracks: tracks,
+      fallbackSource: detected,
+    );
   }
 
   Future<String> detectSourceLink(String link) async {

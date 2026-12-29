@@ -62,7 +62,9 @@ The runtime capability matrix exposes the implemented feature flags `parseLink`,
 - `POST /api/v1/sources/parse-link` parses song, playlist, and album links for
   every provider advertising `parseLink`; `POST /api/v1/sources/detect-link`
   recognizes those provider domains (including Apple Music, Spotify, and
-  Qianqian).
+  Qianqian). The response includes `kind` (`song`, `playlist`, or `album`) and
+  the provider's `playlist` metadata when the source returned one, preserving
+  `track_count`, `play_count`, `creator`, `description`, `link`, and `extra`.
 
 ### QR login and credentials
 
@@ -83,7 +85,7 @@ The runtime capability matrix exposes the implemented feature flags `parseLink`,
 ## Download policy
 
 - Save location: `<core data dir>/downloads/` on every platform (app-private storage on Android/iOS, QILV data directory on desktop). Paths are sanitized and restricted to that directory.
-- Metadata/cover policy: downloaded bytes are stored as returned by the provider. QILV records metadata in the download job record and does not rewrite audio tags or embed cover art or lyrics into the file.
+- Metadata/cover policy: downloaded bytes are stored as returned by the provider. QILV records metadata in the download job record and does not rewrite audio tags or embed cover art or lyrics into the file. On completion, the downloaded file is indexed into the local library (and linked into any local playlist import that queued it).
 - Remote cover art is fetched on demand by Flutter `Image.network` for display only; it is not embedded into audio files. Cache is bounded by Flutter's image cache and can be evicted by the OS/runtime.
 - Streaming writes go to a `.part` file and are renamed only after completion. Interrupted jobs are marked `download_interrupted` after an app restart because provider stream URLs are short-lived.
 - Pause/resume uses HTTP `Range` when the provider supports it (`206 Partial Content` / `Accept-Ranges: bytes`), and restarts from zero when it does not.

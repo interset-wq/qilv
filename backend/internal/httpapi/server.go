@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/interset-wq/qilv/backend/internal/assistant"
@@ -41,6 +43,25 @@ func NewServerWithServices(
 	assistantService *assistant.Service,
 ) *Server {
 	downloadManager, downloadErr := downloads.NewManager(filepath.Join(store.DataDir(), "downloads"))
+	if downloadManager != nil && downloadErr == nil {
+		downloadManager.SetOnComplete(func(job downloads.Job) {
+			if job.FilePath == "" {
+				return
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			format := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(job.Format)), ".")
+			title := strings.TrimSpace(job.Name)
+			if title == "" {
+				base := filepath.Base(job.FilePath)
+				title = strings.TrimSuffix(base, filepath.Ext(base))
+			}
+			_ = store.UpsertTrack(ctx, storage.Track{
+				Path: job.FilePath, Title: title, Artist: job.Artist,
+				Album: job.Album, Format: format, Size: job.Total,
+			})
+		})
+	}
 	if assistantService != nil && sourceService != nil {
 		assistantService.SetSourceService(sourceService)
 	}

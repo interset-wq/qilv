@@ -105,6 +105,35 @@ func TestDownloadCompletesChecksumsAndDeduplicates(t *testing.T) {
 	}
 }
 
+func TestDownloadNotifiesCompletionCallback(t *testing.T) {
+	payload := []byte("qilv-callback")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(payload)
+	}))
+	defer server.Close()
+	manager, err := NewManager(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	completed := make(chan Job, 1)
+	manager.SetOnComplete(func(job Job) { completed <- job })
+	job, err := manager.Enqueue(Request{
+		Source: "mock", SongID: "song-1", Name: "Track", Artist: "Artist",
+		Quality: "auto", Format: "mp3", URL: server.URL,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case done := <-completed:
+		if done.ID != job.ID || done.Status != StatusCompleted || done.FilePath == "" {
+			t.Fatalf("callback job = %#v", done)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("completion callback was not invoked")
+	}
+}
+
 func TestPauseAndResumeUsesHTTPRange(t *testing.T) {
 	payload := bytes.Repeat([]byte("0123456789abcdef"), 8192) // 128 KiB
 	var requests atomic.Int32

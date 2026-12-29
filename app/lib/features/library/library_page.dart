@@ -28,11 +28,28 @@ class _LibraryPageState extends State<LibraryPage> {
   bool _showFavorites = false;
   int? _playlistId;
   Future<List<LocalTrack>>? _playlistRequest;
+  LibraryController? _linkedLibrary;
 
   @override
   void initState() {
     super.initState();
     widget.playlistSelection?.addListener(_onExternalPlaylist);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final library = context.read<LibraryController>();
+    if (!identical(_linkedLibrary, library)) {
+      _linkedLibrary?.removeListener(_syncExternalQuery);
+      _linkedLibrary = library..addListener(_syncExternalQuery);
+      _syncExternalQuery();
+    }
+  }
+
+  void _syncExternalQuery() {
+    final query = _linkedLibrary?.query ?? '';
+    if (_search.text != query) _search.text = query;
   }
 
   @override
@@ -46,6 +63,7 @@ class _LibraryPageState extends State<LibraryPage> {
 
   @override
   void dispose() {
+    _linkedLibrary?.removeListener(_syncExternalQuery);
     widget.playlistSelection?.removeListener(_onExternalPlaylist);
     _search.dispose();
     super.dispose();

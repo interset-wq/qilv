@@ -8,6 +8,12 @@ import (
 	"github.com/guohuiyuan/music-lib/model"
 )
 
+const (
+	LinkKindSong     = "song"
+	LinkKindPlaylist = "playlist"
+	LinkKindAlbum    = "album"
+)
+
 type linkSongParser interface {
 	Parse(link string) (*model.Song, error)
 }
@@ -18,6 +24,16 @@ type linkPlaylistParser interface {
 
 type linkAlbumParser interface {
 	ParseAlbum(link string) (*model.Playlist, []model.Song, error)
+}
+
+// ParsedLink keeps both provider collection metadata and its tracks. The
+// Playlist field is populated only when the provider returned one (playlist
+// or album links); song links leave it nil.
+type ParsedLink struct {
+	Source   string          `json:"source"`
+	Kind     string          `json:"kind"`
+	Playlist *model.Playlist `json:"playlist,omitempty"`
+	Songs    []model.Song    `json:"songs"`
 }
 
 // DetectSource infers the provider from a shared URL. It returns an empty
@@ -55,6 +71,16 @@ func (s *Service) DetectSource(link string) (string, string) {
 // ParseLink resolves a provider-specific share URL into tracks. If sourceID
 // is empty it attempts to detect the provider from the link.
 func (s *Service) ParseLink(ctx context.Context, sourceID, link, cookie string) ([]model.Song, error) {
+	parsed, err := s.ParseLinkDetailed(ctx, sourceID, link, cookie)
+	if err != nil {
+		return nil, err
+	}
+	return parsed.Songs, nil
+}
+
+// ParseLinkDetailed resolves a share URL while preserving collection metadata
+// returned by music-lib playlist and album parsers.
+func (s *Service) ParseLinkDetailed(ctx context.Context, sourceID, link, cookie string) (*ParsedLink, error) {
 	link = strings.TrimSpace(link)
 	if link == "" {
 		return nil, errors.New("link is required")
@@ -78,20 +104,30 @@ func (s *Service) ParseLink(ctx context.Context, sourceID, link, cookie string) 
 	if err != nil {
 		return nil, err
 	}
-	var songs []model.Song
+	parsed := &ParsedLink{Source: source.ID, Kind: linkKind(link), Songs: []model.Song{}}
 	if provider, ok := source.Provider.(ParseLinkProvider); ok {
-		songs, err = runWithContext(ctx, func() ([]model.Song, error) {
+		songs, parseErr := runWithContext(ctx, func() ([]model.Song, error) {
 			return provider.ParseLink(link, cookie)
 		})
+		parsed.Songs = songs
+		err = parseErr
 	} else {
 		client, cok := s.nativeClient(source, cookie)
 		if !cok {
 			rt.end()
 			return nil, ErrUnsupported
 		}
-		songs, err = runWithContext(ctx, func() ([]model.Song, error) {
-			return parseLinkByClient(client, link)
+		type clientParse struct {
+			playlist *model.Playlist
+			songs    []model.Song
+		}
+		result, parseErr := runWithContext(ctx, func() (clientParse, error) {
+			playlist, songs, parseErr := parseLinkByClient(client, link)
+			return clientParse{playlist: playlist, songs: songs}, parseErr
 		})
+		parsed.Playlist = result.playlist
+		parsed.Songs = result.songs
+		err = parseErr
 	}
 	rt.end()
 	s.noteSourceOutcome(source.ID, err)
@@ -99,42 +135,54 @@ func (s *Service) ParseLink(ctx context.Context, sourceID, link, cookie string) 
 	if err != nil {
 		return nil, err
 	}
-	if songs == nil {
-		songs = []model.Song{}
+	if parsed.Songs == nil {
+		parsed.Songs = []model.Song{}
 	}
-	return songs, nil
+	if parsed.Playlist != nil && strings.TrimSpace(parsed.Playlist.Source) == "" {
+		parsed.Playlist.Source = source.ID
+	}
+	return parsed, nil
 }
 
-func parseLinkByClient(client any, link string) ([]model.Song, error) {
-	lower := strings.ToLower(link)
-	switch {
-	case isPlaylistLink(lower):
+func parseLinkByClient(client any, link string) (*model.Playlist, []model.Song, error) {
+	switch linkKind(link) {
+	case LinkKindPlaylist:
 		parser, ok := client.(linkPlaylistParser)
 		if !ok {
-			return nil, ErrUnsupported
+			return nil, nil, ErrUnsupported
 		}
-		_, songs, err := parser.ParsePlaylist(link)
-		return songs, err
-	case isAlbumLink(lower) && !hasTrackQuery(lower):
+		return parser.ParsePlaylist(link)
+	case LinkKindAlbum:
 		parser, ok := client.(linkAlbumParser)
 		if !ok {
-			return nil, ErrUnsupported
+			return nil, nil, ErrUnsupported
 		}
-		_, songs, err := parser.ParseAlbum(link)
-		return songs, err
+		return parser.ParseAlbum(link)
 	default:
 		parser, ok := client.(linkSongParser)
 		if !ok {
-			return nil, ErrUnsupported
+			return nil, nil, ErrUnsupported
 		}
 		song, err := parser.Parse(link)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if song == nil {
-			return []model.Song{}, nil
+			return nil, []model.Song{}, nil
 		}
-		return []model.Song{*song}, nil
+		return nil, []model.Song{*song}, nil
+	}
+}
+
+func linkKind(link string) string {
+	lower := strings.ToLower(link)
+	switch {
+	case isPlaylistLink(lower):
+		return LinkKindPlaylist
+	case isAlbumLink(lower) && !hasTrackQuery(lower):
+		return LinkKindAlbum
+	default:
+		return LinkKindSong
 	}
 }
 

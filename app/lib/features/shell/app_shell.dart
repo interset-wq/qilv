@@ -8,27 +8,74 @@ import '../../core/player_controller.dart';
 import '../assistant/assistant_page.dart';
 import '../discover/discover_page.dart';
 import '../library/library_page.dart';
+import '../online/collections_page.dart';
+import '../online/link_import_page.dart';
+import '../online/lyrics_page.dart';
+import '../online/rankings_page.dart';
+import '../online/sources_page.dart';
 import '../toolbox/toolbox_page.dart';
 import 'keyboard_shortcuts.dart';
 import 'player_bar.dart';
+import 'shell_navigation.dart';
+import 'topbar.dart';
 
 class _NavItem {
   const _NavItem({
     required this.icon,
     required this.label,
-    required this.mobileLabel,
+    required this.screen,
   });
 
   final IconData icon;
   final String label;
-  final String mobileLabel;
+  final ShellScreen screen;
 }
 
-const _navItems = <_NavItem>[
-  _NavItem(icon: Icons.library_music_outlined, label: '曲库', mobileLabel: '曲库'),
-  _NavItem(icon: Icons.explore_outlined, label: '发现', mobileLabel: '发现'),
-  _NavItem(icon: Icons.tune_rounded, label: '工具箱', mobileLabel: '工具箱'),
-  _NavItem(icon: Icons.forum_outlined, label: '栖律助手', mobileLabel: '助手'),
+const _primaryItems = <_NavItem>[
+  _NavItem(
+    icon: Icons.library_music_outlined,
+    label: '曲库',
+    screen: ShellScreen.library,
+  ),
+  _NavItem(
+    icon: Icons.explore_outlined,
+    label: '发现',
+    screen: ShellScreen.discover,
+  ),
+  _NavItem(icon: Icons.tune_rounded, label: '工具箱', screen: ShellScreen.toolbox),
+  _NavItem(
+    icon: Icons.forum_outlined,
+    label: '栖律助手',
+    screen: ShellScreen.assistant,
+  ),
+];
+
+const _onlineItems = <_NavItem>[
+  _NavItem(
+    icon: Icons.leaderboard_outlined,
+    label: '榜单',
+    screen: ShellScreen.rankings,
+  ),
+  _NavItem(
+    icon: Icons.album_outlined,
+    label: '歌单与专辑',
+    screen: ShellScreen.collections,
+  ),
+  _NavItem(
+    icon: Icons.link_rounded,
+    label: '链接导入',
+    screen: ShellScreen.linkImport,
+  ),
+  _NavItem(
+    icon: Icons.lyrics_outlined,
+    label: '同步歌词',
+    screen: ShellScreen.lyrics,
+  ),
+  _NavItem(
+    icon: Icons.podcasts_outlined,
+    label: '音源与账号',
+    screen: ShellScreen.sources,
+  ),
 ];
 
 const _playlistDots = <Color>[
@@ -47,7 +94,8 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  int _destination = 0;
+  ShellScreen _screen = ShellScreen.library;
+  ShellScreen _secondaryReturn = ShellScreen.discover;
   final _selectedPlaylist = ValueNotifier<int?>(null);
 
   @override
@@ -56,16 +104,35 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  void _select(int index) {
-    if (index < 0 || index >= _navItems.length || index == _destination) {
-      return;
-    }
-    setState(() => _destination = index);
+  void _navigate(ShellScreen screen, {bool root = false}) {
+    if (screen == _screen) return;
+    setState(() {
+      if (screen.isSecondary) {
+        _secondaryReturn = _screen;
+      }
+      _screen = screen;
+      if (screen != ShellScreen.library) {
+        // Playlist highlight only applies while the library is visible.
+      }
+    });
+  }
+
+  void _back() {
+    if (!_screen.isSecondary) return;
+    final target = _secondaryReturn;
+    setState(() {
+      _screen = target.isSecondary ? ShellScreen.discover : target;
+    });
+  }
+
+  void _selectPrimary(int index) {
+    if (index < 0 || index >= _primaryItems.length) return;
+    _navigate(_primaryItems[index].screen, root: true);
   }
 
   void _openPlaylist(int id) {
     _selectedPlaylist.value = id;
-    _select(0);
+    setState(() => _screen = ShellScreen.library);
   }
 
   PlayerController? _player() {
@@ -76,18 +143,24 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  Widget _pageFor(ShellScreen screen) => switch (screen) {
+    ShellScreen.library => LibraryPage(playlistSelection: _selectedPlaylist),
+    ShellScreen.discover => const DiscoverPage(),
+    ShellScreen.toolbox => const ToolboxPage(),
+    ShellScreen.assistant => const AssistantPage(),
+    ShellScreen.rankings => const RankingsPage(),
+    ShellScreen.collections => const CollectionsPage(),
+    ShellScreen.linkImport => const LinkImportPage(),
+    ShellScreen.lyrics => const LyricsPage(),
+    ShellScreen.sources => const SourcesPage(),
+  };
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final library = context.watch<LibraryController>();
-    final pages = [
-      LibraryPage(playlistSelection: _selectedPlaylist),
-      const DiscoverPage(),
-      const ToolboxPage(),
-      const AssistantPage(),
-    ];
     final shortcuts = QilvKeyboardShortcuts(
-      onSelectTab: _select,
+      onSelectTab: _selectPrimary,
       onPlayPause: () {
         final player = _player();
         if (player?.current != null) player!.toggle();
@@ -112,23 +185,28 @@ class _AppShellState extends State<AppShell> {
                     : target),
         );
       },
-      child: Scaffold(
-        body: SafeArea(
-          child: Row(
-            children: [
-              if (wide) _sidebar(context, library),
-              Expanded(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: IndexedStack(index: _destination, children: pages),
-                    ),
-                    const PlayerBar(),
-                    if (!wide) _bottomNav(context),
-                  ],
+      child: ShellScope(
+        current: _screen,
+        navigate: _navigate,
+        back: _back,
+        canGoBack: _screen.isSecondary,
+        child: Scaffold(
+          body: SafeArea(
+            child: Row(
+              children: [
+                if (wide) _sidebar(context, library),
+                Expanded(
+                  child: Column(
+                    children: [
+                      const QilvTopBar(),
+                      Expanded(child: _pageFor(_screen)),
+                      const PlayerBar(),
+                      if (!wide) _bottomNav(context),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -138,6 +216,7 @@ class _AppShellState extends State<AppShell> {
 
   Widget _bottomNav(BuildContext context) {
     final theme = Theme.of(context);
+    final selected = _screen.primaryIndex ?? 1;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: theme.dividerColor)),
@@ -146,15 +225,15 @@ class _AppShellState extends State<AppShell> {
         label: '主导航',
         container: true,
         child: NavigationBar(
-          selectedIndex: _destination,
+          selectedIndex: selected,
+          onDestinationSelected: _selectPrimary,
           destinations: [
-            for (final item in _navItems)
+            for (final item in _primaryItems)
               NavigationDestination(
                 icon: Icon(item.icon),
-                label: item.mobileLabel,
+                label: item.screen == ShellScreen.assistant ? '助手' : item.label,
               ),
           ],
-          onDestinationSelected: _select,
         ),
       ),
     );
@@ -162,7 +241,6 @@ class _AppShellState extends State<AppShell> {
 
   Widget _sidebar(BuildContext context, LibraryController library) {
     final theme = Theme.of(context);
-    final playlists = library.playlists;
     return Container(
       width: 228,
       decoration: BoxDecoration(
@@ -175,7 +253,7 @@ class _AppShellState extends State<AppShell> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(13, 0, 13, 34),
+              padding: const EdgeInsets.fromLTRB(13, 0, 13, 26),
               child: Row(
                 children: [
                   SvgPicture.asset(
@@ -209,63 +287,70 @@ class _AppShellState extends State<AppShell> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(13, 0, 13, 9),
-              child: Text(
-                '你的音乐空间',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 11,
-                  letterSpacing: .3,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(
-                    alpha: .75,
-                  ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _navLabel(context, '你的音乐空间'),
+                    for (var index = 0; index < _primaryItems.length; index++)
+                      _sideItem(
+                        context,
+                        _primaryItems[index],
+                        selected: _screen == _primaryItems[index].screen,
+                        count: index == 0 && library.tracks.isNotEmpty
+                            ? library.tracks.length
+                            : null,
+                        onTap: () {
+                          if (_primaryItems[index].screen ==
+                                  ShellScreen.library &&
+                              _selectedPlaylist.value != null) {
+                            _selectedPlaylist.value = null;
+                          }
+                          _navigate(_primaryItems[index].screen, root: true);
+                        },
+                      ),
+                    const SizedBox(height: 16),
+                    _navLabel(context, '在线音乐'),
+                    for (final item in _onlineItems)
+                      _sideItem(
+                        context,
+                        item,
+                        selected: _screen == item.screen,
+                        onTap: () => _navigate(item.screen),
+                      ),
+                    if (library.playlists.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 20, 10, 0),
+                        child: Divider(height: 1, color: theme.dividerColor),
+                      ),
+                      const SizedBox(height: 14),
+                      _navLabel(context, '我的歌单'),
+                      _playlistList(context, library.playlists),
+                    ],
+                  ],
                 ),
               ),
             ),
-            Semantics(
-              label: '主导航',
-              container: true,
-              child: Column(
-                children: [
-                  for (var index = 0; index < _navItems.length; index++)
-                    _sideItem(
-                      context,
-                      index,
-                      count: index == 0 ? library.tracks.length : null,
-                    ),
-                ],
-              ),
-            ),
-            if (playlists.isEmpty)
-              const Spacer()
-            else ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 25, 10, 0),
-                child: Divider(height: 1, color: theme.dividerColor),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(13, 20, 13, 9),
-                child: Text(
-                  '我的歌单',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 11,
-                    letterSpacing: .3,
-                    color: theme.colorScheme.onSurfaceVariant.withValues(
-                      alpha: .75,
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _playlistList(context, playlists),
-                ),
-              ),
-            ],
-            if (playlists.isNotEmpty) const SizedBox(height: 12),
+            const SizedBox(height: 10),
             _localNote(context),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _navLabel(BuildContext context, String label) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(13, 0, 13, 8),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          fontSize: 11,
+          letterSpacing: .3,
+          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: .72),
         ),
       ),
     );
@@ -293,7 +378,8 @@ class _AppShellState extends State<AppShell> {
     int? selectedId,
   ) {
     final theme = Theme.of(context);
-    final selected = selectedId == playlist.id && _destination == 0;
+    final selected =
+        selectedId == playlist.id && _screen == ShellScreen.library;
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Semantics(
@@ -311,7 +397,7 @@ class _AppShellState extends State<AppShell> {
               onTap: () => _openPlaylist(playlist.id),
               borderRadius: BorderRadius.circular(10),
               child: SizedBox(
-                height: 36,
+                height: 34,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 13),
                   child: Row(
@@ -331,7 +417,7 @@ class _AppShellState extends State<AppShell> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 13,
+                            fontSize: 12.5,
                             color: selected
                                 ? theme.colorScheme.primary
                                 : theme.colorScheme.onSurfaceVariant,
@@ -355,7 +441,7 @@ class _AppShellState extends State<AppShell> {
   Widget _localNote(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: theme.colorScheme.secondaryContainer.withValues(alpha: .58),
         borderRadius: BorderRadius.circular(14),
@@ -396,19 +482,23 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  Widget _sideItem(BuildContext context, int index, {int? count}) {
+  Widget _sideItem(
+    BuildContext context,
+    _NavItem item, {
+    required bool selected,
+    required VoidCallback onTap,
+    int? count,
+  }) {
     final theme = Theme.of(context);
-    final selected = _destination == index;
-    final item = _navItems[index];
     final inactive = theme.colorScheme.onSurfaceVariant;
     final color = selected ? theme.colorScheme.primary : inactive;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 3),
       child: Semantics(
         selected: selected,
         button: true,
         label: item.label,
-        onTap: () => _select(index),
+        onTap: onTap,
         child: ExcludeSemantics(
           child: Material(
             color: selected
@@ -416,23 +506,23 @@ class _AppShellState extends State<AppShell> {
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
-              onTap: () => _select(index),
+              onTap: onTap,
               borderRadius: BorderRadius.circular(12),
               child: SizedBox(
-                height: 43,
+                height: 40,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 13),
                   child: Row(
                     children: [
-                      Icon(item.icon, size: 19, color: color),
-                      const SizedBox(width: 12),
+                      Icon(item.icon, size: 18, color: color),
+                      const SizedBox(width: 11),
                       Expanded(
                         child: Text(
                           item.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 13,
+                            fontSize: 12.5,
                             color: color,
                             fontWeight: selected
                                 ? FontWeight.w600
@@ -444,7 +534,7 @@ class _AppShellState extends State<AppShell> {
                         Text(
                           '$count',
                           style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: 11,
+                            fontSize: 10.5,
                             color: inactive.withValues(alpha: .8),
                           ),
                         ),

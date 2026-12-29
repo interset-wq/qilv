@@ -60,10 +60,11 @@ class DiscoverSearchPanel extends StatelessWidget {
     required this.onSearchKindChanged,
     required this.recentQueries,
     required this.onPickRecent,
-    required this.link,
-    required this.importingLink,
-    required this.linkError,
-    required this.onImportLink,
+    this.link,
+    this.importingLink = false,
+    this.linkError,
+    this.onImportLink,
+    this.showLinkImport = true,
     required this.sources,
     required this.selectedSourceIds,
     required this.onToggleSource,
@@ -77,10 +78,11 @@ class DiscoverSearchPanel extends StatelessWidget {
   final ValueChanged<SearchKind> onSearchKindChanged;
   final List<String> recentQueries;
   final ValueChanged<String> onPickRecent;
-  final TextEditingController link;
+  final TextEditingController? link;
   final bool importingLink;
   final String? linkError;
-  final VoidCallback onImportLink;
+  final VoidCallback? onImportLink;
+  final bool showLinkImport;
   final List<MusicSource> sources;
   final Set<String> selectedSourceIds;
   final void Function(String sourceId, bool selected) onToggleSource;
@@ -228,56 +230,58 @@ class DiscoverSearchPanel extends StatelessWidget {
               ),
             ],
           ),
-          Divider(height: compact ? 24 : 30, color: theme.dividerColor),
-          Text(
-            '粘贴分享链接',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          if (showLinkImport && link != null) ...[
+            Divider(height: compact ? 24 : 30, color: theme.dividerColor),
+            Text(
+              '粘贴分享链接',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: link,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => onImportLink(),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    hintText: '粘贴歌曲、歌单或专辑链接',
-                    prefixIcon: Icon(Icons.link_rounded, size: 19),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: link,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => onImportLink?.call(),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: '粘贴歌曲、歌单或专辑链接',
+                      prefixIcon: Icon(Icons.link_rounded, size: 19),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.tonal(
+                  onPressed: importingLink ? null : onImportLink,
+                  style: FilledButton.styleFrom(
+                    minimumSize: Size(0, compact ? 40 : 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  child: importingLink
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('解析'),
+                ),
+              ],
+            ),
+            if (linkError != null) ...[
+              const SizedBox(height: 8),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  linkError!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              FilledButton.tonal(
-                onPressed: importingLink ? null : onImportLink,
-                style: FilledButton.styleFrom(
-                  minimumSize: Size(0, compact ? 40 : 46),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                ),
-                child: importingLink
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('解析'),
-              ),
             ],
-          ),
-          if (linkError != null) ...[
-            const SizedBox(height: 8),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                linkError!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ),
           ],
         ],
       ),

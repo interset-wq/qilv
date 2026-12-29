@@ -372,27 +372,52 @@ class RemoteTopList {
   const RemoteTopList({
     required this.id,
     required this.name,
-    required this.source,
-    required this.cover,
-    required this.updateTime,
-    required this.description,
+    this.source = '',
+    this.cover = '',
+    this.updateFrequency = '',
+    this.description = '',
+    this.trackCount = 0,
+    this.playCount = 0,
+    this.link = '',
+    this.extra = const {},
+    this.raw = const {},
   });
 
   final String id;
   final String name;
   final String source;
   final String cover;
-  final String updateTime;
+  final String updateFrequency;
   final String description;
+  final int trackCount;
+  final int playCount;
+  final String link;
+  final Map<String, String> extra;
+  final Map<String, dynamic> raw;
+
+  /// Compatibility alias for callers that display the provider's update note.
+  String get updateTime => updateFrequency;
 
   factory RemoteTopList.fromJson(Map<String, dynamic> json) => RemoteTopList(
-    id: '',
-    name: '',
-    source: '',
-    cover: '',
-    updateTime: '',
-    description: '',
+    id: (json['id'] ?? '').toString(),
+    name: (json['name'] ?? '').toString(),
+    source: (json['source'] ?? '').toString(),
+    cover: (json['cover'] ?? '').toString(),
+    updateFrequency: (json['update_frequency'] ?? '').toString(),
+    description: (json['description'] ?? '').toString(),
+    trackCount: (json['track_count'] as num?)?.toInt() ?? 0,
+    playCount: (json['play_count'] as num?)?.toInt() ?? 0,
+    link: (json['link'] ?? '').toString(),
+    extra: _stringMap(json['extra']),
+    raw: Map<String, dynamic>.from(json),
   );
+}
+
+Map<String, String> _stringMap(dynamic value) {
+  if (value is! Map) return const {};
+  return {
+    for (final entry in value.entries) '${entry.key}': '${entry.value ?? ''}',
+  };
 }
 
 class RemotePlaylist {
@@ -434,6 +459,59 @@ class RemotePlaylist {
 
   /// Complete provider playlist/album JSON including provider-specific extra.
   final Map<String, dynamic> raw;
+
+  Map<String, String> get extra => _stringMap(raw['extra']);
+}
+
+/// Result of resolving a shared provider link. Collection links preserve the
+/// provider playlist/album metadata alongside the resolved songs.
+class ParsedSourceLink {
+  const ParsedSourceLink({
+    required this.source,
+    required this.kind,
+    this.playlist,
+    this.tracks = const [],
+  });
+
+  final String source;
+  final String kind;
+  final RemotePlaylist? playlist;
+  final List<RemoteTrack> tracks;
+
+  bool get isCollection =>
+      playlist != null || kind == 'playlist' || kind == 'album';
+  bool get isAlbum => kind == 'album';
+
+  factory ParsedSourceLink.fromJson(
+    Map<String, dynamic> json, {
+    required List<RemoteTrack> tracks,
+    String fallbackSource = '',
+  }) {
+    final playlistRaw = json['playlist'];
+    final source = (json['source'] ?? fallbackSource).toString();
+    RemotePlaylist? playlist;
+    if (playlistRaw is Map) {
+      final map = Map<String, dynamic>.from(playlistRaw);
+      if (source.isNotEmpty && '${map['source'] ?? ''}'.isEmpty) {
+        map['source'] = source;
+      }
+      playlist = RemotePlaylist.fromJson(map);
+    }
+    var kind = (json['kind'] ?? '').toString();
+    if (kind.isEmpty) {
+      kind = playlist != null
+          ? (tracks.length == 1 && playlist.trackCount == 1
+                ? 'album'
+                : 'playlist')
+          : 'song';
+    }
+    return ParsedSourceLink(
+      source: source,
+      kind: kind,
+      playlist: playlist,
+      tracks: tracks,
+    );
+  }
 }
 
 class PlaylistCategory {
@@ -442,7 +520,10 @@ class PlaylistCategory {
     required this.name,
     this.group = '',
     this.source = '',
+    this.count = 0,
     this.hot = false,
+    this.extra = const {},
+    this.raw = const {},
   });
 
   factory PlaylistCategory.fromJson(Map<String, dynamic> json) =>
@@ -451,14 +532,20 @@ class PlaylistCategory {
         name: (json['name'] ?? '').toString(),
         group: (json['group'] ?? '').toString(),
         source: (json['source'] ?? '').toString(),
+        count: (json['count'] as num?)?.toInt() ?? 0,
         hot: json['hot'] == true,
+        extra: _stringMap(json['extra']),
+        raw: Map<String, dynamic>.from(json),
       );
 
   final String id;
   final String name;
   final String group;
   final String source;
+  final int count;
   final bool hot;
+  final Map<String, String> extra;
+  final Map<String, dynamic> raw;
 }
 
 class QRLoginSession {

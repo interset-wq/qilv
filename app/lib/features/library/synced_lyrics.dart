@@ -50,19 +50,50 @@ class SyncedLyricsView extends StatelessWidget {
         final isActive = index == active;
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {},
-            child: Text(
-              line.text,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                height: 1.5,
-                fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
-                color: isActive
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: .85),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                line.text,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  height: 1.5,
+                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
+                  color: isActive
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: .85,
+                        ),
+                ),
               ),
-            ),
+              if (line.translation.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    line.translation,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12,
+                      height: 1.45,
+                      color: isActive
+                          ? theme.colorScheme.onSurface
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              if (line.romanization.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Text(
+                    line.romanization,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 11,
+                      fontStyle: FontStyle.italic,
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: .8,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         );
       },

@@ -331,7 +331,7 @@ func (s *Server) sourceParseLink(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(source) == "" {
 		source = detectedSource
 	}
-	songs, err := s.sources.ParseLink(ctx, source, request.Link, strings.TrimSpace(request.Cookie))
+	parsed, err := s.sources.ParseLinkDetailed(ctx, source, request.Link, strings.TrimSpace(request.Cookie))
 	if err != nil {
 		writeSourceError(w, err)
 		return
@@ -340,7 +340,9 @@ func (s *Server) sourceParseLink(w http.ResponseWriter, r *http.Request) {
 		"source":         source,
 		"detectedSource": detectedSource,
 		"link":           strings.TrimSpace(request.Link),
-		"songs":          songs,
+		"kind":           parsed.Kind,
+		"playlist":       parsed.Playlist,
+		"songs":          parsed.Songs,
 	})
 }
 

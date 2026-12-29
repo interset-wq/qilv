@@ -103,6 +103,19 @@ class PlayerController extends ChangeNotifier {
     await _saveSnapshot();
   }
 
+  /// Appends remote or local tracks to the current playback queue. When the
+  /// queue is empty the first appended track starts playing.
+  Future<void> addToQueue(List<LocalTrack> tracks) async {
+    if (tracks.isEmpty) return;
+    if (queue.isEmpty || current == null) {
+      await playTrack(tracks.first, from: tracks);
+      return;
+    }
+    queue = List.unmodifiable([...queue, ...tracks]);
+    _notify();
+    await _saveSnapshot();
+  }
+
   Future<void> _openCurrent({
     bool autoPlay = true,
     Duration? seekTo,

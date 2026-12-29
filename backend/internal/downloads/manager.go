@@ -85,6 +85,24 @@ type Manager struct {
 	done        map[string]chan struct{}
 	reserved    map[string]bool
 	lastPersist map[string]time.Time
+	onComplete  func(Job)
+}
+
+// SetOnComplete registers a callback invoked after a download finishes and
+// its file is ready on disk.
+func (m *Manager) SetOnComplete(callback func(Job)) {
+	m.mu.Lock()
+	m.onComplete = callback
+	m.mu.Unlock()
+}
+
+func (m *Manager) notifyComplete(job Job) {
+	m.mu.Lock()
+	callback := m.onComplete
+	m.mu.Unlock()
+	if callback != nil {
+		callback(job)
+	}
 }
 
 // NewManager creates or loads a download directory. Interrupted jobs from a
@@ -539,7 +557,9 @@ func (m *Manager) run(id string) {
 		current.DuplicateOf = duplicateOf
 		current.UpdatedAt = time.Now().UTC()
 		m.persistLocked()
+		completed := *current
 		m.mu.Unlock()
+		m.notifyComplete(completed)
 		return
 	}
 	m.mu.Unlock()
@@ -570,7 +590,9 @@ func (m *Manager) run(id string) {
 	current.ErrorCode = ""
 	current.UpdatedAt = time.Now().UTC()
 	m.persistLocked()
+	completed := *current
 	m.mu.Unlock()
+	m.notifyComplete(completed)
 }
 
 func (m *Manager) progress(id string, written int64) {

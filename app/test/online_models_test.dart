@@ -271,5 +271,75 @@ void main() {
     });
     expect(playlist.raw['extra'], {'specialid': '42'});
     expect(playlist.cover, 'https://cover.example/p.jpg');
+    expect(playlist.extra, {'specialid': '42'});
+  });
+
+  test('top list, category, and parsed link keep full provider fields', () {
+    final topList = RemoteTopList.fromJson({
+      'id': 'rising',
+      'name': '飙升榜',
+      'source': 'netease',
+      'cover': 'https://cover.example/top.jpg',
+      'description': 'hourly',
+      'update_frequency': '每天更新',
+      'track_count': 100,
+      'play_count': 12345,
+      'link': 'https://music.163.com/#/discover/toplist?id=1',
+      'extra': {'chart': 'soaring'},
+    });
+    expect(topList.id, 'rising');
+    expect(topList.name, '飙升榜');
+    expect(topList.source, 'netease');
+    expect(topList.updateFrequency, '每天更新');
+    expect(topList.updateTime, '每天更新');
+    expect(topList.trackCount, 100);
+    expect(topList.playCount, 12345);
+    expect(topList.link, contains('toplist'));
+    expect(topList.extra, {'chart': 'soaring'});
+
+    final category = PlaylistCategory.fromJson({
+      'id': 'c1',
+      'name': '华语',
+      'group': '语种',
+      'source': 'qq',
+      'count': 42,
+      'hot': true,
+      'extra': {'tag_id': '9'},
+    });
+    expect(category.count, 42);
+    expect(category.hot, isTrue);
+    expect(category.extra, {'tag_id': '9'});
+
+    final parsed = ParsedSourceLink.fromJson(
+      {
+        'source': 'netease',
+        'kind': 'playlist',
+        'playlist': {
+          'id': 'p9',
+          'name': '海风把夜晚吹慢',
+          'source': 'netease',
+          'creator': '栖岸',
+          'description': 'slow',
+          'track_count': 2,
+          'cover': 'https://cover.example/pl.jpg',
+          'extra': {'specialid': '77'},
+        },
+      },
+      tracks: const [
+        RemoteTrack(
+          id: 's1',
+          name: '潮汐之间',
+          artist: '林屿',
+          album: '海岸线',
+          source: 'netease',
+          duration: 200,
+        ),
+      ],
+    );
+    expect(parsed.isCollection, isTrue);
+    expect(parsed.playlist?.name, '海风把夜晚吹慢');
+    expect(parsed.playlist?.creator, '栖岸');
+    expect(parsed.playlist?.extra, {'specialid': '77'});
+    expect(parsed.tracks, hasLength(1));
   });
 }

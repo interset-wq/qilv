@@ -6,6 +6,21 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api_client.dart';
 import 'models.dart';
 
+/// Summary returned when a remote collection is imported into a local playlist.
+class RemotePlaylistImportResult {
+  const RemotePlaylistImportResult({
+    required this.playlist,
+    required this.queued,
+    required this.failed,
+    required this.linked,
+  });
+
+  final PlaylistInfo playlist;
+  final int queued;
+  final int failed;
+  final int linked;
+}
+
 /// Coordinates provider catalog, opt-in consent, per-source cookies, and the
 /// online download queue. Provider cookies live only in OS secure storage and
 /// are forwarded per request; they are never persisted by the Go core.
@@ -20,10 +35,15 @@ class OnlineController extends ChangeNotifier {
   OnlineState online = const OnlineState.disabled();
   List<DownloadJob> downloads = const [];
   final Map<String, String> _cookies = {};
+  final Map<String, Set<int>> _pendingPlaylistJobs = {};
   bool loading = false;
   String? error;
   Timer? _pollTimer;
   bool _refreshing = false;
+
+  /// Called after completed downloads are linked into a local playlist so the
+  /// library page can refresh its playlist counts and track index.
+  VoidCallback? onLibraryChanged;
 
   MusicSource? sourceById(String id) {
     for (final source in sources) {
@@ -93,6 +113,7 @@ class OnlineController extends ChangeNotifier {
     try {
       downloads = await _api.downloads();
       error = null;
+      await _syncPendingPlaylistJobs();
     } on ApiException catch (exception) {
       error = exception.friendlyMessage;
     } finally {
@@ -100,6 +121,35 @@ class OnlineController extends ChangeNotifier {
       _syncPolling();
       notifyListeners();
     }
+  }
+
+  Future<void> _syncPendingPlaylistJobs() async {
+    if (_pendingPlaylistJobs.isEmpty) return;
+    var libraryChanged = false;
+    final resolved = <String>[];
+    for (final job in downloads) {
+      final playlists = _pendingPlaylistJobs[job.id];
+      if (playlists == null || playlists.isEmpty) continue;
+      if (job.isCompleted && job.filePath.isNotEmpty) {
+        for (final playlistId in playlists.toList()) {
+          try {
+            await _api.addToPlaylist(playlistId, [job.filePath]);
+            libraryChanged = true;
+          } catch (_) {
+            // Keep the job pending so a later refresh can retry linking.
+            continue;
+          }
+          playlists.remove(playlistId);
+        }
+        if (playlists.isEmpty) resolved.add(job.id);
+      } else if (job.isFailed) {
+        resolved.add(job.id);
+      }
+    }
+    for (final id in resolved) {
+      _pendingPlaylistJobs.remove(id);
+    }
+    if (libraryChanged) onLibraryChanged?.call();
   }
 
   void _syncPolling() {
@@ -192,7 +242,7 @@ class OnlineController extends ChangeNotifier {
         cookie: cookieFor(track.source),
       );
 
-  Future<List<RemoteTrack>> parseSourceLink(String link) async {
+  Future<ParsedSourceLink> parseSourceLink(String link) async {
     final source = await _api.detectSourceLink(link);
     return _api.parseSourceLink(
       link,
@@ -216,6 +266,90 @@ class OnlineController extends ChangeNotifier {
     );
     await refreshDownloads();
     return job;
+  }
+
+  /// Creates a local playlist and queues downloads for a remote collection.
+  /// Completed downloads are linked into the playlist as soon as their files
+  /// are ready, including jobs that finish after this call returns.
+  Future<RemotePlaylistImportResult> importPlaylistFromRemote({
+    required String name,
+    required List<RemoteTrack> tracks,
+    String quality = 'auto',
+    int limit = 50,
+  }) async {
+    final playlist = await _api.createPlaylist(name);
+    var queued = 0;
+    var failed = 0;
+    var linked = 0;
+    for (final track in tracks.take(limit)) {
+      final source = sourceById(track.source);
+      final capability = source?.capabilities;
+      if (capability != null && !capability.download) {
+        failed++;
+        continue;
+      }
+      try {
+        final job = await _api.createDownload(
+          source: track.source,
+          track: track,
+          quality: quality,
+          cookie: cookieFor(track.source),
+        );
+        if (job.isCompleted && job.filePath.isNotEmpty) {
+          await _api.addToPlaylist(playlist.id, [job.filePath]);
+          linked++;
+        } else if (job.isActive || job.isPaused) {
+          _pendingPlaylistJobs
+              .putIfAbsent(job.id, () => <int>{})
+              .add(playlist.id);
+          queued++;
+        } else {
+          failed++;
+        }
+      } catch (_) {
+        failed++;
+      }
+    }
+    await refreshDownloads();
+    if (linked > 0) onLibraryChanged?.call();
+    return RemotePlaylistImportResult(
+      playlist: playlist,
+      queued: queued,
+      failed: failed,
+      linked: linked,
+    );
+  }
+
+  /// Queues downloads for multiple tracks using the provider default quality
+  /// unless a valid option is supplied.
+  Future<({int queued, int failed})> downloadTracks(
+    List<RemoteTrack> tracks, {
+    String quality = 'auto',
+    int limit = 50,
+  }) async {
+    var queued = 0;
+    var failed = 0;
+    for (final track in tracks.take(limit)) {
+      final source = sourceById(track.source);
+      final capability = source?.capabilities;
+      if (capability != null && !capability.download) {
+        failed++;
+        continue;
+      }
+      try {
+        await _api.createDownload(
+          source: track.source,
+          track: track,
+          quality: quality,
+          cookie: cookieFor(track.source),
+        );
+        queued++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (queued > 0) await refreshDownloads();
+    return (queued: queued, failed: failed);
   }
 
   Future<void> pauseDownload(String id) async {

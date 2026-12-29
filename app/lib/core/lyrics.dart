@@ -1,8 +1,96 @@
 class LyricLine {
-  const LyricLine({required this.time, required this.text});
+  const LyricLine({
+    required this.time,
+    required this.text,
+    this.translation = '',
+    this.romanization = '',
+  });
 
   final Duration time;
   final String text;
+  final String translation;
+  final String romanization;
+
+  bool get hasExtras => translation.isNotEmpty || romanization.isNotEmpty;
+
+  LyricLine withExtra(String value) {
+    if (value.isEmpty) return this;
+    final originalIsLatin = _looksLatin(text);
+    final extraIsLatin = _looksLatin(value);
+    if (romanization.isEmpty &&
+        extraIsLatin &&
+        !originalIsLatin &&
+        !_looksLikeTranslation(value)) {
+      return LyricLine(
+        time: time,
+        text: text,
+        translation: translation,
+        romanization: value,
+      );
+    }
+    if (translation.isEmpty) {
+      return LyricLine(
+        time: time,
+        text: text,
+        translation: value,
+        romanization: romanization,
+      );
+    }
+    if (romanization.isEmpty) {
+      return LyricLine(
+        time: time,
+        text: text,
+        translation: translation,
+        romanization: value,
+      );
+    }
+    return this;
+  }
+}
+
+bool _looksLikeTranslation(String value) {
+  const markers = {
+    'the',
+    'and',
+    'of',
+    'is',
+    'are',
+    'you',
+    'your',
+    'my',
+    'we',
+    'with',
+    'for',
+    'that',
+    'this',
+    'was',
+    'were',
+    'have',
+    'has',
+    'hear',
+    'voice',
+  };
+  final words = value
+      .toLowerCase()
+      .split(RegExp(r'[^a-z]+'))
+      .where((word) => word.isNotEmpty);
+  return words.any(markers.contains);
+}
+
+bool _looksLatin(String value) {
+  var latin = 0;
+  var cjk = 0;
+  for (final rune in value.runes) {
+    if ((rune >= 0x4E00 && rune <= 0x9FFF) ||
+        (rune >= 0x3040 && rune <= 0x30FF) ||
+        (rune >= 0xAC00 && rune <= 0xD7AF)) {
+      cjk++;
+    } else if ((rune >= 0x41 && rune <= 0x5A) ||
+        (rune >= 0x61 && rune <= 0x7A)) {
+      latin++;
+    }
+  }
+  return latin > 0 && cjk == 0;
 }
 
 class ParsedLyrics {
@@ -12,6 +100,8 @@ class ParsedLyrics {
   final String plain;
 
   bool get isTimed => lines.isNotEmpty;
+  bool get hasTranslation => lines.any((line) => line.translation.isNotEmpty);
+  bool get hasRomanization => lines.any((line) => line.romanization.isNotEmpty);
 
   /// Index of the line active at [position], or -1 before the first line.
   int activeIndexAt(Duration position) {
@@ -89,5 +179,13 @@ ParsedLyrics parseLyrics(String raw) {
   }
 
   result.sort((a, b) => a.time.compareTo(b.time));
-  return ParsedLyrics(lines: result, plain: normalized.trim());
+  final grouped = <LyricLine>[];
+  for (final line in result) {
+    if (grouped.isNotEmpty && grouped.last.time == line.time) {
+      grouped[grouped.length - 1] = grouped.last.withExtra(line.text);
+    } else {
+      grouped.add(line);
+    }
+  }
+  return ParsedLyrics(lines: grouped, plain: normalized.trim());
 }

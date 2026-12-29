@@ -159,10 +159,17 @@ func (nativeMockClient) Parse(link string) (*model.Song, error) {
 	return &model.Song{ID: "song-link", Source: "mock"}, nil
 }
 func (nativeMockClient) ParsePlaylist(link string) (*model.Playlist, []model.Song, error) {
-	return &model.Playlist{ID: "pl1"}, []model.Song{{ID: "pl-song", Source: "mock"}}, nil
+	return &model.Playlist{
+		ID: "pl1", Name: "Sea Breeze", Creator: "Qian", Description: "Slow evening mix",
+		TrackCount: 2, PlayCount: 128, Cover: "https://cover.test/pl.jpg",
+		Link: link, Extra: map[string]string{"specialid": "42"},
+	}, []model.Song{{ID: "pl-song", Source: "mock"}}, nil
 }
 func (nativeMockClient) ParseAlbum(link string) (*model.Playlist, []model.Song, error) {
-	return &model.Playlist{ID: "alb1"}, []model.Song{{ID: "alb-song", Source: "mock"}}, nil
+	return &model.Playlist{
+		ID: "alb1", Name: "Room", Creator: "Artist", TrackCount: 1,
+		Extra: map[string]string{"type": "album"},
+	}, []model.Song{{ID: "alb-song", Source: "mock"}}, nil
 }
 
 type nativeMockProvider struct{ fakeProvider }
@@ -218,5 +225,18 @@ func TestDiscoverServiceUsesNativeClientCapabilities(t *testing.T) {
 	linkSongs, err = service.ParseLink(ctx, "mock", "https://music.apple.com/us/album/foo/1?i=456", "")
 	if err != nil || len(linkSongs) != 1 || linkSongs[0].ID != "song-link" {
 		t.Fatalf("ParseLink(apple track in album)=%#v err=%v", linkSongs, err)
+	}
+	detailed, err := service.ParseLinkDetailed(ctx, "mock", "https://example.test/playlist/1", "")
+	if err != nil || detailed.Kind != LinkKindPlaylist || detailed.Playlist == nil {
+		t.Fatalf("ParseLinkDetailed(playlist)=%#v err=%v", detailed, err)
+	}
+	if detailed.Playlist.Name != "Sea Breeze" || detailed.Playlist.Creator != "Qian" ||
+		detailed.Playlist.TrackCount != 2 || detailed.Playlist.Source != "mock" ||
+		detailed.Playlist.Extra["specialid"] != "42" {
+		t.Fatalf("playlist metadata not preserved: %#v", detailed.Playlist)
+	}
+	album, err := service.ParseLinkDetailed(ctx, "mock", "https://example.test/album/1", "")
+	if err != nil || album.Kind != LinkKindAlbum || album.Playlist == nil || album.Playlist.Name != "Room" {
+		t.Fatalf("ParseLinkDetailed(album)=%#v err=%v", album, err)
 	}
 }

@@ -138,10 +138,14 @@ class _RemoteTrackSheetState extends State<RemoteTrackSheet> {
     try {
       final job = await online.startDownload(widget.track, _quality);
       if (!mounted) return;
+      final selected = _qualities.where((option) => option.value == _quality);
+      final qualityLabel = selected.isEmpty
+          ? _quality
+          : selected.first.displayLabel;
       setState(() {
         _infoMessage = job.duplicate
             ? '已存在相同下载（按曲目/校验和去重），未重复保存文件。'
-            : '已加入下载队列，可在工具箱的“在线下载”中查看进度。';
+            : '已按「$qualityLabel」加入下载队列，可在工具箱的“在线下载”中查看进度。';
       });
     } on ApiException catch (exception) {
       if (mounted) setState(() => _actionError = exception.friendlyMessage);
@@ -209,6 +213,9 @@ class _RemoteTrackSheetState extends State<RemoteTrackSheet> {
     final canStream = capability?.stream == true;
     final canDownload = capability?.download == true;
     final canLyrics = capability?.lyrics == true;
+    final previewOnly = capability?.previewOnly == true;
+    final bitrate = (track.raw['bitrate'] as num?)?.toInt() ?? 0;
+    final size = (track.raw['size'] as num?)?.toInt() ?? 0;
     final subtitle = [
       track.artist,
       track.album,
@@ -272,9 +279,27 @@ class _RemoteTrackSheetState extends State<RemoteTrackSheet> {
                     _tag(context, _durationLabel(track.duration)),
                   if (track.ext.isNotEmpty)
                     _tag(context, track.ext.toUpperCase()),
+                  if (bitrate > 0) _tag(context, '$bitrate kbps'),
+                  if (size > 0)
+                    _tag(
+                      context,
+                      size >= 1024 * 1024
+                          ? '${(size / (1024 * 1024)).toStringAsFixed(1)} MB'
+                          : '${(size / 1024).toStringAsFixed(0)} KB',
+                    ),
+                  if (previewOnly) _tag(context, '仅试听片段'),
                   if (capability != null) _tag(context, capability.loginLabel),
                 ],
               ),
+              if (previewOnly) ...[
+                const SizedBox(height: 10),
+                _banner(
+                  context,
+                  '该音源在栖律中仅支持授权试听片段（约 30–90 秒），不提供完整音质下载或 DRM 绕过。',
+                  theme.colorScheme.tertiaryContainer,
+                  theme.colorScheme.onTertiaryContainer,
+                ),
+              ],
               if (requiresCookie) ...[
                 const SizedBox(height: 10),
                 Text(
