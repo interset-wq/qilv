@@ -46,6 +46,9 @@ class ApiClient {
     await _request('GET', '/api/v1/health');
   }
 
+  Future<Map<String, dynamic>> librarySummary() =>
+      _request('GET', '/api/v1/library/summary');
+
   Future<List<LocalTrack>> tracks({String query = ''}) async {
     final suffix = query.isEmpty ? '' : '?q=${Uri.encodeQueryComponent(query)}';
     final data = await _request('GET', '/api/v1/tracks$suffix');

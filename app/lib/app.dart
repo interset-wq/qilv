@@ -10,6 +10,7 @@ import 'core/library_controller.dart';
 import 'core/models.dart';
 import 'core/online_controller.dart';
 import 'core/player_controller.dart';
+import 'core/settings_controller.dart';
 import 'features/shell/app_shell.dart';
 import 'theme/app_theme.dart';
 
@@ -25,6 +26,7 @@ class QilvApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         Provider<ApiClient>.value(value: api),
+        ChangeNotifierProvider(create: (_) => SettingsController()..load()),
         ChangeNotifierProvider(create: (_) => LibraryController(api)..load()),
         ChangeNotifierProvider(
           create: (context) => OnlineController(api)
@@ -69,13 +71,15 @@ class QilvApp extends StatelessWidget {
           },
         ),
       ],
-      child: MaterialApp(
-        title: '栖律 QILV',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: ThemeMode.system,
-        home: const AppShell(),
+      child: Consumer<SettingsController>(
+        builder: (context, settings, _) => MaterialApp(
+          title: '栖律 QILV',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: settings.themeMode,
+          home: const AppShell(),
+        ),
       ),
     );
   }

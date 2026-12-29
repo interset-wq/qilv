@@ -13,6 +13,7 @@ import '../online/collections_page.dart';
 import '../online/lyrics_page.dart';
 import '../online/rankings_page.dart';
 import '../online/sources_page.dart';
+import '../settings/settings_page.dart';
 import '../toolbox/toolbox_page.dart';
 import 'keyboard_shortcuts.dart';
 import 'now_playing_sheet.dart';
@@ -73,6 +74,12 @@ const _onlineItems = <_NavItem>[
     screen: ShellScreen.sources,
   ),
 ];
+
+const _settingsItem = _NavItem(
+  icon: Icons.settings_outlined,
+  label: '设置',
+  screen: ShellScreen.library,
+);
 
 const _playlistDots = <Color>[
   Color(0xFFE9B477),
@@ -523,6 +530,17 @@ class _AppShellState extends State<AppShell> {
                       _navLabel(context, '我的歌单'),
                       _playlistList(context, library.playlists),
                     ],
+                    const SizedBox(height: 14),
+                    _sideItem(
+                      context,
+                      _settingsItem,
+                      selected: false,
+                      onTap: () => openSettingsPage(
+                        context,
+                        onOpenSources: () => _navigate(ShellScreen.sources),
+                        onOpenToolbox: () => _navigate(ShellScreen.toolbox),
+                      ),
+                    ),
                   ],
                 ),
               ),

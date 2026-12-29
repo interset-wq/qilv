@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/library_controller.dart';
+import '../settings/settings_page.dart';
 import '../shared/mobile_ui.dart';
 import 'shell_navigation.dart';
 
@@ -71,6 +72,16 @@ class QilvTopBar extends StatelessWidget {
             ),
             icon: const Icon(Icons.tune_rounded, size: 18),
           ),
+          const SizedBox(width: 8),
+          IconButton.outlined(
+            tooltip: '设置',
+            onPressed: () => _openSettings(context, scope),
+            style: IconButton.styleFrom(
+              fixedSize: const Size(38, 38),
+              padding: EdgeInsets.zero,
+            ),
+            icon: const Icon(Icons.settings_outlined, size: 18),
+          ),
           const SizedBox(width: 10),
           Container(
             width: 34,
@@ -135,9 +146,9 @@ class QilvTopBar extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             _MobileCircleButton(
-              icon: Icons.tune_rounded,
-              tooltip: '音源与账号',
-              onPressed: () => scope.navigate(ShellScreen.sources),
+              icon: Icons.settings_outlined,
+              tooltip: '设置',
+              onPressed: () => _openSettings(context, scope),
             ),
           ],
         ),
@@ -180,9 +191,9 @@ class QilvTopBar extends StatelessWidget {
             ),
             if (!secondary)
               _MobileCircleButton(
-                icon: Icons.tune_rounded,
-                tooltip: '音源与账号',
-                onPressed: () => scope.navigate(ShellScreen.sources),
+                icon: Icons.settings_outlined,
+                tooltip: '设置',
+                onPressed: () => _openSettings(context, scope),
               ),
           ],
         ),
@@ -192,6 +203,14 @@ class QilvTopBar extends StatelessWidget {
         ? ColoredBox(color: const Color(0xFF172833), child: bar)
         : bar;
   }
+}
+
+void _openSettings(BuildContext context, ShellScope scope) {
+  openSettingsPage(
+    context,
+    onOpenSources: () => scope.navigate(ShellScreen.sources),
+    onOpenToolbox: () => scope.navigate(ShellScreen.toolbox),
+  );
 }
 
 class _MobileCircleButton extends StatelessWidget {

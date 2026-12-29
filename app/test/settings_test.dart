@@ -1,0 +1,106 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:qilv/core/api_client.dart';
+import 'package:qilv/core/library_controller.dart';
+import 'package:qilv/core/models.dart';
+import 'package:qilv/core/online_controller.dart';
+import 'package:qilv/core/play_history.dart';
+import 'package:qilv/core/settings_controller.dart';
+import 'package:qilv/features/settings/settings_page.dart';
+import 'package:qilv/theme/app_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeSettingsApiClient extends ApiClient {
+  _FakeSettingsApiClient()
+    : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
+
+  @override
+  Future<Map<String, dynamic>> librarySummary() async => const {
+    'trackCount': 300,
+    'favoriteCount': 4,
+    'rootCount': 1,
+  };
+
+  @override
+  Future<List<LocalTrack>> tracks({String query = ''}) async => const [];
+
+  @override
+  Future<List<LocalTrack>> favorites() async => const [];
+
+  @override
+  Future<List<LibraryRoot>> roots() async => const [];
+
+  @override
+  Future<List<PlaylistInfo>> playlists() async => const [];
+
+  @override
+  Future<List<PlayHistoryEntry>> playHistory({int limit = 50}) async =>
+      const [];
+
+  @override
+  Future<int> scan(String path) async => 0;
+}
+
+void main() {
+  test(
+    'settings controller loads and persists appearance and playback',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        settingsThemeModeKey: 'dark',
+        settingsRestoreQueueKey: false,
+      });
+      final controller = SettingsController();
+      await controller.load();
+      expect(controller.themeMode, ThemeMode.dark);
+      expect(controller.restorePlaybackQueue, isFalse);
+
+      await controller.setThemeMode(ThemeMode.light);
+      await controller.setRestorePlaybackQueue(true);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(settingsThemeModeKey), 'light');
+      expect(prefs.getBool(settingsRestoreQueueKey), isTrue);
+    },
+  );
+
+  testWidgets('settings page renders sections and updates theme mode', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    SharedPreferences.setMockInitialValues({});
+    final api = _FakeSettingsApiClient();
+    final settings = SettingsController();
+    await settings.load();
+    final library = LibraryController(api);
+    final online = OnlineController(api);
+    await tester.binding.setSurfaceSize(const Size(420, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: api),
+          ChangeNotifierProvider<SettingsController>.value(value: settings),
+          ChangeNotifierProvider<LibraryController>.value(value: library),
+          ChangeNotifierProvider<OnlineController>.value(value: online),
+        ],
+        child: MaterialApp(theme: AppTheme.light(), home: const SettingsPage()),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('设置'), findsOneWidget);
+    expect(find.text('主题模式'), findsOneWidget);
+    expect(find.text('音乐曲库'), findsOneWidget);
+    expect(find.text('重新扫描曲库'), findsOneWidget);
+    expect(find.text('管理音源与账号'), findsOneWidget);
+    expect(find.text('工具箱与备份'), findsOneWidget);
+    expect(find.text('栖律 QILV'), findsOneWidget);
+
+    await tester.tap(find.text('深色'));
+    await tester.pump();
+    expect(settings.themeMode, ThemeMode.dark);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(settingsThemeModeKey), 'dark');
+  });
+}

@@ -10,6 +10,7 @@ import 'android_library_bridge.dart';
 import 'api_client.dart';
 import 'audio_handler.dart';
 import 'models.dart';
+import 'settings_controller.dart';
 
 enum PlaybackRepeat { off, all, one }
 
@@ -596,6 +597,7 @@ class PlayerController extends ChangeNotifier {
   Future<void> _restoreSnapshot() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!(prefs.getBool(settingsRestoreQueueKey) ?? true)) return;
       final raw = prefs.getString(_snapshotKey);
       if (raw == null || raw.isEmpty) return;
       final data = jsonDecode(raw);
