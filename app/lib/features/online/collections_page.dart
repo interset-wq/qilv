@@ -9,6 +9,7 @@ import '../discover/online_dialogs.dart';
 import '../discover/remote_track_sheet.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
+import 'collections_mobile.dart';
 import 'online_common.dart';
 import 'rankings_page.dart';
 
@@ -270,6 +271,54 @@ class _CollectionsPageState extends State<CollectionsPage> {
         )
         .toList();
     final enabled = online.online.enabled;
+    if (compact) {
+      final detail = _detail;
+      if (detail != null) {
+        final source = detail.source.isNotEmpty
+            ? detail.source
+            : (_source ?? '');
+        return MobileCollectionDetail(
+          playlist: detail,
+          sourceId: source,
+          songs: _detailSongs,
+          loading: _loadingDetail,
+          error: _detailError,
+          onBack: () => setState(() {
+            _detail = null;
+            _songsForDetailClear();
+          }),
+          onRetry: () => _openPlaylist(detail),
+        );
+      }
+      final current = online.sourceById(_source ?? '');
+      final canSwitch =
+          (current?.capabilities?.category == true) &&
+          (current?.capabilities?.recommended == true);
+      return MobileCollectionsView(
+        sources: collectionSources,
+        sourceId: _source,
+        categoryMode: _categoryMode,
+        canSwitchMode: canSwitch,
+        categories: _categories,
+        selectedCategory: _selectedCategory,
+        playlists: _playlists,
+        loading: _loading,
+        error: _error,
+        enabled: enabled,
+        onEnable: () => showOnlineConsentDialog(context, online),
+        onSelectSource: (id) => _selectSource(id),
+        onSelectMode: (mode) => _setMode(mode),
+        onSelectCategory: (category) => _loadCategoryPlaylists(category),
+        onRefresh: () async {
+          if (_categoryMode) {
+            await _loadCategories();
+          } else {
+            await _loadRecommended();
+          }
+        },
+        onOpenPlaylist: (playlist) => _openPlaylist(playlist),
+      );
+    }
     return ListView(
       padding: EdgeInsets.fromLTRB(
         horizontal,

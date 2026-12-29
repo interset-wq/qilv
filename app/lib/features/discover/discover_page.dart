@@ -10,7 +10,9 @@ import '../online/online_common.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
+import 'discover_mobile.dart';
 import 'discover_widgets.dart';
+import 'link_search_result.dart';
 import 'online_dialogs.dart';
 import 'remote_track_sheet.dart';
 
@@ -53,14 +55,15 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   String? _pickCapableSource(
     DiscoveryController discovery,
+    List<MusicSource> sources,
     bool Function(MusicSource source) test,
   ) {
     for (final id in discovery.selectedSourceIds) {
-      for (final source in discovery.sources) {
+      for (final source in sources) {
         if (source.id == id && test(source)) return source.id;
       }
     }
-    for (final source in discovery.sources) {
+    for (final source in sources) {
       if (test(source)) return source.id;
     }
     return null;
@@ -70,13 +73,22 @@ class _DiscoverPageState extends State<DiscoverPage> {
     await Future.wait([_loadHotSongs(), _loadRecommended()]);
   }
 
+  void _submitSearch() {
+    FocusScope.of(context).unfocus();
+    context.read<DiscoveryController>().search(_query.text);
+  }
+
   Future<void> _loadHotSongs({String? source}) async {
     if (_loadingHot) return;
     final discovery = context.read<DiscoveryController>();
     final online = context.read<OnlineController>();
     final picked =
         source ??
-        _pickCapableSource(discovery, (item) => item.supportsHotSongs);
+        _pickCapableSource(
+          discovery,
+          online.sources,
+          (item) => item.supportsHotSongs,
+        );
     if (picked == null) {
       if (mounted) {
         setState(() => _hotError = '当前没有支持热门歌曲的音源。');
@@ -111,6 +123,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final online = context.read<OnlineController>();
     final picked = _pickCapableSource(
       discovery,
+      online.sources,
       (item) => item.capabilities?.recommended == true,
     );
     if (picked == null) return;
@@ -217,27 +230,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (compact)
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '去别处听听。',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -.5,
-                        ),
-                      ),
-                    ),
-                    IconButton.outlined(
-                      tooltip: '音源设置',
-                      onPressed: () => showSourceSettingsSheet(context),
-                      icon: const Icon(Icons.cloud_outlined, size: 20),
-                    ),
-                  ],
-                )
-              else
+              if (!compact)
                 QilvPageHeader(
                   eyebrow: '走出熟悉的旋律',
                   title: '去别处听听。',
@@ -248,30 +241,30 @@ class _DiscoverPageState extends State<DiscoverPage> {
                     label: const Text('音源设置'),
                   ),
                 ),
-              SizedBox(height: compact ? 12 : 18),
+              SizedBox(height: compact ? 4 : 18),
               DiscoverSearchPanel(
                 query: _query,
-                searching: discovery.searching,
-                onSearch: () => discovery.search(_query.text),
+                searching: discovery.searching || discovery.linkParsing,
+                onSearch: _submitSearch,
                 searchKind: discovery.searchKind,
                 onSearchKindChanged: (kind) => discovery.setSearchKind(kind),
                 recentQueries: discovery.recentQueries,
                 onPickRecent: (value) {
                   _query.text = value;
-                  discovery.search(value);
+                  _submitSearch();
                 },
-                showLinkImport: false,
                 sources: eligibleSources,
                 selectedSourceIds: discovery.selectedSourceIds,
                 onToggleSource: discovery.toggleSource,
                 compact: compact,
               ),
               const SizedBox(height: 10),
-              DiscoverOnlineBanner(
-                enabled: online.online.enabled,
-                onManage: () => showSourceSettingsSheet(context),
-                onEnable: () => showOnlineConsentDialog(context, online),
-              ),
+              if (!compact || !online.online.enabled)
+                DiscoverOnlineBanner(
+                  enabled: online.online.enabled,
+                  onManage: () => showSourceSettingsSheet(context),
+                  onEnable: () => showOnlineConsentDialog(context, online),
+                ),
               if (discovery.error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
@@ -299,6 +292,24 @@ class _DiscoverPageState extends State<DiscoverPage> {
     DiscoveryController discovery,
     OnlineController online,
   ) {
+    if (discovery.linkParsing) {
+      return const QilvLoadingView(label: '正在解析分享链接…');
+    }
+    final parsedLink = discovery.parsedLink;
+    if (parsedLink != null) {
+      return LinkSearchResult(
+        parsed: parsedLink,
+        compact: MediaQuery.sizeOf(context).width < 620,
+      );
+    }
+    if (discovery.linkError != null) {
+      return LinkSearchError(
+        message: discovery.linkError!,
+        onlineEnabled: online.online.enabled,
+        onRetry: () => discovery.search(_query.text),
+        onEnable: () => showOnlineConsentDialog(context, online),
+      );
+    }
     final collectionMode = discovery.searchKind != SearchKind.song;
     final hasResults = collectionMode
         ? discovery.collectionGroups.isNotEmpty
@@ -527,6 +538,20 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final chartSource =
         hotSourceName ??
         (online.sources.isNotEmpty ? online.sources.first.name : '在线音源');
+    if (compact) {
+      return DiscoverMobileFeed(
+        chartSource: chartSource,
+        hotSongs: _hotSongs,
+        hotSourceName: hotSourceName,
+        hotLoading: _loadingHot,
+        hotError: _hotError,
+        recommended: _recommended,
+        recommendedLoading: _loadingRecommended,
+        recommendedError: _recommendedError,
+        onRefreshHot: _loadHotSongs,
+        onOpenPlaylist: (playlist) => _openRemotePlaylist(playlist),
+      );
+    }
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
       children: [
@@ -834,15 +859,14 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final items = <(IconData, String, String, ShellScreen)>[
       (Icons.leaderboard_outlined, '榜单与热歌', '按音源查看排序', ShellScreen.rankings),
       (Icons.album_outlined, '歌单与专辑', '浏览、播放或导入', ShellScreen.collections),
-      (Icons.link_rounded, '粘贴分享链接', '先解析，再确认操作', ShellScreen.linkImport),
       (Icons.podcasts_outlined, '音源与账号', '能力、登录与状态', ShellScreen.sources),
       (Icons.lyrics_outlined, '同步歌词', '原文、翻译与罗马音', ShellScreen.lyrics),
     ];
-    final cols = width >= 1050
-        ? 5
-        : width >= 680
-        ? 3
-        : 2;
+    final cols = width >= 900
+        ? 4
+        : width >= 620
+        ? 2
+        : 1;
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = 8.0;
@@ -854,7 +878,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
             for (final (icon, title, subtitle, screen) in items)
               SizedBox(
                 width: itemWidth,
-                child: _OnlineShortcut(
+                child: OnlineShortcutCard(
                   icon: icon,
                   title: title,
                   subtitle: subtitle,
@@ -918,83 +942,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
           ],
         );
       },
-    );
-  }
-}
-
-class _OnlineShortcut extends StatelessWidget {
-  const _OnlineShortcut({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(13),
-        side: BorderSide(color: theme.dividerColor),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(13),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 61),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, size: 17, color: theme.colorScheme.primary),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 9.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

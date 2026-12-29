@@ -35,6 +35,16 @@ class SourceCollectionResults {
   final String skipReason;
 }
 
+/// Finds the first HTTP(S) URL inside a pasted search query or share text.
+String? extractSourceLink(String input) {
+  final match = RegExp(
+    r'https?://[^\s]+',
+    caseSensitive: false,
+  ).firstMatch(input.trim());
+  if (match == null) return null;
+  return match.group(0)!.replaceFirst(RegExp(r'[)\]}>，。！？；、）】》]+$'), '');
+}
+
 class DiscoveryController extends ChangeNotifier {
   DiscoveryController(this._api, {this.credentials});
 
@@ -48,6 +58,10 @@ class DiscoveryController extends ChangeNotifier {
   final Set<String> selectedSourceIds = {};
   String? error;
   bool searching = false;
+  ParsedSourceLink? parsedLink;
+  String? linkError;
+  bool linkParsing = false;
+  int _linkGeneration = 0;
   final List<String> recentQueries = <String>[];
 
   Future<void> load() async {
@@ -88,6 +102,15 @@ class DiscoveryController extends ChangeNotifier {
   Future<void> search(String query, {bool recordRecent = true}) async {
     final q = query.trim();
     if (q.isEmpty) return;
+    final link = extractSourceLink(q);
+    if (link != null) {
+      await _parseLink(link);
+      return;
+    }
+    _linkGeneration++;
+    parsedLink = null;
+    linkError = null;
+    linkParsing = false;
     lastQuery = q;
     if (recordRecent) {
       recentQueries.remove(q);
@@ -184,10 +207,54 @@ class DiscoveryController extends ChangeNotifier {
     }
   }
 
+  Future<void> _parseLink(String link) async {
+    final generation = ++_linkGeneration;
+    groups = const [];
+    collectionGroups = const [];
+    lastQuery = '';
+    parsedLink = null;
+    linkError = null;
+    error = null;
+    linkParsing = true;
+    notifyListeners();
+    try {
+      final source = await _api.detectSourceLink(link);
+      final cookie = credentials?.call()[source] ?? '';
+      final parsed = await _api.parseSourceLink(
+        link,
+        source: source,
+        cookie: cookie,
+      );
+      if (generation != _linkGeneration) return;
+      if (parsed.tracks.isEmpty && parsed.playlist == null) {
+        linkError = '这个链接里没有找到可用的曲目。';
+      } else {
+        parsedLink = parsed;
+      }
+    } on ApiException catch (exception) {
+      if (generation == _linkGeneration) {
+        linkError = exception.friendlyMessage;
+      }
+    } catch (exception) {
+      if (generation == _linkGeneration) {
+        linkError = '$exception';
+      }
+    } finally {
+      if (generation == _linkGeneration) {
+        linkParsing = false;
+        notifyListeners();
+      }
+    }
+  }
+
   Future<void> setSearchKind(SearchKind kind) async {
     if (searchKind == kind) return;
     searchKind = kind;
     error = null;
+    if (parsedLink != null || linkError != null || linkParsing) {
+      notifyListeners();
+      return;
+    }
     if (lastQuery.isNotEmpty) {
       groups = const [];
       collectionGroups = const [];

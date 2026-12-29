@@ -2,12 +2,14 @@ package io.github.intersetwq.qilv
 
 import android.Manifest
 import android.app.Activity
+import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
 import com.ryanheise.audioservice.AudioServiceActivity
@@ -42,6 +44,7 @@ class MainActivity : AudioServiceActivity() {
     private var scanCancelled = false
     private var platformChannel: MethodChannel? = null
     private var pendingDirectoryResult: MethodChannel.Result? = null
+    private var pendingAutoScanResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -106,6 +109,26 @@ class MainActivity : AudioServiceActivity() {
                 scanCancelled = false
                 scanMusicRoots()
             }
+            "autoScanDefaultMusic" -> {
+                when {
+                    pendingAutoScanResult != null -> result.error(
+                        "scan_busy",
+                        "An audio permission request is already pending",
+                        null,
+                    )
+                    hasAudioPermission() -> runInBackground(result) {
+                        scanCancelled = false
+                        scanMediaMusic()
+                    }
+                    else -> {
+                        pendingAutoScanResult = result
+                        requestPermissions(
+                            arrayOf(audioPermission()),
+                            REQUEST_AUDIO_PERMISSION,
+                        )
+                    }
+                }
+            }
             "cancelScan" -> {
                 scanCancelled = true
                 result.success(true)
@@ -157,19 +180,132 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_AUDIO_PERMISSION) return
+        val result = pendingAutoScanResult ?: return
+        pendingAutoScanResult = null
+        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            runInBackground(result) {
+                scanCancelled = false
+                scanMediaMusic()
+            }
+        } else {
+            result.success(0)
+        }
+    }
+
+    private fun audioPermission(): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
+    private fun hasAudioPermission(): Boolean =
+        checkSelfPermission(audioPermission()) == PackageManager.PERMISSION_GRANTED
+
     private fun scanMusicRoots(): Int {
         val roots = apiRequest("GET", "/api/v1/library/roots")
-            .optJSONArray("roots") ?: return 0
+            .optJSONArray("roots") ?: JSONArray()
         var total = 0
         for (index in 0 until roots.length()) {
             if (scanCancelled) throw IOException("扫描已取消")
             val path = roots.optJSONObject(index)?.optString("path").orEmpty()
             val uri = Uri.parse(path)
-            if (uri.scheme == "content") {
+            if (uri.scheme == "content" && uri.pathSegments.contains("tree")) {
                 total += scanMusicTree(uri)
             }
         }
+        if (hasAudioPermission()) {
+            total += scanMediaMusic()
+        }
         return total
+    }
+
+    private fun scanMediaMusic(): Int {
+        val tracks = mutableListOf<AudioTrack>()
+        val reportUri = Uri.parse(MEDIA_MUSIC_ROOT)
+        reportScanProgress(0, reportUri)
+        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val columns = mutableListOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.SIZE,
+        )
+        val selection: String
+        val selectionArgs: Array<String>
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            columns.add(MediaStore.Audio.Media.RELATIVE_PATH)
+            selection = "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?"
+            selectionArgs = arrayOf("Music/%")
+        } else {
+            columns.add(MediaStore.Audio.Media.DATA)
+            selection = "${MediaStore.Audio.Media.DATA} LIKE ?"
+            selectionArgs = arrayOf("%/Music/%")
+        }
+        contentResolver.query(
+            collection,
+            columns.toTypedArray(),
+            selection,
+            selectionArgs,
+            "${MediaStore.Audio.Media.DATE_ADDED} DESC",
+        )?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+            val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+            val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+            val albumColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+            val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+            val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
+            while (!scanCancelled && cursor.moveToNext()) {
+                val name = cursor.getString(nameColumn) ?: continue
+                val format = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                if (format !in audioFormats) continue
+                val title = cursor.getString(titleColumn)?.trim().orEmpty()
+                    .ifBlank { name.substringBeforeLast('.', name) }
+                val artist = cleanUnknownArtist(cursor.getString(artistColumn))
+                val album = cleanUnknownArtist(cursor.getString(albumColumn))
+                val size = cursor.getLong(sizeColumn).coerceAtLeast(0)
+                val durationMs = cursor.getLong(durationColumn).coerceAtLeast(0)
+                val id = cursor.getLong(idColumn)
+                tracks.add(
+                    AudioTrack(
+                        uri = ContentUris.withAppendedId(collection, id).toString(),
+                        title = title,
+                        artist = artist,
+                        album = album,
+                        format = format,
+                        size = size,
+                        duration = (durationMs / 1000).toInt(),
+                    ),
+                )
+                if (tracks.size % 50 == 0) {
+                    reportScanProgress(tracks.size, reportUri)
+                }
+            }
+        }
+        if (scanCancelled) throw IOException("扫描已取消")
+        uploadTracks(
+            rootUri = MEDIA_MUSIC_ROOT,
+            reportUri = reportUri,
+            tracks = tracks,
+            addRootWhenEmpty = false,
+        )
+        return tracks.size
+    }
+
+    private fun cleanUnknownArtist(value: String?): String {
+        val trimmed = value?.trim().orEmpty()
+        return if (trimmed.equals("<unknown>", ignoreCase = true)) "" else trimmed
     }
 
     private fun scanMusicTree(treeUri: Uri): Int {
@@ -179,42 +315,57 @@ class MainActivity : AudioServiceActivity() {
         val rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri)
         scanDocument(treeUri, rootDocumentId, visitedDocuments, tracks)
         if (scanCancelled) throw IOException("扫描已取消")
+        uploadTracks(
+            rootUri = treeUri.toString(),
+            reportUri = treeUri,
+            tracks = tracks,
+            addRootWhenEmpty = true,
+        )
+        return tracks.size
+    }
 
-        val batches = if (tracks.isEmpty()) {
-            listOf(emptyList())
-        } else {
-            tracks.chunked(50)
-        }
-        for (batch in batches) {
-            if (scanCancelled) throw IOException("扫描已取消")
-            val jsonTracks = JSONArray()
-            batch.forEach { track ->
-                jsonTracks.put(
-                    JSONObject()
-                        .put("path", track.uri)
-                        .put("title", track.title)
-                        .put("artist", track.artist)
-                        .put("album", track.album)
-                        .put("format", track.format)
-                        .put("size", track.size)
-                        .put("duration", track.duration),
+    private fun uploadTracks(
+        rootUri: String,
+        reportUri: Uri,
+        tracks: List<AudioTrack>,
+        addRootWhenEmpty: Boolean,
+    ) {
+        if (tracks.isNotEmpty() || addRootWhenEmpty) {
+            val batches = if (tracks.isEmpty()) {
+                listOf(emptyList())
+            } else {
+                tracks.chunked(50)
+            }
+            for (batch in batches) {
+                if (scanCancelled) throw IOException("扫描已取消")
+                val jsonTracks = JSONArray()
+                batch.forEach { track ->
+                    jsonTracks.put(
+                        JSONObject()
+                            .put("path", track.uri)
+                            .put("title", track.title)
+                            .put("artist", track.artist)
+                            .put("album", track.album)
+                            .put("format", track.format)
+                            .put("size", track.size)
+                            .put("duration", track.duration),
+                    )
+                }
+                apiRequest(
+                    "POST",
+                    "/api/v1/library/import",
+                    JSONObject().put("root", rootUri).put("tracks", jsonTracks),
                 )
             }
-            apiRequest(
-                "POST",
-                "/api/v1/library/import",
-                JSONObject().put("root", treeUri.toString()).put("tracks", jsonTracks),
-            )
         }
         val keep = JSONArray()
         tracks.forEach { keep.put(it.uri) }
         apiRequest(
             "POST",
             "/api/v1/library/prune",
-            JSONObject().put("root", treeUri.toString()).put("keep", keep),
+            JSONObject().put("root", rootUri).put("keep", keep),
         )
-        reportScanProgress(tracks.size, treeUri)
-        return tracks.size
+        reportScanProgress(tracks.size, reportUri)
     }
 
     private fun reportScanProgress(count: Int, treeUri: Uri) {
@@ -481,6 +632,8 @@ class MainActivity : AudioServiceActivity() {
     companion object {
         private const val REQUEST_PICK_DIRECTORY = 43822
         private const val REQUEST_NOTIFICATIONS = 43823
+        private const val REQUEST_AUDIO_PERMISSION = 43824
+        private const val MEDIA_MUSIC_ROOT = "content://media/external/audio/media"
         private const val MAX_AUDIO_CACHE_BYTES = 512L * 1024 * 1024
         private val audioFormats = setOf(
             "aac", "aiff", "flac", "m4a", "mp3", "ogg", "opus", "wav", "wma",

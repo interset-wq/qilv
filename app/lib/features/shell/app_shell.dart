@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
@@ -9,12 +10,12 @@ import '../assistant/assistant_page.dart';
 import '../discover/discover_page.dart';
 import '../library/library_page.dart';
 import '../online/collections_page.dart';
-import '../online/link_import_page.dart';
 import '../online/lyrics_page.dart';
 import '../online/rankings_page.dart';
 import '../online/sources_page.dart';
 import '../toolbox/toolbox_page.dart';
 import 'keyboard_shortcuts.dart';
+import 'now_playing_sheet.dart';
 import 'player_bar.dart';
 import 'shell_navigation.dart';
 import 'topbar.dart';
@@ -62,11 +63,6 @@ const _onlineItems = <_NavItem>[
     screen: ShellScreen.collections,
   ),
   _NavItem(
-    icon: Icons.link_rounded,
-    label: '链接导入',
-    screen: ShellScreen.linkImport,
-  ),
-  _NavItem(
     icon: Icons.lyrics_outlined,
     label: '同步歌词',
     screen: ShellScreen.lyrics,
@@ -97,6 +93,24 @@ class _AppShellState extends State<AppShell> {
   ShellScreen _screen = ShellScreen.library;
   ShellScreen _secondaryReturn = ShellScreen.discover;
   final _selectedPlaylist = ValueNotifier<int?>(null);
+  bool _nowPlaying = false;
+
+  void _openNowPlaying() {
+    if (_nowPlaying) return;
+    setState(() => _nowPlaying = true);
+  }
+
+  void _closeNowPlaying() {
+    if (!_nowPlaying) return;
+    setState(() => _nowPlaying = false);
+  }
+
+  void _openQueueFromNowPlaying() {
+    setState(() => _nowPlaying = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showQueueSheet(context);
+    });
+  }
 
   @override
   void dispose() {
@@ -150,14 +164,19 @@ class _AppShellState extends State<AppShell> {
     ShellScreen.assistant => const AssistantPage(),
     ShellScreen.rankings => const RankingsPage(),
     ShellScreen.collections => const CollectionsPage(),
-    ShellScreen.linkImport => const LinkImportPage(),
     ShellScreen.lyrics => const LyricsPage(),
     ShellScreen.sources => const SourcesPage(),
   };
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 900;
+    final narrow = width < 620;
+    final lyricsDark = narrow && _screen == ShellScreen.lyrics;
+    final nowPlaying = _nowPlaying;
+    final darkChrome = lyricsDark || nowPlaying;
+    final theme = Theme.of(context);
     final library = context.watch<LibraryController>();
     final shortcuts = QilvKeyboardShortcuts(
       onSelectTab: _selectPrimary,
@@ -190,22 +209,132 @@ class _AppShellState extends State<AppShell> {
         navigate: _navigate,
         back: _back,
         canGoBack: _screen.isSecondary,
-        child: Scaffold(
-          body: SafeArea(
-            child: Row(
-              children: [
-                if (wide) _sidebar(context, library),
-                Expanded(
-                  child: Column(
-                    children: [
-                      const QilvTopBar(),
-                      Expanded(child: _pageFor(_screen)),
-                      const PlayerBar(),
-                      if (!wide) _bottomNav(context),
-                    ],
-                  ),
+        child: NowPlayingScope(
+          open: _openNowPlaying,
+          isOpen: nowPlaying,
+          child: PopScope(
+            canPop: !nowPlaying,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop && nowPlaying) _closeNowPlaying();
+            },
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarColor: lyricsDark
+                    ? const Color(0xFF172833)
+                    : Colors.transparent,
+                statusBarIconBrightness:
+                    darkChrome || theme.brightness == Brightness.dark
+                    ? Brightness.light
+                    : Brightness.dark,
+                statusBarBrightness: darkChrome
+                    ? Brightness.dark
+                    : theme.brightness,
+                systemNavigationBarColor: nowPlaying
+                    ? const Color(0xFF0E1A22)
+                    : (lyricsDark
+                          ? const Color(0xFF0D171E)
+                          : theme.colorScheme.surface),
+                systemNavigationBarIconBrightness:
+                    darkChrome || theme.brightness == Brightness.dark
+                    ? Brightness.light
+                    : Brightness.dark,
+              ),
+              child: Scaffold(
+                body: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    IgnorePointer(
+                      ignoring: nowPlaying,
+                      child: ExcludeSemantics(
+                        excluding: nowPlaying,
+                        child: SafeArea(
+                          bottom: false,
+                          child: Row(
+                            children: [
+                              if (wide) _sidebar(context, library),
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    if (!(narrow &&
+                                        _screen == ShellScreen.assistant))
+                                      const QilvTopBar(),
+                                    Expanded(
+                                      child: AnimatedSwitcher(
+                                        duration: const Duration(
+                                          milliseconds: 190,
+                                        ),
+                                        switchInCurve: Curves.easeOutCubic,
+                                        switchOutCurve: Curves.easeInCubic,
+                                        transitionBuilder: (child, animation) {
+                                          final offset = Tween<Offset>(
+                                            begin: const Offset(0.02, 0),
+                                            end: Offset.zero,
+                                          ).animate(animation);
+                                          return FadeTransition(
+                                            opacity: animation,
+                                            child: SlideTransition(
+                                              position: offset,
+                                              child: child,
+                                            ),
+                                          );
+                                        },
+                                        child: KeyedSubtree(
+                                          key: ValueKey(_screen),
+                                          child: _pageFor(_screen),
+                                        ),
+                                      ),
+                                    ),
+                                    if (!(narrow &&
+                                        _screen == ShellScreen.lyrics))
+                                      const PlayerBar(),
+                                    if (!wide && _screen != ShellScreen.lyrics)
+                                      SafeArea(
+                                        top: false,
+                                        child: _bottomNav(context),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        ignoring: !nowPlaying,
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 240),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, animation) {
+                            final slide = Tween<Offset>(
+                              begin: const Offset(0, .06),
+                              end: Offset.zero,
+                            ).animate(animation);
+                            return SlideTransition(
+                              position: slide,
+                              child: FadeTransition(
+                                opacity: animation,
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: nowPlaying
+                              ? NowPlayingView(
+                                  key: const ValueKey('now-playing'),
+                                  onClose: _closeNowPlaying,
+                                  onOpenQueue: _openQueueFromNowPlaying,
+                                )
+                              : const SizedBox.shrink(
+                                  key: ValueKey('now-playing-closed'),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -217,23 +346,77 @@ class _AppShellState extends State<AppShell> {
   Widget _bottomNav(BuildContext context) {
     final theme = Theme.of(context);
     final selected = _screen.primaryIndex ?? 1;
+    final labels = {
+      ShellScreen.library: '曲库',
+      ShellScreen.discover: '发现',
+      ShellScreen.toolbox: '工具箱',
+      ShellScreen.assistant: '助手',
+    };
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: theme.dividerColor)),
+        color: theme.colorScheme.surface,
+        border: Border(
+          top: BorderSide(color: theme.dividerColor.withValues(alpha: .65)),
+        ),
       ),
       child: Semantics(
         label: '主导航',
         container: true,
-        child: NavigationBar(
-          selectedIndex: selected,
-          onDestinationSelected: _selectPrimary,
-          destinations: [
-            for (final item in _primaryItems)
-              NavigationDestination(
-                icon: Icon(item.icon),
-                label: item.screen == ShellScreen.assistant ? '助手' : item.label,
-              ),
-          ],
+        child: SizedBox(
+          height: 62,
+          child: Row(
+            children: [
+              for (var index = 0; index < _primaryItems.length; index++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: selected == index,
+                    label: labels[_primaryItems[index].screen],
+                    child: ExcludeSemantics(
+                      child: InkWell(
+                        onTap: () => _selectPrimary(index),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              width: 48,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: selected == index
+                                    ? theme.colorScheme.primaryContainer
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Icon(
+                                _primaryItems[index].icon,
+                                size: 23,
+                                color: selected == index
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              labels[_primaryItems[index].screen] ?? '',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontSize: 10.5,
+                                fontWeight: selected == index
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: selected == index
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -140,12 +140,14 @@ class QilvCoverTile extends StatelessWidget {
     this.size = 38,
     this.width,
     this.icon = Icons.music_note_rounded,
+    this.radius,
   });
 
   final Object seed;
   final double size;
   final double? width;
   final IconData icon;
+  final double? radius;
 
   int get _variant {
     final value = seed;
@@ -160,10 +162,10 @@ class QilvCoverTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = _coverPalettes[_variant];
-    final radius = size * 0.25;
+    final cornerRadius = radius ?? size * 0.25;
     return ExcludeSemantics(
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: BorderRadius.circular(cornerRadius),
         child: SizedBox(
           width: width ?? size,
           height: size,

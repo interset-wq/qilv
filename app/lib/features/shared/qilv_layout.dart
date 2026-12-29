@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'mobile_ui.dart';
+
 /// Bordered surface matching the quiet white cards in the design language.
 class QilvPanel extends StatelessWidget {
   const QilvPanel({
@@ -210,70 +212,6 @@ class QilvSourcePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final selectedBg = theme.colorScheme.primaryContainer;
-    final selectedInk = theme.colorScheme.onPrimaryContainer;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: Material(
-          color: selected ? selectedBg : theme.colorScheme.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(9),
-            side: BorderSide(
-              color: selected
-                  ? theme.colorScheme.secondary.withValues(alpha: .45)
-                  : theme.dividerColor,
-            ),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(9),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: compact ? 40 : 31),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 11 : 10,
-                  vertical: 6,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: selected
-                            ? theme.colorScheme.secondary
-                            : theme.colorScheme.onSurfaceVariant.withValues(
-                                alpha: .55,
-                              ),
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    Text(
-                      label,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: compact ? 12 : 11,
-                        color: selected
-                            ? selectedInk
-                            : theme.colorScheme.onSurfaceVariant,
-                        fontWeight: selected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    return QilvMobilePill(label: label, selected: selected, onTap: onTap);
   }
 }

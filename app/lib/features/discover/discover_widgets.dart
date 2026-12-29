@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart';
 import '../../theme/qilv_art.dart';
+import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 
 /// Source information aside shown beside result groups on wide screens.
@@ -60,11 +61,6 @@ class DiscoverSearchPanel extends StatelessWidget {
     required this.onSearchKindChanged,
     required this.recentQueries,
     required this.onPickRecent,
-    this.link,
-    this.importingLink = false,
-    this.linkError,
-    this.onImportLink,
-    this.showLinkImport = true,
     required this.sources,
     required this.selectedSourceIds,
     required this.onToggleSource,
@@ -78,11 +74,6 @@ class DiscoverSearchPanel extends StatelessWidget {
   final ValueChanged<SearchKind> onSearchKindChanged;
   final List<String> recentQueries;
   final ValueChanged<String> onPickRecent;
-  final TextEditingController? link;
-  final bool importingLink;
-  final String? linkError;
-  final VoidCallback? onImportLink;
-  final bool showLinkImport;
   final List<MusicSource> sources;
   final Set<String> selectedSourceIds;
   final void Function(String sourceId, bool selected) onToggleSource;
@@ -91,6 +82,7 @@ class DiscoverSearchPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (compact) return _compactPanel(context, theme);
     return QilvPanel(
       padding: EdgeInsets.all(compact ? 14 : 22),
       radius: 17,
@@ -105,7 +97,7 @@ class DiscoverSearchPanel extends StatelessWidget {
                   textInputAction: TextInputAction.search,
                   onSubmitted: (value) => onSearch(),
                   decoration: const InputDecoration(
-                    hintText: '搜索歌名、歌手或专辑',
+                    hintText: '搜索歌名、歌手或专辑，或粘贴分享链接',
                     prefixIcon: Icon(Icons.search_rounded, size: 20),
                   ),
                 ),
@@ -230,61 +222,70 @@ class DiscoverSearchPanel extends StatelessWidget {
               ),
             ],
           ),
-          if (showLinkImport && link != null) ...[
-            Divider(height: compact ? 24 : 30, color: theme.dividerColor),
-            Text(
-              '粘贴分享链接',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: link,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => onImportLink?.call(),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      hintText: '粘贴歌曲、歌单或专辑链接',
-                      prefixIcon: Icon(Icons.link_rounded, size: 19),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.tonal(
-                  onPressed: importingLink ? null : onImportLink,
-                  style: FilledButton.styleFrom(
-                    minimumSize: Size(0, compact ? 40 : 46),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                  ),
-                  child: importingLink
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('解析'),
-                ),
-              ],
-            ),
-            if (linkError != null) ...[
-              const SizedBox(height: 8),
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  linkError!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-              ),
-            ],
-          ],
         ],
       ),
+    );
+  }
+
+  Widget _compactPanel(BuildContext context, ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        QilvTaobaoSearchBox(
+          controller: query,
+          hintText: '搜索歌曲，或粘贴分享链接',
+          searching: searching,
+          onSubmitted: (_) => onSearch(),
+        ),
+        const SizedBox(height: 8),
+        QilvElasticTabs(
+          labels: [for (final kind in SearchKind.values) kind.label],
+          selectedIndex: searchKind.index,
+          onSelected: (index) => onSearchKindChanged(SearchKind.values[index]),
+          height: 38,
+          fontSize: 13.5,
+        ),
+        if (recentQueries.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 38,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: recentQueries.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 7),
+              itemBuilder: (_, index) => QilvMobilePill(
+                label: recentQueries[index],
+                icon: index == 0 ? Icons.history_rounded : null,
+                selected: false,
+                onTap: () => onPickRecent(recentQueries[index]),
+              ),
+            ),
+          ),
+        ],
+        if (sources.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: sources.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 7),
+              itemBuilder: (_, index) {
+                final source = sources[index];
+                return QilvSourcePill(
+                  label: source.name,
+                  compact: true,
+                  selected: selectedSourceIds.contains(source.id),
+                  onTap: () => onToggleSource(
+                    source.id,
+                    !selectedSourceIds.contains(source.id),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -358,81 +359,99 @@ class RemoteTrackRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final seed = track.id.isNotEmpty ? track.id : track.name;
     final cover = track.cover.isNotEmpty
         ? ClipRRect(
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(12),
             child: Image.network(
               track.cover,
-              width: 36,
-              height: 36,
+              width: 46,
+              height: 46,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => QilvCoverTile(
-                seed: track.id.isNotEmpty ? track.id : track.name,
-                size: 36,
-              ),
+              errorBuilder: (_, _, _) => QilvCoverTile(seed: seed, size: 46),
             ),
           )
-        : QilvCoverTile(
-            seed: track.id.isNotEmpty ? track.id : track.name,
-            size: 36,
-          );
+        : QilvCoverTile(seed: seed, size: 46);
     final subtitle = [
       track.artist,
       track.album,
     ].where((value) => value.isNotEmpty).join(' · ');
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 2),
-      minLeadingWidth: 36,
-      horizontalTitleGap: 11,
-      leading: cover,
-      title: Text(
-        track.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (track.isVip)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.tertiaryContainer,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                'VIP',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onTertiaryContainer,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+          child: Row(
+            children: [
+              cover,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      track.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                      ),
+                    ),
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            ),
-          const SizedBox(width: 4),
-          Icon(
-            Icons.more_horiz_rounded,
-            size: 19,
-            color: theme.colorScheme.onSurfaceVariant,
+              if (track.isVip)
+                Container(
+                  margin: const EdgeInsets.only(left: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    'VIP',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onTertiaryContainer,
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 2),
+              Icon(
+                Icons.more_horiz_rounded,
+                size: 20,
+                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: .7),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
-      onTap: onTap,
     );
   }
 }
 
-/// Remote playlist card styled after the design's discovery playlist tiles.
+/// Remote playlist card styled as a borderless album tile for mobile grids.
 class RemotePlaylistCard extends StatelessWidget {
   const RemotePlaylistCard({
     super.key,
@@ -446,66 +465,93 @@ class RemotePlaylistCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cover = playlist.cover.isNotEmpty
-        ? Image.network(
-            playlist.cover,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => QilvCoverTile(
-              seed: playlist.id.isNotEmpty ? playlist.id : playlist.name,
-              size: 91,
-              width: double.infinity,
-              icon: Icons.queue_music_rounded,
+    final seed = playlist.id.isNotEmpty ? playlist.id : playlist.name;
+    final subtitle = [
+      if (playlist.creator.isNotEmpty) playlist.creator,
+      if (playlist.source.isNotEmpty) playlist.source,
+    ].join(' · ');
+    return Semantics(
+      button: true,
+      label: playlist.name,
+      child: ExcludeSemantics(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: playlist.cover.isNotEmpty
+                            ? Image.network(
+                                playlist.cover,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => QilvCoverTile(
+                                  seed: seed,
+                                  size: 120,
+                                  width: double.infinity,
+                                  icon: Icons.queue_music_rounded,
+                                ),
+                              )
+                            : QilvCoverTile(
+                                seed: seed,
+                                size: 120,
+                                width: double.infinity,
+                                icon: Icons.queue_music_rounded,
+                              ),
+                      ),
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: .48),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.play_arrow_rounded,
+                            size: 19,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  playlist.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.3,
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 11.5,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
             ),
-          )
-        : QilvCoverTile(
-            seed: playlist.id.isNotEmpty ? playlist.id : playlist.name,
-            size: 91,
-            width: double.infinity,
-            icon: Icons.queue_music_rounded,
-          );
-    return Material(
-      color: theme.colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(13),
-        side: BorderSide(color: theme.dividerColor),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(9),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(9),
-                child: SizedBox(
-                  height: 91,
-                  width: double.infinity,
-                  child: cover,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                playlist.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                [
-                  if (playlist.creator.isNotEmpty) playlist.creator,
-                  if (playlist.source.isNotEmpty) playlist.source,
-                ].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(fontSize: 10),
-              ),
-            ],
           ),
         ),
       ),
@@ -539,6 +585,85 @@ class SourceMark extends StatelessWidget {
           fontSize: size * .45,
           fontWeight: FontWeight.w700,
           color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+/// Bordered shortcut tile used by the desktop Discover overview.
+class OnlineShortcutCard extends StatelessWidget {
+  const OnlineShortcutCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(13),
+        side: BorderSide(color: theme.dividerColor),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 61),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 17, color: theme.colorScheme.primary),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 9.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -9,6 +9,7 @@ import '../../core/player_controller.dart';
 import '../../theme/qilv_art.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
+import 'lyrics_mobile.dart';
 
 enum _LyricMode { original, translation, romanization }
 
@@ -228,7 +229,24 @@ class _LyricsPageState extends State<LyricsPage> {
     _ensureTrack(track);
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < 620;
-    final horizontal = width > 900 ? 36.0 : (compact ? 16.0 : 24.0);
+    if (compact) {
+      final parsed = parseLyrics(_lyrics);
+      var mode = _mode.index;
+      if (!parsed.hasTranslation && mode == 1) mode = 0;
+      if (!parsed.hasRomanization && mode == 2) mode = 0;
+      return MobileLyricsView(
+        track: track,
+        parsed: parsed,
+        sourceLabel: _sourceLabel,
+        loading: _loading,
+        error: _error,
+        modeIndex: mode,
+        onModeChanged: (index) =>
+            setState(() => _mode = _LyricMode.values[index]),
+        onChangeSource: track == null ? null : () => _changeSource(track),
+      );
+    }
+    final horizontal = width > 900 ? 36.0 : 24.0;
     return ListView(
       padding: EdgeInsets.fromLTRB(
         horizontal,
@@ -300,7 +318,7 @@ class _LyricsPageState extends State<LyricsPage> {
     final active = parsed.activeIndexAt(player.position);
     final sourceLine = _sourceLabel.isEmpty ? '尚未读取歌词' : '歌词来源　$_sourceLabel';
     return Container(
-      constraints: const BoxConstraints(minHeight: 455),
+      height: 455,
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(17),

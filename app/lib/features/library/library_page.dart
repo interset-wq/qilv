@@ -9,6 +9,7 @@ import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../shared/state_views.dart';
+import 'library_mobile.dart';
 import 'library_overview.dart';
 import 'track_row.dart';
 
@@ -119,6 +120,28 @@ class _LibraryPageState extends State<LibraryPage> {
         final horizontal = wide ? 36.0 : (narrow ? 16.0 : 24.0);
         final topPadding = narrow ? 18.0 : 26.0;
         final contentWidth = width - (hasSidebar ? 228 : 0) - horizontal * 2;
+        if (narrow) {
+          return MobileLibraryView(
+            library: library,
+            search: _search,
+            showFavorites: _showFavorites,
+            playlistId: _playlistId,
+            playlistRequest: _playlistRequest,
+            onScan: () => _scan(context, library),
+            onCancelScan: () => _cancelScan(context, library),
+            onAddFolder: () => _addFolder(context, library),
+            onCreatePlaylist: () => _createPlaylist(context, library),
+            onFilterSelected: ({favorites = false, playlistId}) =>
+                _applyFilter(favorites: favorites, playlistId: playlistId),
+            onRetryPlaylist: () {
+              final id = _playlistId;
+              if (id == null) return;
+              setState(() {
+                _playlistRequest = context.read<ApiClient>().playlistTracks(id);
+              });
+            },
+          );
+        }
         final tracks = _showFavorites ? library.favorites : library.tracks;
         final selectedPlaylist = _playlistId == null
             ? null
@@ -325,50 +348,8 @@ class _LibraryPageState extends State<LibraryPage> {
     return ValueListenableBuilder<int>(
       valueListenable: AndroidLibraryBridge.scanProgress,
       builder: (context, found, _) {
-        final subtitle = _statusText(library, found);
-        return narrow
-            ? _narrowHeader(context, library, subtitle)
-            : _desktopHeader(context, library, subtitle);
+        return _desktopHeader(context, library, _statusText(library, found));
       },
-    );
-  }
-
-  Widget _narrowHeader(
-    BuildContext context,
-    LibraryController library,
-    String subtitle,
-  ) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '本地曲库',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.5,
-                ),
-              ),
-            ),
-            _scanIconButton(context, library),
-            _addIconButton(context, library),
-            IconButton(
-              tooltip: '新建歌单',
-              onPressed: () => _createPlaylist(context, library),
-              icon: const Icon(Icons.playlist_add_rounded),
-            ),
-          ],
-        ),
-        const SizedBox(height: 2),
-        Text(
-          subtitle,
-          style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
-        ),
-      ],
     );
   }
 
@@ -417,33 +398,6 @@ class _LibraryPageState extends State<LibraryPage> {
           icon: const Icon(Icons.playlist_add_rounded),
         ),
       ],
-    );
-  }
-
-  Widget _scanIconButton(BuildContext context, LibraryController library) {
-    final canCancel =
-        library.scanning && const AndroidLibraryBridge().isAndroid;
-    return IconButton(
-      tooltip: library.scanning ? (canCancel ? '取消扫描' : '正在扫描') : '扫描',
-      onPressed: library.scanning
-          ? (canCancel ? () => _cancelScan(context, library) : null)
-          : () => _scan(context, library),
-      icon: library.scanning
-          ? (canCancel
-                ? const Icon(Icons.stop_circle_outlined)
-                : const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ))
-          : const Icon(Icons.refresh_rounded),
-    );
-  }
-
-  Widget _addIconButton(BuildContext context, LibraryController library) {
-    return IconButton(
-      tooltip: '添加文件夹',
-      onPressed: library.scanning ? null : () => _addFolder(context, library),
-      icon: const Icon(Icons.add_rounded),
     );
   }
 
@@ -744,7 +698,7 @@ class _LibraryPageState extends State<LibraryPage> {
     return QilvEmptyState(
       icon: Icons.album_rounded,
       title: '先把音乐带进来',
-      message: '栖律只索引你选择的文件夹，不会移动音乐文件。',
+      message: '栖律会自动扫描默认音乐目录，也可以手动选择文件夹；只建立本地索引，不会移动音乐文件。',
       action: FilledButton.icon(
         onPressed: library.scanning ? null : () => _addFolder(context, library),
         icon: const Icon(Icons.folder_open_rounded, size: 18),

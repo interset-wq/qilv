@@ -1,6 +1,11 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
+import 'android_library_bridge.dart';
 import 'api_client.dart';
+import 'default_music.dart';
 import 'models.dart';
 
 class LibraryController extends ChangeNotifier {
@@ -15,6 +20,7 @@ class LibraryController extends ChangeNotifier {
   String? error;
   bool loading = false;
   bool scanning = false;
+  bool _defaultScanStarted = false;
 
   Future<void> load() async {
     loading = true;
@@ -27,6 +33,26 @@ class LibraryController extends ChangeNotifier {
     } finally {
       loading = false;
       notifyListeners();
+    }
+    if (error == null && !_defaultScanStarted) {
+      _defaultScanStarted = true;
+      unawaited(_autoScanDefaultMusic());
+    }
+  }
+
+  Future<void> _autoScanDefaultMusic() async {
+    try {
+      if (kIsWeb) return;
+      if (Platform.isAndroid) {
+        await scanWith(const AndroidLibraryBridge().autoScanDefaultMusic);
+        return;
+      }
+      final path = defaultMusicDirectoryPath();
+      if (path != null) {
+        await scanWith(() => _api.scan(path));
+      }
+    } catch (_) {
+      // Automatic scanning is best-effort; manual folder selection remains.
     }
   }
 

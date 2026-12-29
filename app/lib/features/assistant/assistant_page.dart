@@ -75,7 +75,7 @@ class _AssistantPageState extends State<AssistantPage> {
         return Padding(
           padding: EdgeInsets.fromLTRB(
             horizontal,
-            compact ? 18 : 26,
+            compact ? 6 : 26,
             horizontal,
             8,
           ),
@@ -97,10 +97,12 @@ class _AssistantPageState extends State<AssistantPage> {
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_settingsVisible) _settings(context, assistant),
-                    Expanded(child: chat),
-                  ],
+                  children: compact
+                      ? [Expanded(child: chat)]
+                      : [
+                          if (_settingsVisible) _settings(context, assistant),
+                          Expanded(child: chat),
+                        ],
                 ),
         );
       },
@@ -109,6 +111,7 @@ class _AssistantPageState extends State<AssistantPage> {
 
   Widget _header(BuildContext context, AssistantController assistant) {
     final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 620;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -155,14 +158,51 @@ class _AssistantPageState extends State<AssistantPage> {
               icon: const Icon(Icons.delete_sweep_outlined),
             ),
           IconButton(
-            tooltip: _settingsVisible ? '收起设置' : '助手设置',
-            onPressed: () =>
-                setState(() => _settingsVisible = !_settingsVisible),
+            tooltip: compact ? '助手设置' : (_settingsVisible ? '收起设置' : '助手设置'),
+            onPressed: () {
+              if (compact) {
+                _openSettingsSheet(context, assistant);
+              } else {
+                setState(() => _settingsVisible = !_settingsVisible);
+              }
+            },
             icon: Icon(
-              _settingsVisible ? Icons.tune_rounded : Icons.settings_outlined,
+              compact
+                  ? Icons.settings_outlined
+                  : (_settingsVisible
+                        ? Icons.tune_rounded
+                        : Icons.settings_outlined),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _openSettingsSheet(
+    BuildContext context,
+    AssistantController assistant,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: StatefulBuilder(
+          builder: (sheetContext, setSheetState) => ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * .82,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+              child: _settings(
+                sheetContext,
+                assistant,
+                onStateChanged: () => setSheetState(() {}),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -171,6 +211,7 @@ class _AssistantPageState extends State<AssistantPage> {
     BuildContext context,
     AssistantController assistant, {
     bool sidePanel = false,
+    VoidCallback? onStateChanged,
   }) {
     final theme = Theme.of(context);
     final maxHeight = MediaQuery.sizeOf(context).height * .46;
@@ -231,8 +272,10 @@ class _AssistantPageState extends State<AssistantPage> {
                     isDense: true,
                     suffixIcon: IconButton(
                       tooltip: _secretVisible ? '隐藏密钥' : '显示密钥',
-                      onPressed: () =>
-                          setState(() => _secretVisible = !_secretVisible),
+                      onPressed: () {
+                        setState(() => _secretVisible = !_secretVisible);
+                        onStateChanged?.call();
+                      },
                       icon: Icon(
                         _secretVisible
                             ? Icons.visibility_off

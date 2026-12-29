@@ -208,4 +208,78 @@ void main() {
       expect(paths, contains('POST /api/v1/search/playlists'));
     },
   );
+
+  test('share links pasted into search resolve inline', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET' && request.url.path == '/api/v1/sources') {
+        return http.Response(
+          jsonEncode(_catalog()),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.method == 'POST' &&
+          request.url.path == '/api/v1/sources/detect-link') {
+        return http.Response(
+          jsonEncode({'source': 'netease', 'name': '网易云音乐', 'supported': true}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.method == 'POST' &&
+          request.url.path == '/api/v1/sources/parse-link') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['link'], 'https://music.163.com/#/playlist?id=42');
+        expect(body['cookie'], 'cookie-netease');
+        return http.Response(
+          jsonEncode({
+            'source': 'netease',
+            'kind': 'playlist',
+            'playlist': {
+              'id': '42',
+              'name': '夜航歌单',
+              'source': 'netease',
+              'track_count': 2,
+            },
+            'songs': [
+              {'id': 's1', 'name': '潮汐', 'source': 'netease'},
+              {'id': 's2', 'name': '灯塔', 'source': 'netease'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response('not found', 404);
+    });
+    final api = ApiClient(
+      baseUrl: 'http://test.local',
+      token: 'token',
+      client: client,
+    );
+    final controller = DiscoveryController(
+      api,
+      credentials: () => {'netease': 'cookie-netease'},
+    );
+    await controller.load();
+    await controller.search('分享给你 https://music.163.com/#/playlist?id=42 ，快听！');
+    expect(controller.linkError, isNull);
+    expect(controller.parsedLink?.playlist?.name, '夜航歌单');
+    expect(controller.parsedLink?.tracks, hasLength(2));
+    expect(controller.recentQueries, isEmpty);
+    expect(
+      requests.any((request) => request.url.path == '/api/v1/search'),
+      isFalse,
+    );
+  });
+
+  test('extractSourceLink accepts URLs embedded in share text', () {
+    expect(
+      extractSourceLink('听听这个 https://music.163.com/song?id=1。'),
+      'https://music.163.com/song?id=1',
+    );
+    expect(extractSourceLink('只是普通搜索'), isNull);
+  });
 }

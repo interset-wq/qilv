@@ -12,6 +12,7 @@ import '../discover/remote_track_sheet.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'online_common.dart';
+import 'rankings_mobile.dart';
 
 class RankingsPage extends StatefulWidget {
   const RankingsPage({super.key});
@@ -161,6 +162,28 @@ class _RankingsPageState extends State<RankingsPage> {
         .where((source) => source.capabilities?.ranking == true)
         .toList();
     final enabled = online.online.enabled;
+    if (compact) {
+      return MobileRankingsView(
+        sources: rankingSources,
+        selectedSource: _source,
+        topLists: _topLists,
+        selectedList: _selected,
+        songs: _songs,
+        loadingLists: _loadingLists,
+        loadingSongs: _loadingSongs,
+        error: _error,
+        songsError: _songsError,
+        enabled: enabled,
+        onEnable: () => showOnlineConsentDialog(context, online),
+        onSelectSource: _selectSource,
+        onRefresh: () => _refresh(online),
+        onSelectList: _selectList,
+        onRetrySongs: () {
+          final list = _selected;
+          if (list != null) _loadSongs(list.id);
+        },
+      );
+    }
     return ListView(
       padding: EdgeInsets.fromLTRB(
         horizontal,

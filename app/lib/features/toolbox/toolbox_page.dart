@@ -9,6 +9,7 @@ import '../../core/android_library_bridge.dart';
 import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
+import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'downloads_card.dart';
@@ -186,13 +187,80 @@ class _ToolboxPageState extends State<ToolboxPage> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < 620;
-    final padding = width > 900 ? 36.0 : (compact ? 16.0 : 24.0);
+    final padding = width > 900 ? 36.0 : 24.0;
     final isAndroid = const AndroidLibraryBridge().isAndroid;
     final playlists = context.select<LibraryController, List<PlaylistInfo>>(
       (library) => library.playlists,
     );
+    final sections = <Widget>[
+      if (isAndroid) ...[_cacheCard(context), const SizedBox(height: 10)],
+      const DownloadsCard(),
+      const SizedBox(height: 10),
+      _backupCard(context),
+      const SizedBox(height: 10),
+      if (playlists.isNotEmpty) ...[
+        _playlistsCard(context, playlists),
+        const SizedBox(height: 10),
+      ],
+      _duplicateCard(context),
+      FutureBuilder<List<List<LocalTrack>>>(
+        future: _duplicates,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: QilvLoadingView(label: '正在检查重复曲目…'),
+            );
+          }
+          if (snapshot.hasError) {
+            return QilvErrorBanner(
+              message: '无法检查重复项：${snapshot.error}',
+              onRetry: _reload,
+            );
+          }
+          final groups = snapshot.data ?? const [];
+          if (groups.isEmpty) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: QilvEmptyState(
+                icon: Icons.library_add_check_rounded,
+                title: '暂未发现明显的重复候选',
+                message: '扫描曲库后可以再检查一次。',
+              ),
+            );
+          }
+          return Column(
+            children: [
+              for (var index = 0; index < groups.length; index++) ...[
+                _duplicateGroup(context, groups[index]),
+                const SizedBox(height: 10),
+              ],
+            ],
+          );
+        },
+      ),
+    ];
+    if (compact) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 26),
+        children: [
+          QilvMobileSectionTitle(
+            title: '整理与备份',
+            subtitle: '只标记候选，不会擅自删除文件',
+            actionLabel: '重新检查',
+            actionIcon: Icons.refresh_rounded,
+            onAction: () {
+              _reload();
+              _refreshCache();
+            },
+          ),
+          const SizedBox(height: 12),
+          ...sections,
+        ],
+      );
+    }
     return Padding(
-      padding: EdgeInsets.fromLTRB(padding, compact ? 18 : 26, padding, 14),
+      padding: EdgeInsets.fromLTRB(padding, 26, padding, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -210,59 +278,8 @@ class _ToolboxPageState extends State<ToolboxPage> {
             ),
           ),
           const SizedBox(height: 20),
-          if (isAndroid) ...[_cacheCard(context), const SizedBox(height: 14)],
           Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                const DownloadsCard(),
-                const SizedBox(height: 16),
-                _backupCard(context),
-                const SizedBox(height: 16),
-                if (playlists.isNotEmpty) ...[
-                  _playlistsCard(context, playlists),
-                  const SizedBox(height: 16),
-                ],
-                _duplicateCard(context),
-                const SizedBox(height: 16),
-                FutureBuilder<List<List<LocalTrack>>>(
-                  future: _duplicates,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 28),
-                        child: QilvLoadingView(label: '正在检查重复曲目…'),
-                      );
-                    }
-                    if (snapshot.hasError) {
-                      return QilvErrorBanner(
-                        message: '无法检查重复项：${snapshot.error}',
-                        onRetry: _reload,
-                      );
-                    }
-                    final groups = snapshot.data ?? const [];
-                    if (groups.isEmpty) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 12),
-                        child: QilvEmptyState(
-                          icon: Icons.library_add_check_rounded,
-                          title: '暂未发现明显的重复候选',
-                          message: '扫描曲库后可以再检查一次。',
-                        ),
-                      );
-                    }
-                    return Column(
-                      children: [
-                        for (var index = 0; index < groups.length; index++) ...[
-                          _duplicateGroup(context, groups[index]),
-                          const SizedBox(height: 12),
-                        ],
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
+            child: ListView(padding: EdgeInsets.zero, children: sections),
           ),
         ],
       ),

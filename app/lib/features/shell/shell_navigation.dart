@@ -7,7 +7,6 @@ enum ShellScreen {
   assistant,
   rankings,
   collections,
-  linkImport,
   lyrics,
   sources,
 }
@@ -20,7 +19,6 @@ extension ShellScreenInfo on ShellScreen {
     ShellScreen.assistant => '栖律助手',
     ShellScreen.rankings => '榜单',
     ShellScreen.collections => '歌单与专辑',
-    ShellScreen.linkImport => '链接导入',
     ShellScreen.lyrics => '同步歌词',
     ShellScreen.sources => '音源与账号',
   };

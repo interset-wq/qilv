@@ -135,7 +135,6 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final query = TextEditingController();
-      final link = TextEditingController();
       var selected = {'netease'};
       var searched = 0;
       await tester.pumpWidget(
@@ -153,10 +152,6 @@ void main() {
                     onSearchKindChanged: (_) {},
                     recentQueries: const ['潮汐之间'],
                     onPickRecent: (value) => query.text = value,
-                    link: link,
-                    importingLink: false,
-                    linkError: null,
-                    onImportLink: () {},
                     sources: const [
                       MusicSource(id: 'netease', name: '网易云音乐', search: true),
                       MusicSource(id: 'qq', name: 'QQ 音乐', search: true),
@@ -189,7 +184,7 @@ void main() {
       expect(find.text('歌单'), findsOneWidget);
       expect(find.text('专辑'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilledButton, '搜索'));
+      await tester.tap(find.text('搜索'));
       await tester.pump();
       expect(searched, 1);
 
@@ -197,7 +192,6 @@ void main() {
       await tester.pump();
       expect(selected, contains('qq'));
       query.dispose();
-      link.dispose();
     },
   );
 

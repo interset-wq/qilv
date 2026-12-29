@@ -8,6 +8,7 @@ import '../../core/player_controller.dart';
 import '../../theme/qilv_art.dart';
 import '../discover/discover_widgets.dart';
 import '../discover/remote_track_sheet.dart';
+import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 
 /// Converts a provider track into a queue entry that resolves its stream URL
@@ -183,7 +184,189 @@ class RemoteCollectionHero extends StatelessWidget {
     ];
     final description = (playlist?.description ?? '').trim();
     final extras = playlist?.extra.entries.take(6).toList() ?? const [];
-    final artSize = compact ? 76.0 : 112.0;
+    if (compact) {
+      final seed = (playlist?.id ?? '').isNotEmpty ? playlist!.id : title;
+      final tags = <String>[
+        if ((playlist?.trackCount ?? 0) > 0)
+          '${playlist!.trackCount} 首'
+        else if (tracks.isNotEmpty)
+          '${tracks.length} 首',
+        if (_formatTotalDuration(tracks).isNotEmpty)
+          _formatTotalDuration(tracks),
+        if ((playlist?.playCount ?? 0) > 0) '播放 ${playlist!.playCount}',
+      ];
+      return QilvMobileCard(
+        padding: const EdgeInsets.all(16),
+        radius: 26,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1C303A), Color(0xFF172733), Color(0xFF2A5049)],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: SizedBox(
+                    width: 88,
+                    height: 88,
+                    child: (playlist?.cover ?? '').isNotEmpty
+                        ? Image.network(
+                            playlist!.cover,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => QilvCoverTile(
+                              seed: seed,
+                              size: 88,
+                              radius: 18,
+                              icon: album
+                                  ? Icons.album_rounded
+                                  : Icons.queue_music_rounded,
+                            ),
+                          )
+                        : QilvCoverTile(
+                            seed: seed,
+                            size: 88,
+                            radius: 18,
+                            icon: album
+                                ? Icons.album_rounded
+                                : Icons.queue_music_rounded,
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$sourceName · ${album ? '专辑' : '歌单'}',
+                        style: const TextStyle(
+                          color: Color(0xFF8BD1C0),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          height: 1.25,
+                          letterSpacing: -.3,
+                        ),
+                      ),
+                      if ((playlist?.creator ?? '').trim().isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          playlist!.creator,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: .7),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      if (tags.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final tag in tags)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: .12),
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: Text(
+                                  tag,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: .86),
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (description.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .62),
+                  fontSize: 11.5,
+                  height: 1.5,
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: QilvMobilePrimaryButton(
+                    label: '播放全部',
+                    icon: Icons.play_arrow_rounded,
+                    expanded: true,
+                    onPressed: tracks.isEmpty
+                        ? null
+                        : () => playRemoteTracks(context, tracks),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _CompactHeroAction(
+                  icon: Icons.queue_music_rounded,
+                  label: '入队',
+                  onTap: tracks.isEmpty
+                      ? null
+                      : () => enqueueRemoteTracks(context, tracks),
+                ),
+                _CompactHeroAction(
+                  icon: Icons.playlist_add_rounded,
+                  label: '导入',
+                  onTap: tracks.isEmpty
+                      ? null
+                      : () => importRemoteCollection(
+                          context,
+                          name: title,
+                          tracks: tracks,
+                        ),
+                ),
+                _CompactHeroAction(
+                  icon: Icons.download_rounded,
+                  label: '下载',
+                  onTap: tracks.isEmpty
+                      ? null
+                      : () => downloadRemoteTracks(context, tracks),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+    final artSize = 112.0;
     return QilvPanel(
       padding: EdgeInsets.all(compact ? 14 : 18),
       radius: 16,
@@ -346,6 +529,56 @@ class RemoteCollectionHero extends StatelessWidget {
                   ],
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactHeroAction extends StatelessWidget {
+  const _CompactHeroAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 46,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            color: Colors.white.withValues(alpha: .12),
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox.square(
+                dimension: 44,
+                child: Icon(
+                  icon,
+                  size: 21,
+                  color: onTap == null
+                      ? Colors.white.withValues(alpha: .3)
+                      : Colors.white.withValues(alpha: .92),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: .72),
+              fontSize: 10.5,
             ),
           ),
         ],

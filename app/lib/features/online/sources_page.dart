@@ -9,6 +9,7 @@ import '../discover/user_playlists_sheet.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'rankings_page.dart';
+import 'sources_mobile.dart';
 
 class SourcesPage extends StatefulWidget {
   const SourcesPage({super.key});
@@ -108,7 +109,31 @@ class _SourcesPageState extends State<SourcesPage> {
     final online = context.watch<OnlineController>();
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < 620;
-    final horizontal = width > 900 ? 36.0 : (compact ? 16.0 : 24.0);
+    if (compact) {
+      return MobileSourcesView(
+        online: online,
+        checking: _checking,
+        accountStatuses: _accountStatuses,
+        controllerFor: (sourceId) => _controllerFor(online, sourceId),
+        onRefresh: () => _refresh(online),
+        onEnable: () => showOnlineConsentDialog(context, online),
+        onDisable: () => _disableOnline(online),
+        onSaveCredential: (sourceId, value) =>
+            _saveCredential(online, sourceId, value),
+        onCheckAccount: (source) => _checkAccount(online, source),
+        onQRLogin: (source) async {
+          await showQRLoginDialog(context, source.id, sourceName: source.name);
+          if (mounted) {
+            _controllerFor(online, source.id).text = online.cookieFor(
+              source.id,
+            );
+          }
+        },
+        onUserPlaylists: (source) =>
+            showUserPlaylistsSheet(context, source.id, sourceName: source.name),
+      );
+    }
+    final horizontal = width > 900 ? 36.0 : 24.0;
     return ListView(
       padding: EdgeInsets.fromLTRB(
         horizontal,

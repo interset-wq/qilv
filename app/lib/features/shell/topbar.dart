@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/library_controller.dart';
+import '../shared/mobile_ui.dart';
 import 'shell_navigation.dart';
 
 class QilvTopBar extends StatelessWidget {
@@ -103,111 +104,103 @@ class QilvTopBar extends StatelessWidget {
       (ShellScreen.collections, '歌单'),
       (ShellScreen.sources, '音源'),
     ];
-    final onlineContext = scope.current.isOnlineContext;
-    final showBack = scope.canGoBack && !onlineContext;
-    return Container(
-      height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface.withValues(alpha: .96),
-        border: Border(bottom: BorderSide(color: theme.dividerColor)),
-      ),
-      child: Row(
-        children: [
-          if (showBack)
-            IconButton(
-              tooltip: '返回',
-              onPressed: scope.back,
-              color: theme.colorScheme.primary,
-              icon: const Icon(Icons.chevron_left_rounded),
-            ),
-          if (onlineContext)
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final (screen, label) in onlineTabs)
-                      _ContextTab(
-                        label: label,
-                        active: scope.current == screen,
-                        onTap: () => scope.navigate(screen, root: true),
-                      ),
-                  ],
-                ),
+    if (scope.current.isOnlineContext) {
+      final selected = onlineTabs.indexWhere(
+        (item) => item.$1 == scope.current,
+      );
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+        child: QilvElasticTabs(
+          labels: [for (final item in onlineTabs) item.$2],
+          selectedIndex: selected < 0 ? 0 : selected,
+          onSelected: (index) =>
+              scope.navigate(onlineTabs[index].$1, root: true),
+        ),
+      );
+    }
+    final secondary = !scope.current.isPrimary;
+    final darkLyrics = scope.current == ShellScreen.lyrics;
+    final title = switch (scope.current) {
+      ShellScreen.library => '我的音乐',
+      ShellScreen.assistant => '栖律',
+      _ => scope.current.label,
+    };
+    final bar = Padding(
+      padding: EdgeInsets.fromLTRB(secondary ? 8 : 20, 6, 10, 2),
+      child: SizedBox(
+        height: 46,
+        child: Row(
+          children: [
+            if (secondary) ...[
+              _MobileCircleButton(
+                icon: Icons.chevron_left_rounded,
+                tooltip: '返回',
+                dark: darkLyrics,
+                onPressed: scope.canGoBack ? scope.back : null,
               ),
-            )
-          else
+              const SizedBox(width: 6),
+            ],
             Expanded(
               child: Text(
-                scope.current.label,
+                title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.4,
+                  fontSize: secondary ? 20 : 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.5,
+                  color: darkLyrics ? Colors.white : null,
                 ),
               ),
             ),
-          if (!onlineContext) ...[
-            IconButton(
-              tooltip: '搜索本地曲库',
-              onPressed: () => scope.navigate(ShellScreen.library, root: true),
-              icon: const Icon(Icons.search_rounded),
-            ),
-            IconButton(
-              tooltip: '音源与账号',
-              onPressed: () => scope.navigate(ShellScreen.sources),
-              icon: const Icon(Icons.tune_rounded, size: 21),
-            ),
+            if (!secondary)
+              _MobileCircleButton(
+                icon: Icons.tune_rounded,
+                tooltip: '音源与账号',
+                onPressed: () => scope.navigate(ShellScreen.sources),
+              ),
           ],
-        ],
+        ),
       ),
     );
+    return darkLyrics
+        ? ColoredBox(color: const Color(0xFF172833), child: bar)
+        : bar;
   }
 }
 
-class _ContextTab extends StatelessWidget {
-  const _ContextTab({
-    required this.label,
-    required this.active,
-    required this.onTap,
+class _MobileCircleButton extends StatelessWidget {
+  const _MobileCircleButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.dark = false,
   });
 
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Semantics(
-      button: true,
-      selected: active,
-      label: label,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(11, 6, 11, 8),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: active
-                    ? theme.colorScheme.secondary
-                    : Colors.transparent,
-                width: 2,
-              ),
-            ),
-          ),
-          child: Text(
-            label,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: 15,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant,
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: dark
+            ? Colors.white.withValues(alpha: .12)
+            : theme.colorScheme.surfaceContainerHigh,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox.square(
+            dimension: 40,
+            child: Icon(
+              icon,
+              size: 21,
+              color: dark ? Colors.white : theme.colorScheme.onSurface,
             ),
           ),
         ),
