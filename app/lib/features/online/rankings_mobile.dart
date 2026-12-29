@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart';
-import '../../theme/qilv_art.dart';
 import '../discover/remote_track_sheet.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'online_common.dart';
+import '../shared/cover_art.dart';
 
 /// Mobile rankings screen: source pills, horizontal chart cards, a compact
 /// chart header, and a clean ranked song list without desktop panels.
@@ -232,13 +232,13 @@ class _ChartCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     if (item.cover.isNotEmpty)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: Image.network(
-                          item.cover,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                        ),
+                      QilvCoverArt(
+                        seed: item.id.isNotEmpty ? item.id : item.name,
+                        size: 172,
+                        radius: 18,
+                        coverUrl: item.cover,
+                        source: item.source,
+                        icon: Icons.leaderboard_rounded,
                       ),
                     DecoratedBox(
                       decoration: BoxDecoration(
@@ -354,7 +354,12 @@ class _ChartHeader extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       child: Row(
         children: [
-          _ChartCover(label: list.name, cover: list.cover, size: 76),
+          _ChartCover(
+            label: list.name,
+            cover: list.cover,
+            source: list.source,
+            size: 76,
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -423,24 +428,28 @@ class _ChartHeader extends StatelessWidget {
 }
 
 class _ChartCover extends StatelessWidget {
-  const _ChartCover({required this.label, required this.cover, this.size = 76});
+  const _ChartCover({
+    required this.label,
+    required this.cover,
+    this.source = '',
+    this.size = 76,
+  });
 
   final String label;
   final String cover;
+  final String source;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     if (cover.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(size * .22),
-        child: Image.network(
-          cover,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _fallback(),
-        ),
+      return QilvCoverArt(
+        seed: label,
+        size: size,
+        radius: size * .22,
+        coverUrl: cover,
+        source: source,
+        icon: Icons.leaderboard_rounded,
       );
     }
     return _fallback();
@@ -513,19 +522,13 @@ class _RankSongRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              song.cover.isNotEmpty
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.network(
-                        song.cover,
-                        width: 46,
-                        height: 46,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            QilvCoverTile(seed: seed, size: 46),
-                      ),
-                    )
-                  : QilvCoverTile(seed: seed, size: 46),
+              QilvCoverArt(
+                seed: seed,
+                size: 46,
+                radius: 12,
+                coverUrl: song.cover,
+                source: song.source,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

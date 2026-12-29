@@ -7,6 +7,7 @@ import '../../core/online_controller.dart';
 import '../../core/player_controller.dart';
 import '../library/synced_lyrics.dart';
 import 'online_dialogs.dart';
+import '../shared/cover_art.dart';
 
 Future<void> showRemoteTrackSheet(BuildContext context, RemoteTrack track) {
   return showModalBottomSheet<void>(
@@ -110,6 +111,7 @@ class _RemoteTrackSheetState extends State<RemoteTrackSheet> {
           size: 0,
           duration: widget.track.duration,
           favorite: false,
+          cover: widget.track.cover,
           remoteSource: widget.track.source,
           remoteId: widget.track.id,
           remoteQuality: _quality,
@@ -237,38 +239,63 @@ class _RemoteTrackSheetState extends State<RemoteTrackSheet> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(track.name, style: theme.textTheme.titleLarge),
+                  QilvCoverArt(
+                    seed: track.id.isNotEmpty ? track.id : track.name,
+                    size: 76,
+                    radius: 18,
+                    coverUrl: track.cover,
+                    source: track.source,
+                    icon: Icons.album_rounded,
                   ),
-                  if (track.isVip)
-                    Container(
-                      margin: const EdgeInsets.only(left: 8, top: 3),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.tertiaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'VIP',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onTertiaryContainer,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                track.name,
+                                style: theme.textTheme.titleLarge,
+                              ),
+                            ),
+                            if (track.isVip)
+                              Container(
+                                margin: const EdgeInsets.only(left: 8, top: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.tertiaryContainer,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'VIP',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color:
+                                        theme.colorScheme.onTertiaryContainer,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                      ),
+                        if (subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            subtitle,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
+                  ),
                 ],
               ),
-              if (subtitle.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,

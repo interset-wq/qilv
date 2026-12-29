@@ -5,9 +5,9 @@ import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
-import '../../theme/qilv_art.dart';
 import 'synced_lyrics.dart';
 import 'track_actions.dart';
+import '../shared/cover_art.dart';
 
 class TrackRow extends StatelessWidget {
   const TrackRow({
@@ -72,12 +72,7 @@ class TrackRow extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                         ],
-                        QilvCoverTile(
-                          seed: track.path.isNotEmpty
-                              ? track.path
-                              : track.title,
-                          size: compact ? 48 : 36,
-                        ),
+                        QilvTrackCover(track: track, size: compact ? 48 : 36),
                         const SizedBox(width: 12),
                         Expanded(
                           flex: 5,

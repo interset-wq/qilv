@@ -1,0 +1,83 @@
+package httpapi
+
+import (
+	"errors"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/interset-wq/qilv/backend/internal/covers"
+	"github.com/interset-wq/qilv/backend/internal/storage"
+)
+
+func trackCoverURL(trackPath string) string {
+	return "/api/v1/tracks/cover?path=" + url.QueryEscape(trackPath)
+}
+
+// withCovers adds the local track cover endpoint to tracks that have a stored
+// embedded or sidecar cover.
+func (s *Server) withCovers(tracks []storage.Track) []storage.Track {
+	if s.covers == nil {
+		return tracks
+	}
+	for i := range tracks {
+		if s.covers.HasLocal(tracks[i].Path) {
+			tracks[i].Cover = trackCoverURL(tracks[i].Path)
+		}
+	}
+	return tracks
+}
+
+func (s *Server) coverProxy(w http.ResponseWriter, r *http.Request) {
+	if s.covers == nil {
+		writeError(w, http.StatusServiceUnavailable, "covers_unavailable", "Cover cache is not available")
+		return
+	}
+	rawURL := strings.TrimSpace(r.URL.Query().Get("url"))
+	if rawURL == "" {
+		writeError(w, http.StatusBadRequest, "invalid_cover_url", "A cover url is required")
+		return
+	}
+	result, err := s.covers.Fetch(r.Context(), rawURL, r.URL.Query().Get("source"))
+	if err != nil {
+		switch {
+		case errors.Is(err, covers.ErrInvalidURL):
+			writeError(w, http.StatusBadRequest, "invalid_cover_url", "Only public HTTP(S) cover urls are allowed")
+		case errors.Is(err, covers.ErrNotImage):
+			writeError(w, http.StatusBadGateway, "cover_not_image", "The provider did not return an image")
+		case errors.Is(err, covers.ErrTooLarge):
+			writeError(w, http.StatusBadGateway, "cover_too_large", "The cover image is too large")
+		default:
+			writeError(w, http.StatusBadGateway, "cover_unavailable", "Unable to load cover: "+err.Error())
+		}
+		return
+	}
+	writeImage(w, result)
+}
+
+func (s *Server) trackCover(w http.ResponseWriter, r *http.Request) {
+	if s.covers == nil {
+		writeError(w, http.StatusServiceUnavailable, "covers_unavailable", "Cover store is not available")
+		return
+	}
+	trackPath := strings.TrimSpace(r.URL.Query().Get("path"))
+	if trackPath == "" {
+		writeError(w, http.StatusBadRequest, "invalid_path", "A track path is required")
+		return
+	}
+	result, err := s.covers.ReadLocal(trackPath)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "cover_not_found", "No cover is stored for this track")
+		return
+	}
+	writeImage(w, result)
+}
+
+func writeImage(w http.ResponseWriter, result covers.Result) {
+	w.Header().Set("Content-Type", result.ContentType)
+	w.Header().Set("Content-Length", strconv.Itoa(len(result.Data)))
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(result.Data)
+}

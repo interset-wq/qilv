@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/dhowden/tag"
+	"github.com/interset-wq/qilv/backend/internal/covers"
 	"github.com/interset-wq/qilv/backend/internal/storage"
 )
 
@@ -19,11 +20,12 @@ var audioFormats = map[string]bool{
 }
 
 type Scanner struct {
-	store *storage.Store
+	store  *storage.Store
+	covers *covers.Service
 }
 
 func NewScanner(store *storage.Store) *Scanner {
-	return &Scanner{store: store}
+	return &Scanner{store: store, covers: covers.New(store.DataDir())}
 }
 
 func (s *Scanner) AddRoot(ctx context.Context, path string) (storage.Root, error) {
@@ -71,7 +73,7 @@ func (s *Scanner) Scan(ctx context.Context, path string) (int, error) {
 		if err != nil || !info.Mode().IsRegular() {
 			return nil
 		}
-		track := readTrack(path, info)
+		track := s.readTrack(path, info)
 		if err := s.store.UpsertTrack(ctx, track); err != nil {
 			return err
 		}
@@ -138,7 +140,7 @@ func (s *Scanner) ScanRoots(ctx context.Context) (int, error) {
 	return total, nil
 }
 
-func readTrack(path string, info os.FileInfo) storage.Track {
+func (s *Scanner) readTrack(path string, info os.FileInfo) storage.Track {
 	track := storage.Track{
 		Path: path, Title: strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)),
 		Format: strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), "."),
@@ -146,11 +148,13 @@ func readTrack(path string, info os.FileInfo) storage.Track {
 	}
 	file, err := os.Open(path)
 	if err != nil {
+		s.saveSidecarCover(path)
 		return track
 	}
-	defer file.Close()
-	metadata, err := tag.ReadFrom(file)
-	if err != nil {
+	metadata, readErr := tag.ReadFrom(file)
+	_ = file.Close()
+	if readErr != nil {
+		s.saveSidecarCover(path)
 		return track
 	}
 	if title := strings.TrimSpace(metadata.Title()); title != "" {
@@ -158,5 +162,48 @@ func readTrack(path string, info os.FileInfo) storage.Track {
 	}
 	track.Artist = strings.TrimSpace(metadata.Artist())
 	track.Album = strings.TrimSpace(metadata.Album())
+	saved := false
+	if picture := metadata.Picture(); picture != nil && len(picture.Data) > 0 {
+		saved = s.covers.SaveLocal(path, picture.Data) == nil
+	}
+	if !saved {
+		s.saveSidecarCover(path)
+	}
 	return track
+}
+
+func (s *Scanner) saveSidecarCover(trackPath string) {
+	dir := filepath.Dir(trackPath)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	byLower := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			byLower[strings.ToLower(entry.Name())] = entry.Name()
+		}
+	}
+	base := strings.ToLower(strings.TrimSuffix(filepath.Base(trackPath), filepath.Ext(trackPath)))
+	candidates := []string{
+		base + ".jpg", base + ".jpeg", base + ".png", base + ".webp",
+		"cover.jpg", "cover.jpeg", "cover.png", "cover.webp",
+		"folder.jpg", "folder.jpeg", "folder.png", "folder.webp",
+		"front.jpg", "front.png", "album.jpg", "album.png",
+	}
+	for _, candidate := range candidates {
+		name, ok := byLower[candidate]
+		if !ok {
+			continue
+		}
+		path := filepath.Join(dir, name)
+		info, err := os.Stat(path)
+		if err != nil || info.IsDir() || info.Size() <= 0 || info.Size() > 8<<20 {
+			continue
+		}
+		data, err := os.ReadFile(path)
+		if err == nil && len(data) > 0 && s.covers.SaveLocal(trackPath, data) == nil {
+			return
+		}
+	}
 }

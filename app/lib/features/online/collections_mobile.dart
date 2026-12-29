@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart';
-import '../../theme/qilv_art.dart';
 import '../discover/discover_widgets.dart';
 import '../discover/remote_track_sheet.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'online_common.dart';
+import '../shared/cover_art.dart';
 
 /// Mobile playlist browser: source pills, a native segmented switch, category
 /// pills, and a two-column borderless playlist grid.
@@ -471,27 +471,12 @@ class _PlaylistArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final seed = playlist.id.isNotEmpty ? playlist.id : playlist.name;
-    if (playlist.cover.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Image.network(
-          playlist.cover,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => QilvCoverTile(
-            seed: seed,
-            size: size,
-            radius: 20,
-            icon: Icons.queue_music_rounded,
-          ),
-        ),
-      );
-    }
-    return QilvCoverTile(
+    return QilvCoverArt(
       seed: seed,
       size: size,
       radius: 20,
+      coverUrl: playlist.cover,
+      source: playlist.source,
       icon: Icons.queue_music_rounded,
     );
   }

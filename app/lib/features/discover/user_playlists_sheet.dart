@@ -5,6 +5,7 @@ import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import 'remote_track_sheet.dart';
 import 'qr_login_dialog.dart';
+import '../shared/cover_art.dart';
 
 Future<void> showUserPlaylistsSheet(
   BuildContext context,
@@ -170,7 +171,16 @@ class _UserPlaylistsSheetState extends State<UserPlaylistsSheet> {
                       final p = _playlists[index];
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.queue_music_rounded),
+                        leading: QilvCoverArt(
+                          seed: p.id.isNotEmpty ? p.id : p.name,
+                          size: 44,
+                          radius: 11,
+                          coverUrl: p.cover,
+                          source: p.source.isNotEmpty
+                              ? p.source
+                              : widget.sourceId,
+                          icon: Icons.queue_music_rounded,
+                        ),
                         title: Text(
                           p.name,
                           maxLines: 1,

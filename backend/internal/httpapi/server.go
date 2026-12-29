@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/interset-wq/qilv/backend/internal/assistant"
+	"github.com/interset-wq/qilv/backend/internal/covers"
 	"github.com/interset-wq/qilv/backend/internal/downloads"
 	"github.com/interset-wq/qilv/backend/internal/library"
 	"github.com/interset-wq/qilv/backend/internal/sources"
@@ -27,6 +28,7 @@ type Server struct {
 	assistant    *assistant.Service
 	downloads    *downloads.Manager
 	downloadsErr error
+	covers       *covers.Service
 	token        string
 }
 
@@ -68,7 +70,8 @@ func NewServerWithServices(
 	return &Server{
 		store: store, scanner: scanner, sources: sourceService,
 		assistant: assistantService, downloads: downloadManager,
-		downloadsErr: downloadErr, token: token,
+		downloadsErr: downloadErr, covers: covers.New(store.DataDir()),
+		token: token,
 	}
 }
 
@@ -84,6 +87,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/tracks", s.tracks)
 	mux.HandleFunc("POST /api/v1/tracks/metadata", s.updateTrackMetadata)
 	mux.HandleFunc("GET /api/v1/tracks/lyrics", s.trackLyrics)
+	mux.HandleFunc("GET /api/v1/tracks/cover", s.trackCover)
+	mux.HandleFunc("GET /api/v1/covers", s.coverProxy)
 	mux.HandleFunc("GET /api/v1/favorites", s.favorites)
 	mux.HandleFunc("POST /api/v1/favorites/toggle", s.toggleFavorite)
 	mux.HandleFunc("GET /api/v1/history", s.history)

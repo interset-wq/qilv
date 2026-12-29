@@ -5,11 +5,11 @@ import '../../core/api_client.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import '../../core/player_controller.dart';
-import '../../theme/qilv_art.dart';
 import '../discover/discover_widgets.dart';
 import '../discover/remote_track_sheet.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
+import '../shared/cover_art.dart';
 
 /// Converts a provider track into a queue entry that resolves its stream URL
 /// on demand through [PlayerController.remoteResolver].
@@ -23,6 +23,7 @@ LocalTrack remoteQueueTrack(RemoteTrack track, {String quality = 'auto'}) =>
       size: 0,
       duration: track.duration,
       favorite: false,
+      cover: track.cover,
       remoteSource: track.source,
       remoteId: track.id,
       remoteQuality: quality,
@@ -209,33 +210,13 @@ class RemoteCollectionHero extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: SizedBox(
-                    width: 88,
-                    height: 88,
-                    child: (playlist?.cover ?? '').isNotEmpty
-                        ? Image.network(
-                            playlist!.cover,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => QilvCoverTile(
-                              seed: seed,
-                              size: 88,
-                              radius: 18,
-                              icon: album
-                                  ? Icons.album_rounded
-                                  : Icons.queue_music_rounded,
-                            ),
-                          )
-                        : QilvCoverTile(
-                            seed: seed,
-                            size: 88,
-                            radius: 18,
-                            icon: album
-                                ? Icons.album_rounded
-                                : Icons.queue_music_rounded,
-                          ),
-                  ),
+                QilvCoverArt(
+                  seed: seed,
+                  size: 88,
+                  radius: 18,
+                  coverUrl: playlist?.cover ?? '',
+                  source: playlist?.source ?? sourceId,
+                  icon: album ? Icons.album_rounded : Icons.queue_music_rounded,
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -373,31 +354,13 @@ class RemoteCollectionHero extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(compact ? 10 : 13),
-            child: SizedBox(
-              width: artSize,
-              height: artSize,
-              child: (playlist?.cover ?? '').isNotEmpty
-                  ? Image.network(
-                      playlist!.cover,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => QilvCoverTile(
-                        seed: playlist!.id.isNotEmpty ? playlist!.id : title,
-                        size: artSize,
-                        icon: Icons.album_rounded,
-                      ),
-                    )
-                  : QilvCoverTile(
-                      seed: (playlist?.id ?? '').isNotEmpty
-                          ? playlist!.id
-                          : title,
-                      size: artSize,
-                      icon: album
-                          ? Icons.album_rounded
-                          : Icons.queue_music_rounded,
-                    ),
-            ),
+          QilvCoverArt(
+            seed: (playlist?.id ?? '').isNotEmpty ? playlist!.id : title,
+            size: artSize,
+            radius: compact ? 10 : 13,
+            coverUrl: playlist?.cover ?? '',
+            source: playlist?.source ?? sourceId,
+            icon: album ? Icons.album_rounded : Icons.queue_music_rounded,
           ),
           SizedBox(width: compact ? 12 : 18),
           Expanded(

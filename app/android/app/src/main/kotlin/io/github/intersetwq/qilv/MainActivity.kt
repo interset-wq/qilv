@@ -41,6 +41,9 @@ class MainActivity : AudioServiceActivity() {
     private var coreToken = ""
 
     @Volatile
+    private var coreDataDir = ""
+
+    @Volatile
     private var scanCancelled = false
     private var platformChannel: MethodChannel? = null
     private var pendingDirectoryResult: MethodChannel.Result? = null
@@ -88,6 +91,7 @@ class MainActivity : AudioServiceActivity() {
                         }
                         corePort = port
                         coreToken = token
+                        coreDataDir = dir.absolutePath
                         coreStarted = true
                         Log.i("QILV", "Local core listening on 127.0.0.1:$port")
                         port
@@ -288,9 +292,10 @@ class MainActivity : AudioServiceActivity() {
                 val size = cursor.getLong(sizeColumn).coerceAtLeast(0)
                 val durationMs = cursor.getLong(durationColumn).coerceAtLeast(0)
                 val id = cursor.getLong(idColumn)
+                val uriString = ContentUris.withAppendedId(collection, id).toString()
                 tracks.add(
                     AudioTrack(
-                        uri = ContentUris.withAppendedId(collection, id).toString(),
+                        uri = uriString,
                         title = title,
                         artist = artist,
                         album = album,
@@ -299,7 +304,8 @@ class MainActivity : AudioServiceActivity() {
                         duration = (durationMs / 1000).toInt(),
                     ),
                 )
-                if (tracks.size % 50 == 0) {
+                extractCover(Uri.parse(uriString), uriString)
+                if (tracks.size % 25 == 0) {
                     reportScanProgress(tracks.size, reportUri)
                 }
             }
@@ -448,6 +454,8 @@ class MainActivity : AudioServiceActivity() {
         var artist: String? = null
         var album: String? = null
         var duration = 0
+        var cover: ByteArray? = null
+        val trackPath = uri.toString()
         try {
             retriever.setDataSource(this, uri)
             title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
@@ -456,13 +464,17 @@ class MainActivity : AudioServiceActivity() {
             duration = retriever.extractMetadata(
                 MediaMetadataRetriever.METADATA_KEY_DURATION,
             )?.toLongOrNull()?.div(1000)?.toInt() ?: 0
+            if (!hasLocalCover(trackPath)) {
+                cover = retriever.embeddedPicture
+            }
         } catch (error: Exception) {
             Log.w("QILV", "Unable to read media metadata for $uri", error)
         } finally {
+            saveLocalCover(trackPath, cover)
             retriever.release()
         }
         return AudioTrack(
-            uri = uri.toString(),
+            uri = trackPath,
             title = title?.takeIf(String::isNotBlank)
                 ?: name.substringBeforeLast('.', name),
             artist = artist.orEmpty(),
@@ -471,6 +483,55 @@ class MainActivity : AudioServiceActivity() {
             size = size,
             duration = duration,
         )
+    }
+
+    private fun coverFile(trackPath: String): File? {
+        val dataDir = coreDataDir
+        if (dataDir.isBlank()) return null
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(trackPath.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+        return File(File(dataDir, "covers/local"), digest)
+    }
+
+    private fun hasLocalCover(trackPath: String): Boolean {
+        val file = coverFile(trackPath) ?: return false
+        return file.isFile && file.length() > 0
+    }
+
+    private fun saveLocalCover(trackPath: String, bytes: ByteArray?) {
+        if (bytes == null || bytes.isEmpty() || bytes.size > MAX_COVER_BYTES) return
+        val target = coverFile(trackPath) ?: return
+        if (target.isFile && target.length() > 0) return
+        try {
+            val dir = target.parentFile ?: return
+            if (!dir.exists() && !dir.mkdirs()) return
+            val temp = File(dir, "${target.name}.${System.nanoTime()}.tmp")
+            temp.writeBytes(bytes)
+            if (!temp.renameTo(target)) {
+                temp.delete()
+                target.writeBytes(bytes)
+            }
+        } catch (error: Exception) {
+            Log.w("QILV", "Unable to store cover for $trackPath", error)
+        }
+    }
+
+    private fun extractCover(uri: Uri, trackPath: String) {
+        if (coreDataDir.isBlank() || hasLocalCover(trackPath)) return
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(this, uri)
+            saveLocalCover(trackPath, retriever.embeddedPicture)
+        } catch (error: Exception) {
+            Log.w("QILV", "Unable to extract cover for $trackPath", error)
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+                // Retriever may have failed before a native source was attached.
+            }
+        }
     }
 
     private fun materializeTrack(uri: Uri): String {
@@ -638,6 +699,7 @@ class MainActivity : AudioServiceActivity() {
         private const val REQUEST_AUDIO_PERMISSION = 43824
         private const val MEDIA_MUSIC_ROOT = "content://media/external/audio/media"
         private const val MAX_AUDIO_CACHE_BYTES = 512L * 1024 * 1024
+        private const val MAX_COVER_BYTES = 8 * 1024 * 1024
         private val audioFormats = setOf(
             "aac", "aiff", "flac", "m4a", "mp3", "ogg", "opus", "wav", "wma",
         )

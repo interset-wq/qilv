@@ -6,13 +6,13 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
-import '../../theme/qilv_art.dart';
 import '../discover/online_dialogs.dart';
 import '../discover/remote_track_sheet.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'online_common.dart';
 import 'rankings_mobile.dart';
+import '../shared/cover_art.dart';
 
 class RankingsPage extends StatefulWidget {
   const RankingsPage({super.key});
@@ -347,7 +347,12 @@ class _RankingsPageState extends State<RankingsPage> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
             child: Row(
               children: [
-                _RankCover(label: item.name, source: item.cover, size: 38),
+                _RankCover(
+                  label: item.name,
+                  source: item.cover,
+                  sourceId: item.source,
+                  size: 38,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -410,7 +415,12 @@ class _RankingsPageState extends State<RankingsPage> {
             padding: EdgeInsets.fromLTRB(14, 12, 12, 12),
             child: Row(
               children: [
-                _RankCover(label: list.name, source: list.cover, size: 46),
+                _RankCover(
+                  label: list.name,
+                  source: list.cover,
+                  sourceId: list.source,
+                  size: 46,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -556,29 +566,29 @@ class _RankingsPageState extends State<RankingsPage> {
 }
 
 class _RankCover extends StatelessWidget {
-  const _RankCover({required this.label, required this.source, this.size = 38});
+  const _RankCover({
+    required this.label,
+    required this.source,
+    this.sourceId = '',
+    this.size = 38,
+  });
 
   final String label;
   final String source;
+  final String sourceId;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final initial = label.trim().isEmpty ? '榜' : label.trim().substring(0, 1);
     if (source.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(size * .24),
-        child: Image.network(
-          source,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => QilvCoverTile(
-            seed: label,
-            size: size,
-            icon: Icons.leaderboard_rounded,
-          ),
-        ),
+      return QilvCoverArt(
+        seed: label,
+        size: size,
+        radius: size * .24,
+        coverUrl: source,
+        source: sourceId,
+        icon: Icons.leaderboard_rounded,
       );
     }
     return Container(

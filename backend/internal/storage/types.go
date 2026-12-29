@@ -11,6 +11,7 @@ type Track struct {
 	Size      int64     `json:"size"`
 	Duration  int       `json:"duration"`
 	Favorite  bool      `json:"favorite"`
+	Cover     string    `json:"cover,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 

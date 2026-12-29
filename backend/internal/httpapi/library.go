@@ -105,7 +105,7 @@ func (s *Server) tracks(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"tracks": tracks})
+	writeJSON(w, http.StatusOK, map[string]any{"tracks": s.withCovers(tracks)})
 }
 
 func (s *Server) favorites(w http.ResponseWriter, r *http.Request) {
@@ -114,7 +114,7 @@ func (s *Server) favorites(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"tracks": tracks})
+	writeJSON(w, http.StatusOK, map[string]any{"tracks": s.withCovers(tracks)})
 }
 
 func (s *Server) toggleFavorite(w http.ResponseWriter, r *http.Request) {
@@ -173,7 +173,7 @@ func (s *Server) playlistTracks(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"tracks": tracks})
+	writeJSON(w, http.StatusOK, map[string]any{"tracks": s.withCovers(tracks)})
 }
 
 func (s *Server) addPlaylistTracks(w http.ResponseWriter, r *http.Request) {
@@ -201,6 +201,9 @@ func (s *Server) duplicates(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
 		return
+	}
+	for i := range groups {
+		groups[i] = s.withCovers(groups[i])
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"groups": groups})
 }

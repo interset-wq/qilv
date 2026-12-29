@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart';
-import '../../theme/qilv_art.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/source_logo.dart';
 import '../shared/qilv_layout.dart';
+import '../shared/cover_art.dart';
 
 /// Source information aside shown beside result groups on wide screens.
 class DiscoverResultAside extends StatelessWidget {
@@ -364,18 +364,13 @@ class RemoteTrackRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final seed = track.id.isNotEmpty ? track.id : track.name;
-    final cover = track.cover.isNotEmpty
-        ? ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.network(
-              track.cover,
-              width: 46,
-              height: 46,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => QilvCoverTile(seed: seed, size: 46),
-            ),
-          )
-        : QilvCoverTile(seed: seed, size: 46);
+    final cover = QilvCoverArt(
+      seed: seed,
+      size: 46,
+      radius: 12,
+      coverUrl: track.cover,
+      source: track.source,
+    );
     final subtitle = [
       track.artist,
       track.album,
@@ -491,25 +486,14 @@ class RemotePlaylistCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: playlist.cover.isNotEmpty
-                            ? Image.network(
-                                playlist.cover,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => QilvCoverTile(
-                                  seed: seed,
-                                  size: 120,
-                                  width: double.infinity,
-                                  icon: Icons.queue_music_rounded,
-                                ),
-                              )
-                            : QilvCoverTile(
-                                seed: seed,
-                                size: 120,
-                                width: double.infinity,
-                                icon: Icons.queue_music_rounded,
-                              ),
+                      QilvCoverArt(
+                        seed: seed,
+                        size: 120,
+                        width: double.infinity,
+                        radius: 16,
+                        coverUrl: playlist.cover,
+                        source: playlist.source,
+                        icon: Icons.queue_music_rounded,
                       ),
                       Positioned(
                         right: 8,

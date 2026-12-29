@@ -4,10 +4,10 @@ import 'package:provider/provider.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
-import '../../theme/qilv_art.dart';
 import '../library/track_actions.dart';
 import 'now_playing_lyrics.dart';
 import 'sleep_timer_sheet.dart';
+import '../shared/cover_art.dart';
 
 /// Exposes the shell-owned now-playing overlay to the mini player without
 /// pushing a route or opening a modal sheet.
@@ -169,13 +169,10 @@ class _NowPlayingViewState extends State<NowPlayingView> {
                                           ),
                                         ],
                                       ),
-                                      child: QilvCoverTile(
-                                        seed: track.path.isNotEmpty
-                                            ? track.path
-                                            : track.title,
+                                      child: QilvTrackCover(
+                                        track: track,
                                         size: size,
                                         radius: 28,
-                                        icon: Icons.music_note_rounded,
                                       ),
                                     ),
                                   );

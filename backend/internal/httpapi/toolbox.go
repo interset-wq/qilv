@@ -33,6 +33,9 @@ func (s *Server) updateTrackMetadata(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "metadata_invalid", err.Error())
 		return
 	}
+	if s.covers.HasLocal(track.Path) {
+		track.Cover = trackCoverURL(track.Path)
+	}
 	writeJSON(w, http.StatusOK, track)
 }
 

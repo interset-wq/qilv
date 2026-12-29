@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/lyrics.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
-import '../../theme/qilv_art.dart';
+import '../shared/cover_art.dart';
 
 /// Immersive mobile lyrics screen with a dark gradient, compact player header,
 /// mode pills, and auto-scrolling synced lines.
@@ -149,11 +149,7 @@ class _MobileLyricsViewState extends State<MobileLyricsView> {
         children: [
           Row(
             children: [
-              QilvCoverTile(
-                seed: track.path.isNotEmpty ? track.path : track.title,
-                size: 48,
-                radius: 13,
-              ),
+              QilvTrackCover(track: track, size: 48, radius: 13),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

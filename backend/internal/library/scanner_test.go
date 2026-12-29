@@ -41,6 +41,32 @@ func TestScanIndexesAudioAndSkipsOtherFiles(t *testing.T) {
 	}
 }
 
+func TestScanStoresSidecarCoverForLocalTrack(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	audio := filepath.Join(root, "song.mp3")
+	if err := os.WriteFile(audio, []byte("not-a-real-mp3"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	png := []byte("\x89PNG\r\n\x1a\n" + "sidecar-cover-bytes")
+	if err := os.WriteFile(filepath.Join(root, "folder.png"), png, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	scanner := NewScanner(store)
+	if _, err := scanner.Scan(ctx, root); err != nil {
+		t.Fatal(err)
+	}
+	result, err := scanner.covers.ReadLocal(audio)
+	if err != nil || string(result.Data) != string(png) || result.ContentType != "image/png" {
+		t.Fatalf("stored cover = %+v, err = %v", result, err)
+	}
+}
+
 func TestImportAcceptsContentURIAudioTracks(t *testing.T) {
 	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
 	if err != nil {

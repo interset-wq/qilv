@@ -1,3 +1,6 @@
+import 'remote_track.dart';
+export 'remote_track.dart';
+
 class LocalTrack {
   const LocalTrack({
     required this.path,
@@ -8,6 +11,7 @@ class LocalTrack {
     required this.size,
     required this.duration,
     required this.favorite,
+    this.cover = '',
     this.remoteSource = '',
     this.remoteId = '',
     this.remoteQuality = '',
@@ -22,6 +26,7 @@ class LocalTrack {
   final int size;
   final int duration;
   final bool favorite;
+  final String cover;
   final String remoteSource;
   final String remoteId;
   final String remoteQuality;
@@ -38,6 +43,7 @@ class LocalTrack {
     size: size,
     duration: duration,
     favorite: favorite,
+    cover: cover,
     remoteSource: remoteSource,
     remoteId: remoteId,
     remoteQuality: remoteQuality,
@@ -70,6 +76,7 @@ class LocalTrack {
     size: (json['size'] as num?)?.toInt() ?? 0,
     duration: (json['duration'] as num?)?.toInt() ?? 0,
     favorite: json['favorite'] == true,
+    cover: '${json['cover'] ?? ''}',
     remoteSource: '${json['remoteSource'] ?? ''}',
     remoteId: '${json['remoteId'] ?? ''}',
     remoteQuality: '${json['remoteQuality'] ?? ''}',
@@ -87,6 +94,7 @@ class LocalTrack {
     'size': size,
     'duration': duration,
     'favorite': favorite,
+    if (cover.isNotEmpty) 'cover': cover,
     if (remoteSource.isNotEmpty) 'remoteSource': remoteSource,
     if (remoteId.isNotEmpty) 'remoteId': remoteId,
     if (remoteQuality.isNotEmpty) 'remoteQuality': remoteQuality,
@@ -815,64 +823,6 @@ String onlineErrorText(String? code, [String? fallback]) {
     'download_not_found' => '下载记录不存在。',
     _ =>
       fallback != null && fallback.trim().isNotEmpty ? fallback : '操作失败，请稍后重试。',
-  };
-}
-
-class RemoteTrack {
-  const RemoteTrack({
-    required this.id,
-    required this.name,
-    required this.artist,
-    required this.album,
-    required this.source,
-    required this.duration,
-    this.ext = '',
-    this.cover = '',
-    this.link = '',
-    this.isVip = false,
-    this.raw = const {},
-  });
-
-  final String id;
-  final String name;
-  final String artist;
-  final String album;
-  final String source;
-  final int duration;
-  final String ext;
-  final String cover;
-  final String link;
-  final bool isVip;
-
-  /// Complete provider song JSON (including provider-specific `extra`) so no
-  /// provider metadata is silently dropped when requesting a stream/download.
-  final Map<String, dynamic> raw;
-
-  factory RemoteTrack.fromJson(
-    Map<String, dynamic> json, {
-    required String fallbackSource,
-  }) => RemoteTrack(
-    id: '${json['id'] ?? ''}',
-    name: '${json['name'] ?? '未知曲目'}',
-    artist: '${json['artist'] ?? ''}',
-    album: '${json['album'] ?? ''}',
-    source: '${json['source'] ?? fallbackSource}',
-    duration: (json['duration'] as num?)?.toInt() ?? 0,
-    ext: '${json['ext'] ?? ''}',
-    cover: '${json['cover'] ?? ''}',
-    link: '${json['link'] ?? ''}',
-    isVip: json['is_vip'] == true,
-    raw: Map<String, dynamic>.from(json),
-  );
-
-  Map<String, dynamic> toJson() => {
-    ...raw,
-    'id': id,
-    'name': name,
-    'artist': artist,
-    'album': album,
-    'source': source,
-    'duration': duration,
   };
 }
 

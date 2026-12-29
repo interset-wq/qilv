@@ -51,6 +51,7 @@ extension LocalTrackFavoriteCopy on LocalTrack {
     size: size,
     duration: duration,
     favorite: value,
+    cover: cover,
     remoteSource: remoteSource,
     remoteId: remoteId,
     remoteQuality: remoteQuality,

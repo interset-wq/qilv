@@ -7,6 +7,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/qilv_art.dart';
 import '../shared/state_views.dart';
 import 'now_playing_sheet.dart';
+import '../shared/cover_art.dart';
 
 /// Opens the play queue sheet above the current shell content.
 Future<void> showQueueSheet(BuildContext context) {
@@ -174,11 +175,7 @@ class PlayerBar extends StatelessWidget {
       child: ExcludeSemantics(
         child: Row(
           children: [
-            QilvCoverTile(
-              seed: track.path.isNotEmpty ? track.path : track.title,
-              size: 44,
-              radius: 12,
-            ),
+            QilvTrackCover(track: track, size: 44, radius: 12),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -363,10 +360,7 @@ class PlayerBar extends StatelessWidget {
       child: ExcludeSemantics(
         child: Row(
           children: [
-            QilvCoverTile(
-              seed: track.path.isNotEmpty ? track.path : track.title,
-              size: compact ? 44 : 43,
-            ),
+            QilvTrackCover(track: track, size: compact ? 44 : 43),
             const SizedBox(width: 11),
             Expanded(
               child: Column(
@@ -768,11 +762,10 @@ class _QueueSheetState extends State<_QueueSheet> {
                                 horizontal: 10,
                                 vertical: 2,
                               ),
-                              leading: QilvCoverTile(
-                                seed: track.path.isNotEmpty
-                                    ? track.path
-                                    : track.title,
+                              leading: QilvTrackCover(
+                                track: track,
                                 size: 38,
+                                radius: 10,
                               ),
                               title: Text(
                                 track.title,
@@ -853,10 +846,7 @@ class _QueueSheetState extends State<_QueueSheet> {
       ),
       child: Row(
         children: [
-          QilvCoverTile(
-            seed: track.path.isNotEmpty ? track.path : track.title,
-            size: 42,
-          ),
+          QilvTrackCover(track: track, size: 42, radius: 11),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
