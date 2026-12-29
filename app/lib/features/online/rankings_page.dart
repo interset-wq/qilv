@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -25,6 +27,8 @@ class _RankingsPageState extends State<RankingsPage> {
   String? _error;
   bool _initialized = false;
   int _listsRequest = 0;
+  final Map<String, List<RemoteTrack>> _previews = {};
+  final Set<String> _previewLoading = {};
 
   @override
   void didChangeDependencies() {
@@ -58,6 +62,8 @@ class _RankingsPageState extends State<RankingsPage> {
       _loadingLists = true;
       _error = null;
       _topLists = const [];
+      _previews.clear();
+      _previewLoading.clear();
     });
     final online = context.read<OnlineController>();
     try {
@@ -67,6 +73,7 @@ class _RankingsPageState extends State<RankingsPage> {
       );
       if (!mounted || request != _listsRequest) return;
       setState(() => _topLists = lists);
+      _loadPreviews(sourceId, lists, request);
     } on ApiException catch (exception) {
       if (mounted && request == _listsRequest) {
         setState(() => _error = exception.friendlyMessage);
@@ -79,6 +86,32 @@ class _RankingsPageState extends State<RankingsPage> {
       if (mounted && request == _listsRequest) {
         setState(() => _loadingLists = false);
       }
+    }
+  }
+
+  void _loadPreviews(String sourceId, List<RemoteTopList> lists, int request) {
+    if (lists.isEmpty) return;
+    final online = context.read<OnlineController>();
+    for (final item in lists.take(6)) {
+      unawaited(() async {
+        if (!mounted || request != _listsRequest) return;
+        setState(() => _previewLoading.add(item.id));
+        try {
+          final songs = await online.api.sourceTopListSongs(
+            sourceId,
+            item.id,
+            cookie: online.cookieFor(sourceId),
+          );
+          if (!mounted || request != _listsRequest) return;
+          setState(() => _previews[item.id] = songs.take(3).toList());
+        } catch (_) {
+          // Previews are optional; the card still opens the full chart page.
+        } finally {
+          if (mounted && request == _listsRequest) {
+            setState(() => _previewLoading.remove(item.id));
+          }
+        }
+      }());
     }
   }
 
@@ -117,6 +150,8 @@ class _RankingsPageState extends State<RankingsPage> {
         onSelectSource: _selectSource,
         onRefresh: () => _refresh(online),
         onOpenList: _openList,
+        previews: _previews,
+        loadingPreviews: _previewLoading,
       );
     }
     return ListView(
