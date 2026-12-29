@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../library/track_actions.dart';
 import 'now_playing_lyrics.dart';
+import 'now_playing_metadata.dart';
 import 'player_source_sheet.dart';
 import 'sleep_timer_sheet.dart';
 import '../shared/cover_art.dart';
@@ -175,36 +176,9 @@ class _NowPlayingViewState extends State<NowPlayingView> {
                                   );
                                 },
                               ),
-                              const SizedBox(height: 26),
-                              Text(
-                                track.title,
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -.4,
-                                  height: 1.25,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                track.subtitle.isEmpty
-                                    ? (track.album.isNotEmpty
-                                          ? track.album
-                                          : (track.isRemote ? '在线曲目' : '本地曲目'))
-                                    : track.subtitle,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: .66),
-                                  fontSize: 13.5,
-                                ),
-                              ),
-                              const SizedBox(height: 22),
+                              const SizedBox(height: 24),
+                              NowPlayingMetadata(track: track),
+                              const SizedBox(height: 18),
                               SliderTheme(
                                 data: SliderTheme.of(context).copyWith(
                                   trackHeight: 4,

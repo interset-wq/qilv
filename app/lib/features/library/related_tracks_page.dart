@@ -1,0 +1,783 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/api_client.dart';
+import '../../core/models.dart';
+import '../../core/online_controller.dart';
+import '../../core/player_controller.dart';
+import '../discover/discover_widgets.dart';
+import '../discover/remote_track_sheet.dart';
+import '../online/online_common.dart';
+import '../shared/cover_art.dart';
+import '../shared/state_views.dart';
+import 'track_row.dart';
+
+enum _RelatedKind { artist, album }
+
+extension on _RelatedKind {
+  String get label => this == _RelatedKind.artist ? '歌手' : '专辑';
+  String get titleHint => this == _RelatedKind.artist ? '歌手' : '专辑';
+  IconData get icon =>
+      this == _RelatedKind.artist ? Icons.person_rounded : Icons.album_rounded;
+  String get description => this == _RelatedKind.artist
+      ? '汇集本地曲库与当前音源中的同歌手曲目。'
+      : '汇集本地曲库与当前音源中的同专辑曲目。';
+}
+
+Future<void> openArtistTracksPage(BuildContext context, LocalTrack track) {
+  final artist = track.artist.trim();
+  if (artist.isEmpty) return Future.value();
+  return _openRelatedTracksPage(
+    context,
+    kind: _RelatedKind.artist,
+    query: artist,
+    seedTrack: track,
+  );
+}
+
+Future<void> openAlbumTracksPage(BuildContext context, LocalTrack track) {
+  final album = track.album.trim();
+  if (album.isEmpty) return Future.value();
+  return _openRelatedTracksPage(
+    context,
+    kind: _RelatedKind.album,
+    query: album,
+    seedTrack: track,
+  );
+}
+
+Future<void> _openRelatedTracksPage(
+  BuildContext context, {
+  required _RelatedKind kind,
+  required String query,
+  required LocalTrack seedTrack,
+}) {
+  return Navigator.of(context, rootNavigator: true).push<void>(
+    PageRouteBuilder<void>(
+      opaque: true,
+      transitionDuration: const Duration(milliseconds: 260),
+      reverseTransitionDuration: const Duration(milliseconds: 210),
+      pageBuilder: (_, _, _) =>
+          _RelatedTracksPage(kind: kind, query: query, seedTrack: seedTrack),
+      transitionsBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, .035),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _RelatedTracksPage extends StatefulWidget {
+  const _RelatedTracksPage({
+    required this.kind,
+    required this.query,
+    required this.seedTrack,
+  });
+
+  final _RelatedKind kind;
+  final String query;
+  final LocalTrack seedTrack;
+
+  @override
+  State<_RelatedTracksPage> createState() => _RelatedTracksPageState();
+}
+
+class _RelatedTracksPageState extends State<_RelatedTracksPage> {
+  List<LocalTrack> _localTracks = const [];
+  List<RemoteTrack> _remoteTracks = const [];
+  bool _loading = true;
+  String? _localError;
+  String? _remoteError;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() {
+      if (_localTracks.isEmpty && _remoteTracks.isEmpty) _loading = true;
+      _localError = null;
+      _remoteError = null;
+    });
+    final api = context.read<ApiClient>();
+    final seed = widget.seedTrack;
+    final online = seed.isRemote && seed.remoteSource.isNotEmpty
+        ? context.read<OnlineController>()
+        : null;
+    List<LocalTrack> local = const [];
+    String? localError;
+    try {
+      final all = await api.tracks(query: widget.query);
+      local = all
+          .where((track) => !track.isRemote && _matchesLocal(track))
+          .toList();
+    } catch (error) {
+      localError = '$error';
+    }
+
+    List<RemoteTrack> remote = const [];
+    String? remoteError;
+    if (online != null) {
+      if (online.online.enabled) {
+        try {
+          final songs = await online.searchTracksOnSource(
+            seed.remoteSource,
+            widget.query,
+          );
+          remote = songs.where(_matchesRemote).toList();
+        } on ApiException catch (error) {
+          remoteError = error.friendlyMessage;
+        } catch (error) {
+          remoteError = '$error';
+        }
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _localTracks = local;
+      _remoteTracks = remote;
+      _localError = localError;
+      _remoteError = remoteError;
+      _loading = false;
+    });
+  }
+
+  String _normalize(String value) => value.trim().toLowerCase();
+
+  bool _matchesLocal(LocalTrack track) {
+    final query = _normalize(widget.query);
+    final field = widget.kind == _RelatedKind.artist
+        ? track.artist
+        : track.album;
+    return query.isNotEmpty && _normalize(field).contains(query);
+  }
+
+  bool _matchesRemote(RemoteTrack track) {
+    final query = _normalize(widget.query);
+    final field = widget.kind == _RelatedKind.artist
+        ? track.artist
+        : track.album;
+    return query.isNotEmpty && _normalize(field).contains(query);
+  }
+
+  List<LocalTrack> get _playQueue => [
+    ..._localTracks,
+    for (final song in _remoteTracks) remoteQueueTrack(song),
+  ];
+
+  void _play({required bool shuffle}) {
+    final queue = _playQueue;
+    if (queue.isEmpty) return;
+    final player = context.read<PlayerController>();
+    if (player.shuffle != shuffle) player.toggleShuffle();
+    player.playTrack(queue.first, from: queue);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final kind = widget.kind;
+    final seed = widget.seedTrack;
+    final seedKey = seed.isRemote
+        ? '${seed.remoteSource}:${seed.remoteId}'
+        : seed.path;
+    final coverUrl = trackCoverUrl(seed);
+    final sourceId = seed.isRemote ? seed.remoteSource : '';
+    String sourceName = sourceId;
+    if (sourceId.isNotEmpty) {
+      try {
+        sourceName =
+            context.watch<OnlineController>().sourceById(sourceId)?.name ??
+            sourceId;
+      } catch (_) {
+        // Header previews can render without online state.
+      }
+    }
+    final total = _localTracks.length + _remoteTracks.length;
+    final tags = <String>[
+      if (total > 0) '$total 首',
+      if (_localTracks.isNotEmpty) '${_localTracks.length} 首本地',
+      if (_remoteTracks.isNotEmpty && sourceName.isNotEmpty)
+        '${_remoteTracks.length} 首$sourceName',
+    ];
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final artSize = wide ? 154.0 : 128.0;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: theme.colorScheme.surface,
+        systemNavigationBarIconBrightness: theme.brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: theme.colorScheme.surface,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            _RelatedBackdrop(
+              seed: seedKey,
+              coverUrl: coverUrl,
+              source: seed.remoteSource,
+              icon: kind.icon,
+            ),
+            SafeArea(
+              bottom: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 860),
+                  child: Column(
+                    children: [
+                      _TopBar(
+                        label: kind.label,
+                        onBack: () => Navigator.of(context).maybePop(),
+                      ),
+                      Expanded(
+                        child: RefreshIndicator(
+                          onRefresh: _load,
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: EdgeInsets.zero,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  8,
+                                  20,
+                                  0,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Container(
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              24,
+                                            ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Colors.black.withValues(
+                                                  alpha: .34,
+                                                ),
+                                                blurRadius: 28,
+                                                offset: const Offset(0, 14),
+                                              ),
+                                            ],
+                                          ),
+                                          child: QilvCoverArt(
+                                            seed: seedKey,
+                                            size: artSize,
+                                            radius: 24,
+                                            coverUrl: coverUrl,
+                                            source: seed.remoteSource,
+                                            icon: kind.icon,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 16),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 9,
+                                                      vertical: 5,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white
+                                                      .withValues(alpha: .15),
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      kind.icon,
+                                                      size: 14,
+                                                      color: Colors.white
+                                                          .withValues(
+                                                            alpha: .9,
+                                                          ),
+                                                    ),
+                                                    const SizedBox(width: 5),
+                                                    Flexible(
+                                                      child: Text(
+                                                        '${kind.label} · ${sourceId.isEmpty ? '本地曲库' : sourceName}',
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                alpha: .88,
+                                                              ),
+                                                          fontSize: 10.5,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              const SizedBox(height: 10),
+                                              Text(
+                                                widget.query,
+                                                maxLines: 3,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 23,
+                                                  fontWeight: FontWeight.w800,
+                                                  height: 1.18,
+                                                  letterSpacing: -.5,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (tags.isNotEmpty) ...[
+                                      const SizedBox(height: 14),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          for (final tag in tags)
+                                            _HeaderTag(label: tag),
+                                        ],
+                                      ),
+                                    ],
+                                    const SizedBox(height: 13),
+                                    Text(
+                                      kind.description,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: .68,
+                                        ),
+                                        fontSize: 12.5,
+                                        height: 1.55,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 18),
+                                    _HeaderActions(
+                                      enabled: !_loading && total > 0,
+                                      onPlay: () => _play(shuffle: false),
+                                      onShuffle: () => _play(shuffle: true),
+                                    ),
+                                    const SizedBox(height: 22),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.surface,
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(28),
+                                  ),
+                                ),
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  18,
+                                  16,
+                                  36,
+                                ),
+                                child: _songsBody(context, theme, sourceName),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _songsBody(BuildContext context, ThemeData theme, String sourceName) {
+    if (_loading) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: QilvLoadingView(label: '正在查找${widget.kind.label}曲目…'),
+      );
+    }
+    final total = _localTracks.length + _remoteTracks.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '曲目',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.2,
+                ),
+              ),
+            ),
+            Text(
+              '$total 首',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11.5,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_localError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: QilvErrorBanner(message: '读取本地曲库失败：$_localError'),
+          ),
+        if (_remoteError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: QilvErrorBanner(message: '在线查找失败：$_remoteError'),
+          ),
+        if (total == 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            child: QilvEmptyState(
+              icon: widget.kind.icon,
+              title: '没有找到相关曲目',
+              message: _localError == null && _remoteError == null
+                  ? '曲库和当前音源中没有更多匹配的${widget.kind.titleHint}曲目。'
+                  : '部分来源暂时不可用，可以稍后重试。',
+            ),
+          ),
+        if (_localTracks.isNotEmpty && _remoteTracks.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          _GroupLabel(label: '本地曲库 · ${_localTracks.length} 首'),
+          const SizedBox(height: 4),
+        ],
+        for (var i = 0; i < _localTracks.length; i++) ...[
+          if (i > 0)
+            Divider(
+              height: 1,
+              indent: 62,
+              color: theme.dividerColor.withValues(alpha: .55),
+            ),
+          TrackRow(track: _localTracks[i], queue: _localTracks, index: i + 1),
+        ],
+        if (_remoteTracks.isNotEmpty) ...[
+          if (_localTracks.isNotEmpty) const SizedBox(height: 14),
+          _GroupLabel(
+            label:
+                '${sourceName.isEmpty ? '在线音源' : sourceName} · ${_remoteTracks.length} 首',
+          ),
+          const SizedBox(height: 4),
+          for (var i = 0; i < _remoteTracks.length; i++)
+            RemoteTrackRow(
+              track: _remoteTracks[i],
+              sourceLabel: sourceName,
+              onTap: () => showRemoteTrackSheet(context, _remoteTracks[i]),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+class _RelatedBackdrop extends StatelessWidget {
+  const _RelatedBackdrop({
+    required this.seed,
+    required this.coverUrl,
+    required this.source,
+    required this.icon,
+  });
+
+  final String seed;
+  final String coverUrl;
+  final String source;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = Theme.of(context).colorScheme.surface;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(color: surface),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 440,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Opacity(
+                opacity: .78,
+                child: ImageFiltered(
+                  imageFilter: ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38),
+                  child: Transform.scale(
+                    scale: 1.22,
+                    child: QilvCoverArt(
+                      seed: seed,
+                      size: 440,
+                      width: double.infinity,
+                      radius: 0,
+                      coverUrl: coverUrl,
+                      source: source,
+                      icon: icon,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0, .5, 1],
+                    colors: [
+                      Colors.black.withValues(alpha: .30),
+                      Colors.black.withValues(alpha: .48),
+                      surface,
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.label, required this.onBack});
+
+  final String label;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+      child: Row(
+        children: [
+          _GlassIconButton(
+            icon: Icons.arrow_back_rounded,
+            tooltip: '返回',
+            onTap: onBack,
+          ),
+          Expanded(
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .94),
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: .2,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 42),
+        ],
+      ),
+    );
+  }
+}
+
+class _GlassIconButton extends StatelessWidget {
+  const _GlassIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.black.withValues(alpha: .28),
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: 42,
+            child: Icon(
+              icon,
+              size: 22,
+              color: Colors.white.withValues(alpha: .94),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderTag extends StatelessWidget {
+  const _HeaderTag({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .13),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: Colors.white.withValues(alpha: .88),
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderActions extends StatelessWidget {
+  const _HeaderActions({
+    required this.enabled,
+    required this.onPlay,
+    required this.onShuffle,
+  });
+
+  final bool enabled;
+  final VoidCallback onPlay;
+  final VoidCallback onShuffle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: SizedBox(
+            height: 46,
+            child: FilledButton.icon(
+              onPressed: enabled ? onPlay : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF152530),
+                disabledBackgroundColor: Colors.white.withValues(alpha: .35),
+                disabledForegroundColor: Colors.white.withValues(alpha: .65),
+                shape: const StadiumBorder(),
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+              ),
+              icon: const Icon(Icons.play_arrow_rounded, size: 24),
+              label: const Text(
+                '播放全部',
+                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 47,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Material(
+                color: Colors.white.withValues(alpha: .16),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: enabled ? onShuffle : null,
+                  child: SizedBox.square(
+                    dimension: 44,
+                    child: Icon(
+                      Icons.shuffle_rounded,
+                      size: 21,
+                      color: Colors.white.withValues(
+                        alpha: enabled ? .94 : .34,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '随机',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: enabled ? .76 : .38),
+                  fontSize: 10.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
