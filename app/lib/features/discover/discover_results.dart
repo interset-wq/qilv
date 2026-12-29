@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/api_client.dart';
 import '../../core/discovery_controller.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
-import '../online/online_common.dart';
+import '../online/remote_collection_page.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'discover_widgets.dart';
@@ -13,62 +12,33 @@ import 'link_search_result.dart';
 import 'online_dialogs.dart';
 import 'remote_track_sheet.dart';
 
-/// Loads a remote playlist or album and previews it in the collection sheet.
+/// Opens a remote playlist or album in a full-screen detail page.
 Future<void> openRemotePlaylist(
   BuildContext context,
   RemotePlaylist playlist, {
   bool album = false,
+  String? sourceId,
 }) async {
   final online = context.read<OnlineController>();
   final discovery = context.read<DiscoveryController>();
-  final source = playlist.source.isNotEmpty
-      ? playlist.source
-      : (discovery.selectedSourceIds.isNotEmpty
-            ? discovery.selectedSourceIds.first
-            : (online.sources.isNotEmpty ? online.sources.first.id : ''));
+  final preferred = sourceId?.trim() ?? '';
+  final source = preferred.isNotEmpty
+      ? preferred
+      : (playlist.source.isNotEmpty
+            ? playlist.source
+            : (discovery.selectedSourceIds.isNotEmpty
+                  ? discovery.selectedSourceIds.first
+                  : (online.sources.isNotEmpty
+                        ? online.sources.first.id
+                        : '')));
   if (source.isEmpty) return;
-  final navigator = Navigator.of(context, rootNavigator: true);
-  showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => const Center(child: CircularProgressIndicator()),
+  await openRemoteCollectionPage(
+    context,
+    title: playlist.name.isEmpty ? (album ? '远程专辑' : '远程歌单') : playlist.name,
+    sourceId: source,
+    playlist: playlist,
+    album: album,
   );
-  try {
-    final songs = album
-        ? await online.api.sourceAlbumSongs(
-            source,
-            playlist.id,
-            cookie: online.cookieFor(source),
-          )
-        : await online.api.sourcePlaylistSongs(
-            source,
-            playlist.id,
-            cookie: online.cookieFor(source),
-          );
-    if (!context.mounted) return;
-    navigator.pop();
-    if (songs.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(album ? '这个专辑是空的' : '这个歌单是空的')));
-      return;
-    }
-    await showRemoteCollectionSheet(
-      context,
-      title: playlist.name.isEmpty ? '远程歌单' : playlist.name,
-      sourceId: source,
-      tracks: songs,
-      playlist: playlist,
-      album: album,
-    );
-  } catch (exception) {
-    if (!context.mounted) return;
-    navigator.pop();
-    final message = exception is ApiException
-        ? exception.friendlyMessage
-        : '$exception';
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
-  }
 }
 
 /// Renders cross-source search results, inline link results, and loading states.

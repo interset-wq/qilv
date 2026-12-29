@@ -5,8 +5,6 @@ import '../../core/api_client.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import '../../core/player_controller.dart';
-import '../discover/discover_widgets.dart';
-import '../discover/remote_track_sheet.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/cover_art.dart';
@@ -548,61 +546,4 @@ class _CompactHeroAction extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Opens a scrollable collection preview with metadata and provider tracks.
-Future<void> showRemoteCollectionSheet(
-  BuildContext context, {
-  required String title,
-  required String sourceId,
-  required List<RemoteTrack> tracks,
-  RemotePlaylist? playlist,
-  bool album = false,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (sheetContext) => SafeArea(
-      top: false,
-      child: SizedBox(
-        height: MediaQuery.sizeOf(sheetContext).height * .84,
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                children: [
-                  RemoteCollectionHero(
-                    title: title,
-                    sourceId: sourceId,
-                    tracks: tracks,
-                    playlist: playlist,
-                    album: album,
-                  ),
-                  const SizedBox(height: 12),
-                  QilvPanel(
-                    padding: EdgeInsets.zero,
-                    radius: 15,
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < tracks.length; i++) ...[
-                          if (i > 0) const Divider(height: 1),
-                          RemoteTrackRow(
-                            track: tracks[i],
-                            onTap: () =>
-                                showRemoteTrackSheet(sheetContext, tracks[i]),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
