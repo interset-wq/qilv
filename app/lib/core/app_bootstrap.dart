@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'apple_library_bridge.dart';
 import 'desktop_core.dart';
@@ -43,7 +45,11 @@ Future<String> loadOrCreateCoreToken([FlutterSecureStorage? storage]) async {
 Future<BootstrapConfig> bootstrapApp() async {
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     final token = await loadOrCreateCoreToken();
+    final support = await getApplicationSupportDirectory();
+    final dataDir = Directory('${support.path}${Platform.pathSeparator}qilv');
+    await dataDir.create(recursive: true);
     final port = await _androidChannel.invokeMethod<int>('startCore', {
+      'dataDir': dataDir.path,
       'token': token,
     });
     if (port == null || port <= 0) {

@@ -67,6 +67,7 @@ class MainActivity : AudioServiceActivity() {
         when (call.method) {
             "startCore" -> {
                 val token = call.argument<String>("token")
+                val dataDir = call.argument<String>("dataDir")
                 when {
                     token.isNullOrBlank() -> result.error(
                         "invalid_token",
@@ -75,10 +76,13 @@ class MainActivity : AudioServiceActivity() {
                     )
                     coreStarted -> result.success(corePort)
                     else -> runInBackground(result) {
-                        val port = Qilvcore.start(
-                            filesDir.resolve("qilv").absolutePath,
-                            token,
-                        ).toInt()
+                        val dir = if (dataDir.isNullOrBlank()) {
+                            filesDir.resolve("qilv")
+                        } else {
+                            File(dataDir)
+                        }
+                        dir.mkdirs()
+                        val port = Qilvcore.start(dir.absolutePath, token).toInt()
                         if (port <= 0) {
                             throw IOException("The local core did not bind a loopback port")
                         }
@@ -89,6 +93,13 @@ class MainActivity : AudioServiceActivity() {
                         port
                     }
                 }
+            }
+            "stopCore" -> runInBackground(result) {
+                Qilvcore.stop()
+                coreStarted = false
+                corePort = 0
+                coreToken = ""
+                true
             }
             "pickAndScanMusicDirectory" -> {
                 if (pendingDirectoryResult != null) {
@@ -605,16 +616,8 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onDestroy() {
-        if (coreStarted) {
-            try {
-                Qilvcore.stop()
-            } catch (error: Exception) {
-                Log.e("QILV", "Unable to stop the local Go core", error)
-            }
-            coreStarted = false
-            corePort = 0
-            coreToken = ""
-        }
+        // The Go core lives for the whole app process. Activity recreation must
+        // not tear it down while Dart's ApiClient still points at its port.
         worker.shutdown()
         super.onDestroy()
     }

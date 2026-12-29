@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'app_bootstrap.dart';
@@ -27,11 +29,11 @@ Future<void> stopDesktopCore() async {
 
 /// Resolves the loopback core connection for desktop builds.
 ///
-/// Release bundles ship `qilv-core` next to the Flutter executable. If the
-/// bundled core exists it is launched with a per-install token and persistent
-/// user data directory. Development runs without a bundled core keep using the
-/// compile-time URL/token so a separately started `go run ./cmd/qilv-core` works
-/// as before.
+/// Release bundles ship `qilv-core` next to the Flutter executable. It is
+/// launched on an ephemeral loopback port with a one-time token file and a
+/// JSON handshake on stdout, then exits automatically if the UI process dies.
+/// Development runs without a bundled core keep using the compile-time URL or
+/// the fixed development port.
 Future<BootstrapConfig> bootstrapDesktopCore() async {
   const compiledUrl = String.fromEnvironment('QILV_API_URL');
   if (compiledUrl.isNotEmpty) {
@@ -54,52 +56,96 @@ Future<BootstrapConfig> bootstrapDesktopCore() async {
     );
   }
 
-  final runtimeEnv = Platform.environment;
-  final port = _parsePort(runtimeEnv['QILV_PORT']);
-  final baseUrl = 'http://127.0.0.1:$port';
-  final token = await _resolveToken(runtimeEnv['QILV_API_TOKEN']);
-  if (await _coreHealthy(baseUrl, token)) {
-    return BootstrapConfig(baseUrl: baseUrl, token: token);
+  await stopDesktopCore();
+  final token = await _resolveToken(Platform.environment['QILV_API_TOKEN']);
+  final tokenFile = File(
+    '${Directory.systemTemp.path}${Platform.pathSeparator}'
+    'qilv-core-token-$pid-${DateTime.now().microsecondsSinceEpoch}',
+  );
+  await tokenFile.writeAsString(token, flush: true);
+  if (!Platform.isWindows) {
+    try {
+      await Process.run('chmod', ['600', tokenFile.path]);
+    } catch (_) {
+      // Best effort on platforms without chmod.
+    }
   }
 
-  final process = await Process.start(
-    coreFile.path,
-    const [],
-    workingDirectory: executableDir,
-    environment: {'QILV_API_TOKEN': token, 'QILV_PORT': '$port'},
-  );
+  Process process;
+  try {
+    process = await Process.start(coreFile.path, [
+      '--addr',
+      '127.0.0.1:0',
+      '--token-file',
+      tokenFile.path,
+      '--json',
+      '--parent-pid',
+      '$pid',
+    ], workingDirectory: executableDir);
+  } catch (_) {
+    await _deleteQuietly(tokenFile);
+    rethrow;
+  }
   _coreProcess = process;
-  unawaited(process.stdout.drain<void>());
-  unawaited(process.stderr.drain<void>());
+  process.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(
+    (line) {
+      if (line.trim().isNotEmpty) debugPrint('qilv-core: ${line.trim()}');
+    },
+  );
+
+  final completer = Completer<Map<String, dynamic>>();
+  late StreamSubscription<String> stdoutSub;
+  stdoutSub = process.stdout
+      .transform(utf8.decoder)
+      .transform(const LineSplitter())
+      .listen((line) {
+        if (completer.isCompleted || line.trim().isEmpty) return;
+        try {
+          final decoded = jsonDecode(line);
+          if (decoded is Map && decoded['port'] is int) {
+            completer.complete(Map<String, dynamic>.from(decoded));
+          }
+        } catch (_) {
+          debugPrint('qilv-core stdout: $line');
+        }
+      });
   unawaited(
     process.exitCode.then((code) {
       if (identical(_coreProcess, process)) _coreProcess = null;
-      if (code != 0) {
-        stderr.writeln('qilv-core exited with code $code');
+      if (!completer.isCompleted) {
+        completer.completeError(StateError('本地核心已退出 (code $code)'));
+      } else if (code != 0) {
+        debugPrint('qilv-core exited with code $code');
       }
     }),
   );
 
-  final deadline = DateTime.now().add(const Duration(seconds: 8));
-  while (DateTime.now().isBefore(deadline)) {
-    if (await _coreHealthy(baseUrl, token)) {
-      return BootstrapConfig(baseUrl: baseUrl, token: token);
+  Map<String, dynamic> payload;
+  try {
+    payload = await completer.future.timeout(
+      const Duration(seconds: 25),
+      onTimeout: () => throw TimeoutException('本地核心启动超时'),
+    );
+  } catch (_) {
+    if (identical(_coreProcess, process)) {
+      process.kill();
+      _coreProcess = null;
     }
-    if (_coreProcess == null) {
-      throw StateError('本地核心进程已退出，请检查数据目录权限后重试。');
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 150));
+    rethrow;
+  } finally {
+    await stdoutSub.cancel();
+    await _deleteQuietly(tokenFile);
   }
-  await stopDesktopCore();
-  throw TimeoutException('本地核心在 8 秒内未就绪。');
+  final port = payload['port'] as int;
+  return BootstrapConfig(baseUrl: 'http://127.0.0.1:$port', token: token);
 }
 
-int _parsePort(String? raw) {
-  final value = int.tryParse(raw?.trim() ?? '');
-  if (value == null || value < 1 || value > 65535) {
-    return _defaultDesktopPort;
+Future<void> _deleteQuietly(File file) async {
+  try {
+    if (await file.exists()) await file.delete();
+  } catch (_) {
+    // The temporary token file is harmless if cleanup fails.
   }
-  return value;
 }
 
 Future<String> _resolveToken(String? envToken) async {
@@ -119,25 +165,5 @@ Future<String> _resolveToken(String? envToken) async {
     // Fall back to a per-process token when desktop secure storage is
     // unavailable (for example in a portable environment without a keyring).
     return generateApiToken();
-  }
-}
-
-Future<bool> _coreHealthy(String baseUrl, String token) async {
-  final client = HttpClient()
-    ..connectionTimeout = const Duration(milliseconds: 400);
-  try {
-    final request = await client
-        .getUrl(Uri.parse('$baseUrl/api/v1/health'))
-        .timeout(const Duration(milliseconds: 700));
-    request.headers.set('X-Qilv-Token', token);
-    final response = await request.close().timeout(
-      const Duration(milliseconds: 700),
-    );
-    await response.drain<void>();
-    return response.statusCode == HttpStatus.ok;
-  } catch (_) {
-    return false;
-  } finally {
-    client.close(force: true);
   }
 }

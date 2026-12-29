@@ -2,6 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"flag"
 	"fmt"
 	"log"
 	"os"
@@ -16,35 +20,56 @@ import (
 )
 
 func main() {
-	dataDir, err := resolveDataDir()
+	log.SetOutput(os.Stderr)
+	var (
+		addrFlag    = flag.String("addr", "", "listen address (defaults to QILV_PORT or 127.0.0.1:43821)")
+		dataDirFlag = flag.String("data-dir", "", "data directory (defaults to the user config directory)")
+		tokenFlag   = flag.String("token", "", "API token")
+		tokenFile   = flag.String("token-file", "", "read the API token from this file")
+		asJSON      = flag.Bool("json", false, "print one JSON line with the bound port")
+		parentPID   = flag.Int("parent-pid", 0, "exit when this desktop app process is gone")
+	)
+	flag.Parse()
+
+	dataDir, err := resolveDataDir(*dataDirFlag)
 	if err != nil {
 		log.Fatal(err)
 	}
-	port := strings.TrimSpace(os.Getenv("QILV_PORT"))
-	if port == "" {
-		port = "43821"
+	address, err := resolveAddress(*addrFlag)
+	if err != nil {
+		log.Fatal(err)
 	}
-	if _, err := strconv.Atoi(port); err != nil {
-		log.Fatalf("invalid QILV_PORT: %s", port)
-	}
-	token := os.Getenv("QILV_API_TOKEN")
-	if token == "" {
-		token = "qilv-local-dev"
+	token, err := resolveToken(*tokenFlag, *tokenFile, *asJSON)
+	if err != nil {
+		log.Fatal(err)
 	}
 	runtime, err := core.Start(core.Config{
 		DataDir: dataDir,
-		Address: netAddress(port),
+		Address: address,
 		Token:   token,
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Fprintf(os.Stdout, "栖律核心已启动：http://%s（开发令牌通过 QILV_API_TOKEN 配置）\n", runtime.Address())
+	port := runtime.Port()
+	if *asJSON {
+		payload, _ := json.Marshal(map[string]any{
+			"port":    port,
+			"baseUrl": "http://" + runtime.Address(),
+			"dataDir": dataDir,
+		})
+		fmt.Println(string(payload))
+	} else {
+		fmt.Fprintf(os.Stdout, "栖律核心已启动：http://%s（开发令牌通过 QILV_API_TOKEN 配置）\n", runtime.Address())
+	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	signals := make(chan os.Signal, 2)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	if *parentPID > 0 {
+		go watchParent(*parentPID, signals)
+	}
 	select {
-	case <-ctx.Done():
+	case <-signals:
 	case <-runtime.Done():
 	}
 	if err := runtime.Err(); err != nil {
@@ -57,11 +82,61 @@ func main() {
 	}
 }
 
-func netAddress(port string) string {
-	return "127.0.0.1:" + port
+func resolveAddress(flagValue string) (string, error) {
+	value := strings.TrimSpace(flagValue)
+	if value != "" {
+		if !strings.Contains(value, ":") {
+			return "", fmt.Errorf("invalid listen address: %s", value)
+		}
+		return value, nil
+	}
+	port := strings.TrimSpace(os.Getenv("QILV_PORT"))
+	if port == "" {
+		port = "43821"
+	}
+	if _, err := strconv.Atoi(port); err != nil {
+		return "", fmt.Errorf("invalid QILV_PORT: %s", port)
+	}
+	return "127.0.0.1:" + port, nil
 }
 
-func resolveDataDir() (string, error) {
+func resolveToken(flagToken, tokenFile string, asJSON bool) (string, error) {
+	if strings.TrimSpace(tokenFile) != "" {
+		raw, err := os.ReadFile(tokenFile)
+		if err != nil {
+			return "", fmt.Errorf("read token file: %w", err)
+		}
+		token := strings.TrimSpace(string(raw))
+		if token == "" {
+			return "", fmt.Errorf("token file %s is empty", tokenFile)
+		}
+		return token, nil
+	}
+	if token := strings.TrimSpace(flagToken); token != "" {
+		return token, nil
+	}
+	if token := strings.TrimSpace(os.Getenv("QILV_API_TOKEN")); token != "" {
+		return token, nil
+	}
+	if asJSON {
+		return randomToken()
+	}
+	return "qilv-local-dev", nil
+}
+
+func randomToken() (string, error) {
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+func resolveDataDir(flagValue string) (string, error) {
+	if override := strings.TrimSpace(flagValue); override != "" {
+		absolute, err := filepath.Abs(override)
+		return absolute, err
+	}
 	if override := strings.TrimSpace(os.Getenv("QILV_DATA_DIR")); override != "" {
 		absolute, err := filepath.Abs(override)
 		return absolute, err
