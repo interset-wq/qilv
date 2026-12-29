@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
@@ -9,6 +10,7 @@ import 'package:media_kit/media_kit.dart';
 import 'app.dart';
 import 'core/app_bootstrap.dart';
 import 'core/audio_handler.dart';
+import 'core/desktop_core.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -32,6 +34,15 @@ Future<void> main() async {
     }
     final config = await bootstrapApp();
     runApp(QilvApp(config: config, audioHandler: audioHandler));
+    if (!kIsWeb &&
+        (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      AppLifecycleListener(
+        onExitRequested: () async {
+          await stopDesktopCore();
+          return AppExitResponse.exit;
+        },
+      );
+    }
   } catch (error) {
     runApp(BootstrapErrorApp(message: '$error'));
   }

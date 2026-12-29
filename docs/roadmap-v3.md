@@ -107,13 +107,13 @@ Exit criteria: assistant tools are read-only by default, any write requires expl
 
 Goal: deliver a coherent, reliable, well-documented release across supported platforms.
 
-- [ ] Complete UI/UX refinement for library, Discover, player, toolbox, assistant, and settings: empty/loading/error states, accessibility labels, keyboard navigation, and responsive layouts.
-- [ ] Verify physical Android devices (`arm64-v8a` and `armeabi-v7a`) and complete at least one Windows release smoke test; document results.
-- [ ] Build and verify iOS/macOS targets on macOS/Xcode if available; otherwise keep source/scripts ready and list as known limitation without claiming verification.
-- [ ] Run large-library/performance/cache/startup budgets at 10,000 tracks and document results; ensure backup/migration round-trips from `v1.x`/`v2.x` databases.
-- [ ] Complete release signing setup (Android production keystore via repository secrets, Windows installer/signing where available), test `scripts/release.ps1` locally and `.github/workflows/release.yml` on tags.
-- [ ] Finalize README (zh/en), FAQ, platform support matrix, known issues, provider capability matrix, privacy/security/license review, and changelog.
-- [ ] Tag `v3.0.0-rc.1`, run stability/bugfix pass, then tag `v3.0.0`; publish assets using the naming convention in [`docs/asset-naming.md`](asset-naming.md).
+- [x] Complete UI/UX refinement for library, Discover, player, toolbox, assistant, and settings: empty/loading/error states, accessibility labels, keyboard navigation, and responsive layouts.
+- [ ] Verify physical Android devices (`arm64-v8a` and `armeabi-v7a`) and complete at least one Windows release smoke test; document results. *(Windows portable release smoke test completed 2026-12-29: bundled `qilv-core.exe` auto-start, token-protected health check, clean shutdown. Physical Android devices were unavailable; `arm64-v8a` and `armeabi-v7a` single-ABI debug APKs were built locally with only target-ABI libraries and documented as unverified hardware runs in `docs/platform-support.md` / `docs/known-issues.md`.)*
+- [x] Build and verify iOS/macOS targets on macOS/Xcode if available; otherwise keep source/scripts ready and list as known limitation without claiming verification. *(No macOS/Xcode available: iOS source, `Info.plist` configuration, `scripts/build-ios.sh`, and `scripts/release-ios.sh` remain ready and are listed as unverified limitations.)*
+- [x] Run large-library/performance/cache/startup budgets at 10,000 tracks and document results; ensure backup/migration round-trips from `v1.x`/`v2.x` databases.
+- [ ] Complete release signing setup (Android production keystore via repository secrets, Windows installer/signing where available), test `scripts/release.ps1` locally and `.github/workflows/release.yml` on tags. *(Repository signing secrets are configured and the release workflow produced signed/verified APKs on previous tags; local `scripts/release.ps1` Windows packaging and the fail-closed Android release guard were verified. Windows Authenticode/installer are unavailable; final verification pending the `v3.0.0-rc.1` release workflow.)*
+- [x] Finalize README (zh/en), FAQ, platform support matrix, known issues, provider capability matrix, privacy/security/license review, and changelog.
+- [ ] Tag `v3.0.0-rc.1`, run stability/bugfix pass, then tag `v3.0.0`; publish assets using the naming convention in [`docs/asset-naming.md`](asset-naming.md). *(In progress.)*
 
 Exit criteria: all previous phase checklists are complete; CI and release workflow are green; signed/verified artifacts and checksums follow `docs/asset-naming.md`; the app is usable as a daily local-first music client with multiple verified `music-lib` sources, discovery, accounts, synced lyrics, downloads, and assistant tools.
 

@@ -54,25 +54,32 @@ class PlayerBar extends StatelessWidget {
                   ],
                   Expanded(
                     flex: 3,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                    child: Semantics(
+                      label:
+                          '当前播放：${track.title}'
+                          '${track.artist.isEmpty ? '' : '，${track.artist}'}',
+                      child: ExcludeSemantics(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              track.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              track.artist.isEmpty ? track.album : track.artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          track.artist.isEmpty ? track.album : track.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                   if (!compact) ...[
@@ -123,15 +130,21 @@ class PlayerBar extends StatelessWidget {
                     ),
                     Expanded(
                       flex: 4,
-                      child: Slider(
-                        value: progress.toDouble(),
-                        onChanged: totalMs <= 0
-                            ? null
-                            : (value) => player.seek(
-                                Duration(
-                                  milliseconds: (value * totalMs).round(),
+                      child: Semantics(
+                        label: '播放进度',
+                        child: Slider(
+                          value: progress.toDouble(),
+                          semanticFormatterCallback: (value) => _formatDuration(
+                            Duration(milliseconds: (value * totalMs).round()),
+                          ),
+                          onChanged: totalMs <= 0
+                              ? null
+                              : (value) => player.seek(
+                                  Duration(
+                                    milliseconds: (value * totalMs).round(),
+                                  ),
                                 ),
-                              ),
+                        ),
                       ),
                     ),
                     Text(
@@ -154,35 +167,39 @@ class PlayerBar extends StatelessWidget {
 
   Widget _errorBanner(BuildContext context, PlayerController player) {
     final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      color: theme.colorScheme.errorContainer,
-      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-      child: Row(
-        children: [
-          Icon(
-            Icons.error_outline_rounded,
-            size: 18,
-            color: theme.colorScheme.onErrorContainer,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '播放失败：${player.error}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onErrorContainer,
+    return Semantics(
+      liveRegion: true,
+      label: '播放失败：${player.error}',
+      child: Container(
+        width: double.infinity,
+        color: theme.colorScheme.errorContainer,
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+        child: Row(
+          children: [
+            Icon(
+              Icons.error_outline_rounded,
+              size: 18,
+              color: theme.colorScheme.onErrorContainer,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '播放失败：${player.error}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onErrorContainer,
+                ),
               ),
             ),
-          ),
-          TextButton(onPressed: player.retry, child: const Text('重试')),
-          IconButton(
-            tooltip: '关闭提示',
-            onPressed: player.clearError,
-            icon: const Icon(Icons.close_rounded, size: 18),
-          ),
-        ],
+            TextButton(onPressed: player.retry, child: const Text('重试')),
+            IconButton(
+              tooltip: '关闭提示',
+              onPressed: player.clearError,
+              icon: const Icon(Icons.close_rounded, size: 18),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -240,124 +257,128 @@ class _QueueSheetState extends State<_QueueSheet> {
                 player.queue[i].album.toLowerCase().contains(query))
               i,
         ];
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxHeight),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 8, 4),
-                  child: Row(
-                    children: [
-                      Text('播放队列', style: theme.textTheme.titleLarge),
-                      const SizedBox(width: 8),
-                      Text(
-                        '${player.queue.length} 首',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+        return Semantics(
+          label: '播放队列',
+          container: true,
+          child: SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 8, 4),
+                    child: Row(
+                      children: [
+                        Text('播放队列', style: theme.textTheme.titleLarge),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${player.queue.length} 首',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: player.shuffle ? '关闭随机播放' : '随机播放',
-                        onPressed: player.toggleShuffle,
-                        color: player.shuffle
-                            ? theme.colorScheme.primary
-                            : null,
-                        icon: const Icon(Icons.shuffle_rounded),
-                      ),
-                      IconButton(
-                        tooltip: PlayerBar._repeatTooltip(player.repeat),
-                        onPressed: player.cycleRepeat,
-                        color: player.repeat == PlaybackRepeat.off
-                            ? null
-                            : theme.colorScheme.primary,
-                        icon: Icon(PlayerBar._repeatIcon(player.repeat)),
-                      ),
-                      IconButton(
-                        tooltip: '关闭队列',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: TextField(
-                    onChanged: (value) => setState(() => _query = value),
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search_rounded),
-                      hintText: '在队列中搜索歌曲/歌手/专辑',
-                      isDense: true,
+                        const Spacer(),
+                        IconButton(
+                          tooltip: player.shuffle ? '关闭随机播放' : '随机播放',
+                          onPressed: player.toggleShuffle,
+                          color: player.shuffle
+                              ? theme.colorScheme.primary
+                              : null,
+                          icon: const Icon(Icons.shuffle_rounded),
+                        ),
+                        IconButton(
+                          tooltip: PlayerBar._repeatTooltip(player.repeat),
+                          onPressed: player.cycleRepeat,
+                          color: player.repeat == PlaybackRepeat.off
+                              ? null
+                              : theme.colorScheme.primary,
+                          icon: Icon(PlayerBar._repeatIcon(player.repeat)),
+                        ),
+                        IconButton(
+                          tooltip: '关闭队列',
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                if (player.queue.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(28),
-                    child: Text('播放队列为空'),
-                  )
-                else if (filtered.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(28),
-                    child: Text('队列中没有匹配的歌曲'),
-                  )
-                else
-                  Flexible(
-                    child: ReorderableListView.builder(
-                      shrinkWrap: true,
-                      buildDefaultDragHandles: false,
-                      itemCount: filtered.length,
-                      onReorderItem: (oldPosition, newPosition) {
-                        if (query.isNotEmpty) return;
-                        player.reorderQueue(oldPosition, newPosition);
-                      },
-                      itemBuilder: (context, listIndex) {
-                        final position = filtered[listIndex];
-                        final track = player.queue[position];
-                        final selected = position == player.index;
-                        return ListTile(
-                          key: ValueKey('queue-$position-${track.path}'),
-                          selected: selected,
-                          leading: Icon(
-                            selected
-                                ? Icons.graphic_eq_rounded
-                                : Icons.music_note_outlined,
-                          ),
-                          title: Text(
-                            track.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: _subtitle(track),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                track.durationLabel,
-                                style: theme.textTheme.labelSmall,
-                              ),
-                              ReorderableDragStartListener(
-                                index: listIndex,
-                                enabled: query.isEmpty,
-                                child: const Padding(
-                                  padding: EdgeInsets.only(left: 8),
-                                  child: Icon(
-                                    Icons.drag_handle_rounded,
-                                    size: 20,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: TextField(
+                      onChanged: (value) => setState(() => _query = value),
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search_rounded),
+                        hintText: '在队列中搜索歌曲/歌手/专辑',
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  if (player.queue.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(28),
+                      child: Text('播放队列为空'),
+                    )
+                  else if (filtered.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(28),
+                      child: Text('队列中没有匹配的歌曲'),
+                    )
+                  else
+                    Flexible(
+                      child: ReorderableListView.builder(
+                        shrinkWrap: true,
+                        buildDefaultDragHandles: false,
+                        itemCount: filtered.length,
+                        onReorderItem: (oldPosition, newPosition) {
+                          if (query.isNotEmpty) return;
+                          player.reorderQueue(oldPosition, newPosition);
+                        },
+                        itemBuilder: (context, listIndex) {
+                          final position = filtered[listIndex];
+                          final track = player.queue[position];
+                          final selected = position == player.index;
+                          return ListTile(
+                            key: ValueKey('queue-$position-${track.path}'),
+                            selected: selected,
+                            leading: Icon(
+                              selected
+                                  ? Icons.graphic_eq_rounded
+                                  : Icons.music_note_outlined,
+                            ),
+                            title: Text(
+                              track.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: _subtitle(track),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  track.durationLabel,
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                                ReorderableDragStartListener(
+                                  index: listIndex,
+                                  enabled: query.isEmpty,
+                                  child: const Padding(
+                                    padding: EdgeInsets.only(left: 8),
+                                    child: Icon(
+                                      Icons.drag_handle_rounded,
+                                      size: 20,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          onTap: () => player.jumpTo(position),
-                        );
-                      },
+                              ],
+                            ),
+                            onTap: () => player.jumpTo(position),
+                          );
+                        },
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         );

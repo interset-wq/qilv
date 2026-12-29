@@ -77,6 +77,20 @@ if ($Platform -eq "all" -or $Platform -eq "windows") {
     $stagingApp = Join-Path $stagingRoot "qilv-$Version-windows-x64"
     New-Item -ItemType Directory -Force -Path $stagingApp | Out-Null
     Copy-Item -Recurse -Force (Join-Path $releaseDir "*") $stagingApp
+    Push-Location (Join-Path $repositoryRoot "backend")
+    try {
+        $corePath = Join-Path $stagingApp "qilv-core.exe"
+        & go build -trimpath -ldflags "-s -w" -o $corePath ./cmd/qilv-core
+        if ($LASTEXITCODE -ne 0) {
+            throw "Go core build failed with exit code $LASTEXITCODE."
+        }
+        if (-not (Test-Path $corePath)) {
+            throw "Bundled Go core not found at $corePath"
+        }
+    }
+    finally {
+        Pop-Location
+    }
     foreach ($file in @("LICENSE", "THIRD_PARTY_NOTICES.md", "README.md", "README.en.md")) {
         $source = Join-Path $repositoryRoot $file
         if (Test-Path $source) {

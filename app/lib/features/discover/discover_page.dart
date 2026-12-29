@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/discovery_controller.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import '../shared/state_views.dart';
 import 'online_dialogs.dart';
 import 'remote_track_sheet.dart';
 
@@ -138,24 +139,23 @@ class _DiscoverPageState extends State<DiscoverPage> {
   ) async {
     final online = context.read<OnlineController>();
     final messenger = ScaffoldMessenger.of(context);
-    final name = playlist.name.trim().isEmpty
-        ? 'Imported playlist'
-        : playlist.name.trim();
+    final name = playlist.name.trim().isEmpty ? '导入的歌单' : playlist.name.trim();
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Save playlist'),
+        title: const Text('导入为本地歌单？'),
         content: Text(
-          'Create local playlist "$name"? (${tracks.length} tracks will be queued for download)',
+          '将创建本地歌单「$name」，并把 ${tracks.length} 首曲目加入下载队列。'
+          '只会下载你有权访问的内容。',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Save & download'),
+            child: const Text('保存并下载'),
           ),
         ],
       ),
@@ -165,10 +165,10 @@ class _DiscoverPageState extends State<DiscoverPage> {
       await online.api.createPlaylist(name);
       await _downloadTracks(tracks);
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('Playlist "$name" saved')));
+      messenger.showSnackBar(SnackBar(content: Text('歌单「$name」已保存')));
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+      messenger.showSnackBar(SnackBar(content: Text('保存歌单失败：$e')));
     }
   }
 
@@ -191,11 +191,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     }
     if (!mounted) return;
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          'Download queued: $ok${fail > 0 ? ', failed: $fail' : ''}',
-        ),
-      ),
+      SnackBar(content: Text('已加入下载队列：$ok 首${fail > 0 ? '，失败 $fail 首' : ''}')),
     );
   }
 
@@ -216,7 +212,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
       Navigator.of(context).pop();
       if (songs.isEmpty) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Playlist is empty')));
+            .showSnackBar(const SnackBar(content: Text('这个歌单是空的')));
         return;
       }
       await showModalBottomSheet<void>(
@@ -247,7 +243,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                             Navigator.of(sheetContext).pop();
                             await _saveRemotePlaylist(playlist, songs);
                           },
-                          child: const Text('Save'),
+                          child: const Text('保存'),
                         ),
                         TextButton.icon(
                           onPressed: () async {
@@ -255,7 +251,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                             await _downloadTracks(songs);
                           },
                           icon: const Icon(Icons.download_rounded, size: 18),
-                          label: const Text('Download'),
+                          label: const Text('下载'),
                         ),
                         const SizedBox(width: 4),
                         Text(
@@ -310,7 +306,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
       final tracks = await api.parseSourceLink(link);
       if (!mounted) return;
       if (tracks.isEmpty) {
-        setState(() => _linkError = 'No tracks found for this link.');
+        setState(() => _linkError = '这个链接里没有找到可用的曲目。');
       } else if (tracks.length == 1) {
         await showRemoteTrackSheet(context, tracks.first);
       } else {
@@ -330,7 +326,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Imported ${tracks.length} tracks',
+                            '已解析 ${tracks.length} 首曲目',
                             style: Theme.of(sheetContext).textTheme.titleMedium,
                           ),
                         ),
@@ -340,7 +336,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                             await _downloadTracks(tracks);
                           },
                           icon: const Icon(Icons.download_rounded, size: 18),
-                          label: const Text('Download all'),
+                          label: const Text('全部下载'),
                         ),
                       ],
                     ),
@@ -448,9 +444,19 @@ class _DiscoverPageState extends State<DiscoverPage> {
             _linkImport(context),
             const SizedBox(height: 12),
             _sources(context, discovery, online),
-            if (discovery.error != null) _error(context, discovery.error!),
+            if (discovery.error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: QilvErrorBanner(
+                  message: discovery.error!,
+                  onRetry: discovery.load,
+                ),
+              ),
             if (online.error != null && !online.online.enabled)
-              _error(context, online.error!),
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: QilvErrorBanner(message: online.error!),
+              ),
             const SizedBox(height: 14),
             Expanded(child: _results(context, discovery)),
           ],
@@ -525,7 +531,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _importLink(),
                 decoration: const InputDecoration(
-                  hintText: 'Paste a song/playlist/album link to import',
+                  hintText: '粘贴歌曲、歌单或专辑链接',
                   prefixIcon: Icon(Icons.link_rounded),
                 ),
               ),
@@ -539,16 +545,19 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Open'),
+                  : const Text('解析'),
             ),
           ],
         ),
         if (_linkError != null) ...[
           const SizedBox(height: 6),
-          Text(
-            _linkError!,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.error,
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _linkError!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
             ),
           ),
         ],
@@ -604,19 +613,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
     );
   }
 
-  Widget _error(BuildContext context, String error) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(error),
-    );
-  }
-
   Widget _browseSection(BuildContext context, DiscoveryController discovery) {
     final theme = Theme.of(context);
     final sourceName =
@@ -628,12 +624,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
       children: [
         Row(
           children: [
-            Expanded(
-              child: Text(
-                'Hot songs / charts',
-                style: theme.textTheme.titleSmall,
-              ),
-            ),
+            Expanded(child: Text('热门歌曲与榜单', style: theme.textTheme.titleSmall)),
             TextButton.icon(
               onPressed: _loadingHot ? null : () => _loadHotSongs(),
               icon: _loadingHot
@@ -643,7 +634,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.refresh_rounded, size: 18),
-              label: Text(_hotSongs.isEmpty ? 'Load' : 'Refresh'),
+              label: Text(_hotSongs.isEmpty ? '加载' : '刷新'),
             ),
           ],
         ),
@@ -651,7 +642,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              'Source: $sourceName',
+              '当前音源：$sourceName',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -660,21 +651,11 @@ class _DiscoverPageState extends State<DiscoverPage> {
         if (_hotError != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              _hotError!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
-            ),
+            child: QilvErrorBanner(message: _hotError!, onRetry: _loadHotSongs),
           ),
         Row(
           children: [
-            Expanded(
-              child: Text(
-                'Playlists / categories',
-                style: theme.textTheme.titleSmall,
-              ),
-            ),
+            Expanded(child: Text('歌单与分类', style: theme.textTheme.titleSmall)),
             TextButton.icon(
               onPressed: _loadingCategories ? null : () => _loadCategories(),
               icon: _loadingCategories
@@ -684,18 +665,16 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.grid_view_rounded, size: 18),
-              label: Text(_categories.isEmpty ? 'Load' : 'Refresh'),
+              label: Text(_categories.isEmpty ? '加载' : '刷新'),
             ),
           ],
         ),
         if (_categoryError != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              _categoryError!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
+            child: QilvErrorBanner(
+              message: _categoryError!,
+              onRetry: _loadCategories,
             ),
           ),
         if (_categories.isNotEmpty)
@@ -719,17 +698,15 @@ class _DiscoverPageState extends State<DiscoverPage> {
         if (_playlistError != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              _playlistError!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
+            child: QilvErrorBanner(
+              message: _playlistError!,
+              onRetry: _loadCategoryPlaylists,
             ),
           ),
         if (_loadingPlaylists)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
-            child: Center(child: CircularProgressIndicator()),
+            child: QilvLoadingView(label: '正在加载歌单…'),
           ),
         if (!_loadingPlaylists && _playlists.isNotEmpty)
           ..._playlists
@@ -753,19 +730,15 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 ),
               ),
         const SizedBox(height: 12),
-        Text('Hot songs', style: theme.textTheme.titleSmall),
+        Text('热门歌曲', style: theme.textTheme.titleSmall),
         const SizedBox(height: 6),
         if (!_loadingHot && _hotSongs.isEmpty && _hotError == null)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Center(
-              child: Text(
-                'Load hot songs from the selected source, or search above.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: QilvEmptyState(
+              icon: Icons.local_fire_department_outlined,
+              title: '还没有加载热门歌曲',
+              message: '选择音源后加载热门歌曲，或直接在上方搜索。',
             ),
           ),
         for (final track in _hotSongs) _remoteTrack(context, track),
@@ -775,7 +748,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   Widget _results(BuildContext context, DiscoveryController discovery) {
     if (discovery.searching && discovery.groups.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const QilvLoadingView(label: '正在跨源搜索…');
     }
     if (discovery.groups.isEmpty) {
       return _browseSection(context, discovery);

@@ -153,6 +153,121 @@ func TestBackupRoundTripRestoresLibraryButNotConsentOrSecrets(t *testing.T) {
 	}
 }
 
+func TestLegacySchemaV1DatabaseRoundTripThroughBackup(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "legacy-v1.db")
+	legacy, err := sql.Open(sqliteDriverName, dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := legacy.ExecContext(ctx, schemaV1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := legacy.ExecContext(ctx, `PRAGMA user_version = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := legacy.ExecContext(ctx, `
+INSERT INTO library_roots(path, added_at) VALUES('C:\Music', '2025-01-01T00:00:00Z');
+INSERT INTO tracks(path, title, artist, album, format, size, duration, favorite, updated_at)
+VALUES('C:\Music\one.flac', 'One', 'Artist', 'Album', 'flac', 4096, 200, 1, '2025-01-01T00:00:00Z'),
+      ('C:\Music\two.mp3', 'Two', 'Artist', 'Album', 'mp3', 2048, 180, 0, '2025-01-01T00:00:00Z');
+INSERT INTO playlists(name, created_at) VALUES('Legacy Mix', '2025-01-01T00:00:00Z');
+INSERT INTO playlist_tracks(playlist_id, track_path, position)
+SELECT id, 'C:\Music\one.flac', 0 FROM playlists WHERE name = 'Legacy Mix';
+INSERT INTO playlist_tracks(playlist_id, track_path, position)
+SELECT id, 'C:\Music\two.mp3', 1 FROM playlists WHERE name = 'Legacy Mix';`); err != nil {
+		t.Fatal(err)
+	}
+	if err := legacy.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := Open(dbPath)
+	if err != nil {
+		t.Fatalf("open v1 database: %v", err)
+	}
+	defer store.Close()
+	if version, err := store.SchemaVersion(ctx); err != nil || version != schemaVersion {
+		t.Fatalf("migrated schema version = %d, err = %v, want %d", version, err, schemaVersion)
+	}
+	if err := store.SetSetting(ctx, "ui.theme", "light"); err != nil {
+		t.Fatal(err)
+	}
+	backup, err := store.ExportBackup(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if backup.Version != 2 || len(backup.Tracks) != 2 || len(backup.Roots) != 1 || len(backup.Playlists) != 1 {
+		t.Fatalf("exported legacy backup = %#v", backup)
+	}
+	if len(backup.Playlists[0].Tracks) != 2 {
+		t.Fatalf("exported legacy playlist tracks = %#v", backup.Playlists[0].Tracks)
+	}
+
+	restored, err := Open(filepath.Join(t.TempDir(), "restored.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.Close()
+	summary, err := restored.ImportBackup(ctx, backup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.Tracks != 2 || summary.Roots != 1 || summary.Playlists != 1 || summary.Settings != 1 {
+		t.Fatalf("restored legacy summary = %#v", summary)
+	}
+	if value, err := restored.Setting(ctx, "ui.theme"); err != nil || value != "light" {
+		t.Fatalf("restored setting = %q, err = %v", value, err)
+	}
+	playlists, err := restored.Playlists(ctx)
+	if err != nil || len(playlists) != 1 || playlists[0].TrackCount != 2 {
+		t.Fatalf("restored playlists = %#v, err = %v", playlists, err)
+	}
+}
+
+func TestSchemaV2DatabaseKeepsSettingsAcrossReopen(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "v2.db")
+	store, err := Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if version, err := store.SchemaVersion(ctx); err != nil || version != 2 {
+		t.Fatalf("schema version = %d, err = %v, want 2", version, err)
+	}
+	if err := store.SetSetting(ctx, "ui.theme", "dark"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetSetting(ctx, "downloads.layout", "compact"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := Open(dbPath)
+	if err != nil {
+		t.Fatalf("reopen v2 database: %v", err)
+	}
+	defer reopened.Close()
+	if version, err := reopened.SchemaVersion(ctx); err != nil || version != schemaVersion {
+		t.Fatalf("reopened schema version = %d, err = %v, want %d", version, err, schemaVersion)
+	}
+	if value, err := reopened.Setting(ctx, "ui.theme"); err != nil || value != "dark" {
+		t.Fatalf("reopened ui.theme = %q, err = %v", value, err)
+	}
+	if value, err := reopened.Setting(ctx, "downloads.layout"); err != nil || value != "compact" {
+		t.Fatalf("reopened downloads.layout = %q, err = %v", value, err)
+	}
+	backup, err := reopened.ExportBackup(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if backup.Version != 2 || len(backup.Settings) != 2 {
+		t.Fatalf("v2 backup = %#v", backup)
+	}
+}
+
 func TestImportLegacyVersionOneBackup(t *testing.T) {
 	ctx := context.Background()
 	store, err := Open(filepath.Join(t.TempDir(), "qilv.db"))

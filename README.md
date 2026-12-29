@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-`v2.0.0` 已整合 Windows 桌面端与 Android 客户端：本地曲库索引、搜索与播放、播放队列/随机/循环、后台媒体会话与锁屏控制、收藏和歌单、音乐工具箱（库内元数据、歌词、JSON 备份、M3U 导出、重复候选、缓存与在线下载管理）、兼容 OpenAI API 的流式 AI 助手，以及按音源能力与授权门控的在线搜索/播放/歌词/下载。Android 在 x86_64 模拟器上验证了 Go 核心启动、SAF 曲库扫描、缓存播放、元数据编辑、后台播放与在线交互；iOS 仅完成源码与构建脚本，尚未在 macOS/Xcode 编译验证，平台支持详情见 [`docs/platform-support.md`](docs/platform-support.md)。
+`v3.0.0-rc.1` 已整合 Windows 桌面端与 Android 客户端：本地曲库索引、搜索与播放、播放队列/随机/循环、后台媒体会话与锁屏控制、收藏和歌单、音乐工具箱（库内元数据、歌词、JSON 备份、M3U 导出、重复候选、缓存与在线下载管理）、兼容 OpenAI API 的流式 AI 助手（含只读工具与需确认的写工具）、以及按音源能力与授权门控的在线搜索/播放/歌词/下载。Windows 便携版内置 `qilv-core.exe` 并自动以每台设备独立令牌启动；Android 在 x86_64 模拟器上验证了 Go 核心启动、SAF 曲库扫描、缓存播放、元数据编辑、后台播放与在线交互，并已在本地构建出 `arm64-v8a`/`armeabi-v7a` 单 ABI APK（未在实体设备运行）；iOS 仅完成源码与构建脚本，尚未在 macOS/Xcode 编译验证。平台支持详情见 [`docs/platform-support.md`](docs/platform-support.md)。
 
 ## 技术栈
 
@@ -27,7 +27,7 @@ flutter pub get
 flutter run -d windows
 ```
 
-核心默认只监听 `127.0.0.1:43821`，数据保存在系统用户配置目录下的 `QILV/qilv.db`。可通过 `QILV_DATA_DIR` 修改数据目录、通过 `QILV_PORT` 修改端口；客户端和核心的 `QILV_API_TOKEN` 必须一致。开发默认令牌为 `qilv-local-dev`，正式分发前必须换成每台设备随机生成并安全保存的令牌。
+开发模式下核心默认只监听 `127.0.0.1:43821`，数据保存在系统用户配置目录下的 `QILV/qilv.db`。可通过 `QILV_DATA_DIR` 修改数据目录、通过 `QILV_PORT` 修改端口；客户端和核心的 `QILV_API_TOKEN` 必须一致。Windows 便携发布包内置 `qilv-core.exe`，启动 `qilv.exe` 时会自动生成并安全保存每台设备的随机令牌、启动核心并在退出时关闭核心；`QILV_API_TOKEN` 或 `QILV_DATA_DIR` 仍可显式覆盖开发配置。
 
 桌面版通过系统目录选择器扫描音乐；Android 通过 Storage Access Framework（SAF）授权和扫描音乐目录，曲目以 `content://` URI 入库，开始播放时暂存到应用私有缓存（上限 512 MB）供播放器读取，原文件不会被修改。Android 构建使用 NDK/cgo 版 SQLite 驱动，桌面端继续使用纯 Go 驱动，以避开 Android x86_64 的 seccomp 对旧 `stat/lstat` 系统调用的拦截。在线功能默认关闭：需要先在“发现”页同意在线使用说明后开启；各音源的真实能力、Cookie 要求、地区与授权说明见 [`docs/provider-capabilities.md`](docs/provider-capabilities.md)，并可通过 `GET /api/v1/sources` 查询。在线播放仅解析你有权访问的音频流，下载保存到应用数据目录并做 SHA-256 去重；不绕过 DRM、不改写音频标签、不内嵌封面。音源 Cookie 只保存在设备安全存储中，不写入数据库。AI 助手需要用户自行配置 OpenAI 兼容 API，密钥保存在设备安全存储中。
 

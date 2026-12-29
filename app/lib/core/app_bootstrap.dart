@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'apple_library_bridge.dart';
+import 'desktop_core.dart';
 
 /// Connection details for the local Go core, resolved before the UI starts.
 class BootstrapConfig {
@@ -54,6 +55,12 @@ Future<BootstrapConfig> bootstrapApp() async {
     final token = await loadOrCreateCoreToken();
     final port = await const AppleLibraryBridge().startCore(token);
     return BootstrapConfig(baseUrl: 'http://127.0.0.1:$port', token: token);
+  }
+  if (!kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.macOS)) {
+    return bootstrapDesktopCore();
   }
   return const BootstrapConfig(
     baseUrl: String.fromEnvironment(

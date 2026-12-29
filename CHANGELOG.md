@@ -2,6 +2,15 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v3.0.0-rc.1 - Daily-driver polish and cross-platform GA candidate
+
+- Refined UI states across Library, Discover, Toolbox, and Assistant: shared loading/empty/error views with screen-reader announcements, retry actions, clearer Chinese labels, search/favorites/playlist empty states, and responsive cache/queue layout adjustments.
+- Added desktop keyboard shortcuts (Space/play-pause, Ctrl+1~4 tabs, Ctrl+Left/Right seek, media keys) that never steal typing, plus accessibility semantics for navigation, track rows, player bar, queue sheet, and chat messages.
+- Added bundled `qilv-core.exe` launch support for the Windows portable release with a per-install token stored in Windows secure storage and a persistent loopback port; closing the app stops the bundled core. Development runs without a bundled core still connect to a separately started core.
+- Expanded scale verification to 10,000 tracks (import, query, favorites, duplicates, export, restore) and added migration/backup round-trip tests for legacy `v1.x` databases, `v1`/`v2` backups, and schema `v2` reopen behavior.
+- Verified Windows portable release smoke test locally (zip extraction, core auto-start, token-protected health check, clean shutdown), single-ABI `arm64-v8a` and `armeabi-v7a` debug APK builds, and Android release fail-closed signing guard; physical Android hardware and macOS/Xcode remain unverified and are documented as limitations.
+- Updated README (zh/en), FAQ, platform support, known issues, privacy/security review, performance budgets, release process, and roadmap.
+
 ## v2.7.0 - AI assistant v2 and safe automation
 
 - Added assistant connection test, retry for failed turns, safe native Markdown rendering (HTML rendered as literal text, links never executed), and streaming/tool activity status.

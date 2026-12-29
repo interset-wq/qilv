@@ -7,6 +7,7 @@ import '../../core/apple_library_bridge.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/api_client.dart';
+import '../shared/state_views.dart';
 import 'track_row.dart';
 
 class LibraryPage extends StatefulWidget {
@@ -58,7 +59,7 @@ class _LibraryPageState extends State<LibraryPage> {
               const SizedBox(height: 8),
               Expanded(
                 child: library.loading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const QilvLoadingView(label: '正在读取本地曲库…')
                     : _playlistId != null
                     ? _playlistContents(context)
                     : tracks.isEmpty
@@ -87,14 +88,17 @@ class _LibraryPageState extends State<LibraryPage> {
         const SizedBox(height: 5),
         ValueListenableBuilder<int>(
           valueListenable: AndroidLibraryBridge.scanProgress,
-          builder: (context, found, _) => Text(
-            library.scanning
-                ? '正在扫描音乐文件夹… 已发现 $found 首'
-                : library.roots.isEmpty
-                ? '添加一个音乐文件夹，开始建立自己的曲库。'
-                : '${library.roots.length} 个音乐文件夹 · ${library.tracks.length} 首曲目',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          builder: (context, found, _) => Semantics(
+            liveRegion: library.scanning,
+            child: Text(
+              library.scanning
+                  ? '正在扫描音乐文件夹… 已发现 $found 首'
+                  : library.roots.isEmpty
+                  ? '添加一个音乐文件夹，开始建立自己的曲库。'
+                  : '${library.roots.length} 个音乐文件夹 · ${library.tracks.length} 首曲目',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
@@ -403,10 +407,18 @@ class _LibraryPageState extends State<LibraryPage> {
       ),
     );
     if (onTap == null) return child;
-    return InkWell(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: count == null ? label : '$label，$count 首',
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: child,
+      child: ExcludeSemantics(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: child,
+        ),
+      ),
     );
   }
 
@@ -420,59 +432,54 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   Widget _errorBanner(BuildContext context, String error) {
-    return Container(
-      width: double.infinity,
+    return QilvErrorBanner(
+      message: error,
       margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        error,
-        style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
-      ),
+      onRetry: () => context.read<LibraryController>().load(),
     );
   }
 
   Widget _emptyState(BuildContext context, LibraryController library) {
     final hasRoots = library.roots.isNotEmpty;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              hasRoots ? Icons.search_off_rounded : Icons.album_rounded,
-              size: 38,
-              color: Theme.of(context).colorScheme.secondary,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              hasRoots ? '这里暂时没有匹配的曲目' : '先把音乐带进来',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 7),
-            Text(
-              hasRoots ? '试试其他关键词，或重新扫描音乐文件夹。' : '栖律只索引你选择的文件夹，不会移动音乐文件。',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (!hasRoots) ...[
-              const SizedBox(height: 18),
-              FilledButton.icon(
-                onPressed: library.scanning
-                    ? null
-                    : () => _addFolder(context, library),
-                icon: const Icon(Icons.folder_open_rounded),
-                label: const Text('选择音乐文件夹'),
-              ),
-            ],
-          ],
+    final searching = library.query.trim().isNotEmpty;
+    final favorites = _showFavorites;
+    if (searching) {
+      return QilvEmptyState(
+        icon: Icons.search_off_rounded,
+        title: '没有找到「${library.query.trim()}」',
+        message: '试试其他关键词，或清空搜索查看全部曲目。',
+        action: OutlinedButton.icon(
+          onPressed: () {
+            _search.clear();
+            library.setQuery('');
+          },
+          icon: const Icon(Icons.close_rounded),
+          label: const Text('清空搜索'),
         ),
+      );
+    }
+    if (favorites) {
+      return const QilvEmptyState(
+        icon: Icons.favorite_border_rounded,
+        title: '还没有收藏歌曲',
+        message: '在曲目菜单中选择「加入收藏」，喜欢的歌会出现在这里。',
+      );
+    }
+    if (hasRoots) {
+      return const QilvEmptyState(
+        icon: Icons.album_rounded,
+        title: '曲库中暂时没有可显示的曲目',
+        message: '重新扫描音乐文件夹，或检查文件夹里是否有受支持的音频文件。',
+      );
+    }
+    return QilvEmptyState(
+      icon: Icons.album_rounded,
+      title: '先把音乐带进来',
+      message: '栖律只索引你选择的文件夹，不会移动音乐文件。',
+      action: FilledButton.icon(
+        onPressed: library.scanning ? null : () => _addFolder(context, library),
+        icon: const Icon(Icons.folder_open_rounded),
+        label: const Text('选择音乐文件夹'),
       ),
     );
   }
@@ -493,13 +500,26 @@ class _LibraryPageState extends State<LibraryPage> {
       future: request,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return const QilvLoadingView(label: '正在打开歌单…');
         }
         if (snapshot.hasError) {
-          return Center(child: Text('无法打开歌单：${snapshot.error}'));
+          return QilvErrorBanner(
+            message: '无法打开歌单：${snapshot.error}',
+            onRetry: () => setState(() {
+              _playlistRequest = context.read<ApiClient>().playlistTracks(
+                _playlistId!,
+              );
+            }),
+          );
         }
         final tracks = snapshot.data ?? const <LocalTrack>[];
-        if (tracks.isEmpty) return const Center(child: Text('这个歌单还是空的'));
+        if (tracks.isEmpty) {
+          return const QilvEmptyState(
+            icon: Icons.queue_music_rounded,
+            title: '这个歌单还是空的',
+            message: '回到全部歌曲，在曲目菜单中选择「加入歌单」。',
+          );
+        }
         return _trackList(context, tracks);
       },
     );

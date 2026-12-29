@@ -9,6 +9,7 @@ import '../../core/android_library_bridge.dart';
 import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
+import '../shared/state_views.dart';
 import 'downloads_card.dart';
 
 class ToolboxPage extends StatefulWidget {
@@ -222,41 +223,23 @@ class _ToolboxPageState extends State<ToolboxPage> {
                     if (snapshot.connectionState != ConnectionState.done) {
                       return const Padding(
                         padding: EdgeInsets.symmetric(vertical: 28),
-                        child: Center(child: CircularProgressIndicator()),
+                        child: QilvLoadingView(label: '正在检查重复曲目…'),
                       );
                     }
                     if (snapshot.hasError) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: Center(
-                          child: Text(
-                            '无法检查重复项：${snapshot.error}',
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
+                      return QilvErrorBanner(
+                        message: '无法检查重复项：${snapshot.error}',
+                        onRetry: _reload,
                       );
                     }
                     final groups = snapshot.data ?? const [];
                     if (groups.isEmpty) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 28),
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.library_add_check_rounded,
-                              size: 38,
-                              color: theme.colorScheme.secondary,
-                            ),
-                            const SizedBox(height: 12),
-                            const Text('暂未发现明显的重复候选'),
-                            const SizedBox(height: 5),
-                            Text(
-                              '扫描曲库后可以再检查一次。',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: QilvEmptyState(
+                          icon: Icons.library_add_check_rounded,
+                          title: '暂未发现明显的重复候选',
+                          message: '扫描曲库后可以再检查一次。',
                         ),
                       );
                     }
@@ -408,59 +391,84 @@ class _ToolboxPageState extends State<ToolboxPage> {
           future: _cache,
           builder: (context, snapshot) {
             final info = snapshot.data;
-            final subtitle = info == null
+            final failed = snapshot.hasError;
+            final loading =
+                snapshot.connectionState != ConnectionState.done && !failed;
+            final subtitle = failed
+                ? '读取缓存信息失败'
+                : loading
                 ? '正在读取缓存占用…'
-                : '${info.count} 个临时文件 · ${info.sizeLabel} / 上限 ${info.limitLabel}';
-            return Row(
+                : '${info!.count} 个临时文件 · ${info.sizeLabel} / 上限 ${info.limitLabel}';
+            final actions = Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: const Icon(Icons.sd_storage_outlined),
+                IconButton(
+                  tooltip: '刷新缓存信息',
+                  onPressed: _clearing ? null : _refreshCache,
+                  icon: const Icon(Icons.refresh_rounded),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('播放缓存', style: theme.textTheme.titleMedium),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: '刷新缓存信息',
-                      onPressed: _clearing ? null : _refreshCache,
-                      icon: const Icon(Icons.refresh_rounded),
-                    ),
-                    TextButton(
-                      onPressed: _clearing || (info?.bytes ?? 0) == 0
-                          ? null
-                          : _clearCache,
-                      child: _clearing
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('清理缓存'),
-                    ),
-                  ],
+                TextButton(
+                  onPressed: _clearing || failed || (info?.bytes ?? 0) == 0
+                      ? null
+                      : _clearCache,
+                  child: _clearing
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('清理缓存'),
                 ),
               ],
+            );
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 420;
+                final infoRow = Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: const Icon(Icons.sd_storage_outlined),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Semantics(
+                        liveRegion: loading,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('播放缓存', style: theme.textTheme.titleMedium),
+                            const SizedBox(height: 4),
+                            Text(
+                              subtitle,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: failed
+                                    ? theme.colorScheme.error
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (!narrow) actions,
+                  ],
+                );
+                if (!narrow) return infoRow;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    infoRow,
+                    const SizedBox(height: 6),
+                    Align(alignment: Alignment.centerRight, child: actions),
+                  ],
+                );
+              },
             );
           },
         ),

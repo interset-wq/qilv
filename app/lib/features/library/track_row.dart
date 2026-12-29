@@ -20,6 +20,7 @@ class TrackRow extends StatelessWidget {
     final player = context.read<PlayerController>();
     final library = context.read<LibraryController>();
     return InkWell(
+      onTap: () => player.playTrack(track, from: queue),
       onDoubleTap: () => player.playTrack(track, from: queue),
       borderRadius: BorderRadius.circular(14),
       child: Padding(

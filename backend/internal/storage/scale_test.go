@@ -16,7 +16,7 @@ func TestLargeLibraryQueryDuplicatesAndBackupBudget(t *testing.T) {
 	}
 	defer store.Close()
 
-	const total = 5000
+	const total = 10000
 	tracks := make([]Track, 0, total)
 	for i := 0; i < total; i++ {
 		title := fmt.Sprintf("Song %04d", i)
@@ -40,7 +40,7 @@ func TestLargeLibraryQueryDuplicatesAndBackupBudget(t *testing.T) {
 		Roots:   []Root{{Path: `C:\Music`}},
 		Tracks:  tracks,
 		Playlists: []BackupPlaylist{{
-			Name: "Large Mix", Tracks: []string{tracks[0].Path, tracks[4000].Path},
+			Name: "Large Mix", Tracks: []string{tracks[0].Path, tracks[9000].Path},
 		}},
 		Settings: map[string]string{"ui.theme": "dark"},
 	}
@@ -58,11 +58,18 @@ func TestLargeLibraryQueryDuplicatesAndBackupBudget(t *testing.T) {
 	}
 
 	queryStart := time.Now()
-	results, err := store.Tracks(ctx, "Song 49", 100)
+	results, err := store.Tracks(ctx, "Song 99", 100)
 	if err != nil || len(results) == 0 || len(results) > 100 {
 		t.Fatalf("large library query = %d rows, err = %v", len(results), err)
 	}
 	queryDuration := time.Since(queryStart)
+
+	favoriteStart := time.Now()
+	favorites, err := store.Favorites(ctx)
+	if err != nil || len(favorites) != total/10 {
+		t.Fatalf("large library favorites = %d, err = %v, want %d", len(favorites), err, total/10)
+	}
+	favoriteDuration := time.Since(favoriteStart)
 
 	duplicateStart := time.Now()
 	groups, err := store.Duplicates(ctx)
@@ -90,12 +97,12 @@ func TestLargeLibraryQueryDuplicatesAndBackupBudget(t *testing.T) {
 	}
 	restoreDuration := time.Since(restoreStart)
 
-	t.Logf("large library (%d tracks): import=%s query=%s duplicates=%s export=%s restore=%s",
-		total, importDuration, queryDuration, duplicateDuration, exportDuration, restoreDuration)
+	t.Logf("large library (%d tracks): import=%s query=%s favorites=%s duplicates=%s export=%s restore=%s",
+		total, importDuration, queryDuration, favoriteDuration, duplicateDuration, exportDuration, restoreDuration)
 	const budget = 20 * time.Second
 	for name, elapsed := range map[string]time.Duration{
-		"import": importDuration, "query": queryDuration, "duplicates": duplicateDuration,
-		"export": exportDuration, "restore": restoreDuration,
+		"import": importDuration, "query": queryDuration, "favorites": favoriteDuration,
+		"duplicates": duplicateDuration, "export": exportDuration, "restore": restoreDuration,
 	} {
 		if elapsed > budget {
 			t.Errorf("%s exceeded %s budget: %s", name, budget, elapsed)

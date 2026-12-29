@@ -1,12 +1,13 @@
 # Security, Privacy, and License Review
 
-This review covers the v2.0.0 codebase and its release inputs. No production signing keys, provider cookies, or AI API keys are stored in this repository.
+This review covers the v3.0.0 codebase and its release inputs. No production signing keys, provider cookies, or AI API keys are stored in this repository.
 
 ## Local API and token handling
 
 - The desktop core binds to `127.0.0.1` only; the mobile embedded core binds to an ephemeral loopback port (`127.0.0.1:0`) and returns the active port to Flutter.
 - Android/iOS generate a random 256-bit URL-safe token per install and keep it in `flutter_secure_storage`. The Go core requires `X-Qilv-Token` on every authenticated endpoint using constant-time comparison (`crypto/subtle`).
-- The desktop development fallback token (`qilv-local-dev`) is only for local development. Production desktop packaging should pass `QILV_API_TOKEN` from a per-install secret.
+- The Windows portable release bundles `qilv-core.exe`; `qilv.exe` generates a random per-install token, stores it in Windows secure storage, and passes it to the bundled core via the process environment (falling back to a per-process token if secure storage is unavailable). The core still binds only to `127.0.0.1`.
+- The desktop development fallback token (`qilv-local-dev`) is only used when the app runs without a bundled core and without `QILV_API_TOKEN` (the source-checkout development workflow).
 - Request logging records only the HTTP method and path (`log.Printf("%s %s", r.Method, r.URL.Path)`); tokens, cookies, API keys, and request bodies are never logged.
 - JSON responses use `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 - Request bodies are capped at 4 MiB and JSON decoding rejects unknown fields.
@@ -56,4 +57,4 @@ This review covers the v2.0.0 codebase and its release inputs. No production sig
 - `scripts/check.ps1` runs `gofmt`, `go vet`, Go tests (including migrations, backups, capability gating, downloads, and scale budgets), `dart format`, `flutter analyze`, Flutter tests, and the 1,000-line source limit check.
 - Release builds are produced by `scripts/release.ps1` locally or by `.github/workflows/release.yml` on tag pushes. Android release tasks fail closed when signing environment variables are missing, preventing accidentally shipping debug-signed APKs.
 - The Android release keystore and passwords live only in local secure storage and GitHub Actions repository secrets (`QILV_ANDROID_KEYSTORE_BASE64`, `QILV_ANDROID_KEYSTORE_PASSWORD`, `QILV_ANDROID_KEY_ALIAS`, `QILV_ANDROID_KEY_PASSWORD`); they are decoded only on release runners, never committed, and never printed in workflow logs.
-- Remaining limitations are tracked in `docs/known-issues.md`: iOS was not compiled on Windows, no physical Android device was available, and public release signing certificates/Windows Authenticode certificates were not available in this environment.
+- Remaining limitations are tracked in `docs/known-issues.md`: iOS was not compiled on Windows, no physical Android device was available (single-ABI `arm64-v8a`/`armeabi-v7a` debug APKs were built locally but not run on hardware), and no Windows Authenticode certificate was available in this environment. Android release signing is performed in the release workflow from repository secrets and verified with `apksigner verify --print-certs`.

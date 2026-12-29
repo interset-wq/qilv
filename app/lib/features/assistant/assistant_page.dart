@@ -236,17 +236,21 @@ class _AssistantPageState extends State<AssistantPage> {
               const SizedBox(height: 8),
               Text(
                 '密钥由系统安全存储保管；发送消息时只转发给你配置的模型服务。'
-                '工具结果不会包含文件路径，写入工具需要逐次确认。',
+                '工具结果不会包含文件路径，写入工具需要逐次确认。'
+                '桌面端快捷键：空格播放/暂停，Ctrl+1~4 切换页面，Ctrl+←/→ 快退/快进 5 秒。',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               if (assistant.testStatus != null) ...[
                 const SizedBox(height: 6),
-                Text(
-                  assistant.testStatus!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: Colors.green.shade700,
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    assistant.testStatus!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.green.shade700,
+                    ),
                   ),
                 ),
               ],
@@ -338,10 +342,12 @@ class _AssistantPageState extends State<AssistantPage> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
-                Icons.headphones_rounded,
-                size: 38,
-                color: QilvColors.jade,
+              const ExcludeSemantics(
+                child: Icon(
+                  Icons.headphones_rounded,
+                  size: 38,
+                  color: QilvColors.jade,
+                ),
               ),
               const SizedBox(height: 13),
               Text('从一首歌开始', style: Theme.of(context).textTheme.titleMedium),
@@ -352,6 +358,26 @@ class _AssistantPageState extends State<AssistantPage> {
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final prompt in const [
+                    '我的曲库里有什么？',
+                    '帮我找找重复曲目',
+                    '推荐一首适合夜晚听的歌',
+                  ])
+                    ActionChip(
+                      label: Text(prompt),
+                      onPressed: () {
+                        _message.text = prompt;
+                        _send(context, assistant);
+                      },
+                    ),
+                ],
               ),
             ],
           ),
@@ -447,27 +473,33 @@ class _AssistantPageState extends State<AssistantPage> {
 
   Widget _activity(BuildContext context, String label) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          Icon(
-            Icons.auto_awesome_outlined,
-            size: 15,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
+    return Semantics(
+      liveRegion: true,
+      label: label,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: ExcludeSemantics(
+          child: Row(
+            children: [
+              Icon(
+                Icons.auto_awesome_outlined,
+                size: 15,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
-            ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -517,24 +549,28 @@ class _AssistantPageState extends State<AssistantPage> {
     AssistantController assistant,
     String error,
   ) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Expanded(child: Text(error)),
-          if (assistant.canRetry)
-            TextButton.icon(
-              onPressed: assistant.retryLast,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('重试'),
-            ),
-        ],
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.errorContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(child: Text(error)),
+            if (assistant.canRetry)
+              TextButton.icon(
+                onPressed: assistant.retryLast,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('重试'),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -617,21 +653,25 @@ class _MessageBubble extends StatelessWidget {
       height: 1.55,
       color: user ? Colors.white : theme.colorScheme.onSurface,
     );
-    return Align(
-      alignment: user ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 640),
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-        decoration: BoxDecoration(
-          color: user
-              ? QilvColors.ink
-              : theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(17),
+    return Semantics(
+      label: user ? '你发送的消息' : '栖律助手的回复',
+      container: true,
+      child: Align(
+        alignment: user ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 640),
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+          decoration: BoxDecoration(
+            color: user
+                ? QilvColors.ink
+                : theme.colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(17),
+          ),
+          child: user
+              ? SelectableText(message.content, style: textStyle)
+              : SafeMarkdown(text: message.content, style: textStyle),
         ),
-        child: user
-            ? SelectableText(message.content, style: textStyle)
-            : SafeMarkdown(text: message.content, style: textStyle),
       ),
     );
   }

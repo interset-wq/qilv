@@ -6,9 +6,9 @@ No. QILV is local-first: your library, playlists, favorites, lyrics sidecars, an
 
 ## Where does QILV store my data?
 
-- Desktop core: the Go core stores `qilv.db` and downloaded files in the platform config directory (`QILV` by default; override with `QILV_DATA_DIR`).
+- Desktop core: the Go core stores `qilv.db` and downloaded files in the platform config directory (`QILV` by default; override with `QILV_DATA_DIR`). The Windows portable release starts its bundled `qilv-core.exe` automatically with a per-install API token.
 - Android/iOS: the embedded core stores data in app-private storage. Android library tracks keep their SAF `content://` URIs; playback stages a temporary copy in the app-private cache (capped at 512 MB).
-- Secrets: the local API token (mobile), AI API key, AI history, online opt-in consent, and provider cookies live in platform secure storage (`flutter_secure_storage`) or the local SQLite settings table (online opt-in only).
+- Secrets: the local API token (mobile and packaged Windows release), AI API key, AI history, online opt-in consent, and provider cookies live in platform secure storage (`flutter_secure_storage`) or the local SQLite settings table (online opt-in only).
 
 ## Why do some online sources show errors or no results?
 
@@ -46,7 +46,7 @@ Run `scripts/release.ps1`; it writes `SHA256SUMS.txt` next to the artifacts. And
 
 ## Is iOS supported?
 
-Source, configuration, and build scripts exist, but the iOS target was not compiled or verified on macOS/Xcode in this development environment. See `docs/platform-support.md` and `docs/known-issues.md`.
+Source, configuration, and build scripts exist, but the iOS target was not compiled or verified on macOS/Xcode in this development environment. Android was verified on an x86_64 emulator and single-ABI `arm64-v8a`/`armeabi-v7a` debug APKs were built, but physical-device verification is still pending. See `docs/platform-support.md` and `docs/known-issues.md`.
 
 ## Where is the license?
 
