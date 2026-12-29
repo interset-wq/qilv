@@ -667,6 +667,9 @@ class _QilvElasticTabsState extends State<QilvElasticTabs>
 }
 
 /// Taobao-style rounded search bar with an embedded brand search button.
+///
+/// When [readOnly] is true the box behaves like a tappable entry point that
+/// opens a dedicated search page instead of accepting inline typing.
 class QilvTaobaoSearchBox extends StatelessWidget {
   const QilvTaobaoSearchBox({
     super.key,
@@ -676,6 +679,9 @@ class QilvTaobaoSearchBox extends StatelessWidget {
     this.onSubmitted,
     this.searching = false,
     this.searchLabel = '搜索',
+    this.readOnly = false,
+    this.onTap,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
@@ -684,8 +690,15 @@ class QilvTaobaoSearchBox extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
   final bool searching;
   final String searchLabel;
+  final bool readOnly;
+  final VoidCallback? onTap;
+  final bool autofocus;
 
   void _submit() {
+    if (readOnly) {
+      onTap?.call();
+      return;
+    }
     onSubmitted?.call(controller.text);
   }
 
@@ -693,7 +706,11 @@ class QilvTaobaoSearchBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    return Container(
+    final hintStyle = theme.textTheme.bodyMedium?.copyWith(
+      fontSize: 13.5,
+      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: .78),
+    );
+    final box = Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(26),
@@ -720,58 +737,65 @@ class QilvTaobaoSearchBox extends StatelessWidget {
           ),
           const SizedBox(width: 7),
           Expanded(
-            child: TextField(
-              controller: controller,
-              textInputAction: TextInputAction.search,
-              onChanged: onChanged,
-              onSubmitted: (_) => _submit(),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 13.5,
-                height: 1.25,
-              ),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                hintText: hintText,
-                hintMaxLines: 1,
-                hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 13.5,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(
-                    alpha: .78,
+            child: readOnly
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    child: Text(
+                      hintText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: hintStyle,
+                    ),
+                  )
+                : TextField(
+                    controller: controller,
+                    autofocus: autofocus,
+                    textInputAction: TextInputAction.search,
+                    onChanged: onChanged,
+                    onSubmitted: (_) => _submit(),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 13.5,
+                      height: 1.25,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      hintText: hintText,
+                      hintMaxLines: 1,
+                      hintStyle: hintStyle,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                    ),
                   ),
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 11),
-              ),
+          ),
+          if (!readOnly)
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) {
+                if (value.text.isEmpty) return const SizedBox.shrink();
+                return IconButton(
+                  tooltip: '清空搜索',
+                  onPressed: () {
+                    controller.clear();
+                    onChanged?.call('');
+                  },
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 30,
+                    height: 30,
+                  ),
+                  icon: Icon(
+                    Icons.cancel_rounded,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant.withValues(
+                      alpha: .65,
+                    ),
+                  ),
+                );
+              },
             ),
-          ),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (context, value, _) {
-              if (value.text.isEmpty) return const SizedBox.shrink();
-              return IconButton(
-                tooltip: '清空搜索',
-                onPressed: () {
-                  controller.clear();
-                  onChanged?.call('');
-                },
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 30,
-                  height: 30,
-                ),
-                icon: Icon(
-                  Icons.cancel_rounded,
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(
-                    alpha: .65,
-                  ),
-                ),
-              );
-            },
-          ),
           const SizedBox(width: 3),
           Material(
             color: Colors.transparent,
@@ -796,7 +820,7 @@ class QilvTaobaoSearchBox extends StatelessWidget {
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(20),
-                onTap: searching ? null : _submit,
+                onTap: searching ? null : (readOnly ? null : _submit),
                 child: SizedBox(
                   height: 38,
                   child: Padding(
@@ -825,6 +849,21 @@ class QilvTaobaoSearchBox extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (!readOnly) return box;
+    return Semantics(
+      button: true,
+      label: hintText,
+      child: ExcludeSemantics(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(26),
+            onTap: onTap,
+            child: box,
+          ),
+        ),
       ),
     );
   }

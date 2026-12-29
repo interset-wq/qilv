@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +10,7 @@ import '../../core/player_controller.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
+import 'library_search_page.dart';
 import 'track_row.dart';
 
 typedef MobileLibraryFilterCallback = void Function({
@@ -379,9 +382,17 @@ class MobileLibraryView extends StatelessWidget {
   Widget _searchField(BuildContext context) {
     return QilvTaobaoSearchBox(
       controller: search,
+      readOnly: true,
       hintText: '搜索曲名、歌手或专辑',
-      onChanged: library.setQuery,
-      onSubmitted: (value) => library.setQuery(value),
+      onTap: () {
+        FocusScope.of(context).unfocus();
+        if (library.query.isNotEmpty) {
+          unawaited(library.setQuery(''));
+        }
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const LibrarySearchPage()),
+        );
+      },
     );
   }
 

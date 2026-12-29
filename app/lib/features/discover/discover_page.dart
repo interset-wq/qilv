@@ -6,13 +6,14 @@ import '../../core/discovery_controller.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import '../../theme/qilv_art.dart';
-import '../online/online_common.dart';
+import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
 import 'discover_mobile.dart';
+import 'discover_results.dart';
+import 'discover_search_page.dart';
 import 'discover_widgets.dart';
-import 'link_search_result.dart';
 import 'online_dialogs.dart';
 import 'remote_track_sheet.dart';
 
@@ -76,6 +77,14 @@ class _DiscoverPageState extends State<DiscoverPage> {
   void _submitSearch() {
     FocusScope.of(context).unfocus();
     context.read<DiscoveryController>().search(_query.text);
+  }
+
+  void _openSearchPage() {
+    FocusScope.of(context).unfocus();
+    context.read<DiscoveryController>().resetSearch();
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const DiscoverSearchPage()));
   }
 
   Future<void> _loadHotSongs({String? source}) async {
@@ -150,63 +159,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
     }
   }
 
-  Future<void> _openRemotePlaylist(
-    RemotePlaylist playlist, {
-    bool album = false,
-  }) async {
-    final online = context.read<OnlineController>();
-    final discovery = context.read<DiscoveryController>();
-    final source = playlist.source.isNotEmpty
-        ? playlist.source
-        : (discovery.selectedSourceIds.isNotEmpty
-              ? discovery.selectedSourceIds.first
-              : (online.sources.isNotEmpty ? online.sources.first.id : ''));
-    if (source.isEmpty) return;
-    final navigator = Navigator.of(context, rootNavigator: true);
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
-    );
-    try {
-      final songs = album
-          ? await online.api.sourceAlbumSongs(
-              source,
-              playlist.id,
-              cookie: online.cookieFor(source),
-            )
-          : await online.api.sourcePlaylistSongs(
-              source,
-              playlist.id,
-              cookie: online.cookieFor(source),
-            );
-      if (!mounted) return;
-      navigator.pop();
-      if (songs.isEmpty) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(album ? '这个专辑是空的' : '这个歌单是空的')));
-        return;
-      }
-      await showRemoteCollectionSheet(
-        context,
-        title: playlist.name.isEmpty ? '远程歌单' : playlist.name,
-        sourceId: source,
-        tracks: songs,
-        playlist: playlist,
-        album: album,
-      );
-    } catch (exception) {
-      if (!mounted) return;
-      navigator.pop();
-      final message = exception is ApiException
-          ? exception.friendlyMessage
-          : '$exception';
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Consumer2<DiscoveryController, OnlineController>(
@@ -242,22 +194,30 @@ class _DiscoverPageState extends State<DiscoverPage> {
                   ),
                 ),
               SizedBox(height: compact ? 4 : 18),
-              DiscoverSearchPanel(
-                query: _query,
-                searching: discovery.searching || discovery.linkParsing,
-                onSearch: _submitSearch,
-                searchKind: discovery.searchKind,
-                onSearchKindChanged: (kind) => discovery.setSearchKind(kind),
-                recentQueries: discovery.recentQueries,
-                onPickRecent: (value) {
-                  _query.text = value;
-                  _submitSearch();
-                },
-                sources: eligibleSources,
-                selectedSourceIds: discovery.selectedSourceIds,
-                onToggleSource: discovery.toggleSource,
-                compact: compact,
-              ),
+              if (compact)
+                QilvTaobaoSearchBox(
+                  controller: _query,
+                  readOnly: true,
+                  hintText: '搜索歌曲，或粘贴分享链接',
+                  onTap: _openSearchPage,
+                )
+              else
+                DiscoverSearchPanel(
+                  query: _query,
+                  searching: discovery.searching || discovery.linkParsing,
+                  onSearch: _submitSearch,
+                  searchKind: discovery.searchKind,
+                  onSearchKindChanged: (kind) => discovery.setSearchKind(kind),
+                  recentQueries: discovery.recentQueries,
+                  onPickRecent: (value) {
+                    _query.text = value;
+                    _submitSearch();
+                  },
+                  sources: eligibleSources,
+                  selectedSourceIds: discovery.selectedSourceIds,
+                  onToggleSource: discovery.toggleSource,
+                  compact: compact,
+                ),
               const SizedBox(height: 10),
               if (!compact || !online.online.enabled)
                 DiscoverOnlineBanner(
@@ -265,7 +225,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                   onManage: () => showSourceSettingsSheet(context),
                   onEnable: () => showOnlineConsentDialog(context, online),
                 ),
-              if (discovery.error != null)
+              if (!compact && discovery.error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: QilvErrorBanner(
@@ -279,249 +239,21 @@ class _DiscoverPageState extends State<DiscoverPage> {
                   child: QilvErrorBanner(message: online.error!),
                 ),
               SizedBox(height: compact ? 12 : 16),
-              Expanded(child: _results(context, discovery, online)),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _results(
-    BuildContext context,
-    DiscoveryController discovery,
-    OnlineController online,
-  ) {
-    if (discovery.linkParsing) {
-      return const QilvLoadingView(label: '正在解析分享链接…');
-    }
-    final parsedLink = discovery.parsedLink;
-    if (parsedLink != null) {
-      return LinkSearchResult(
-        parsed: parsedLink,
-        compact: MediaQuery.sizeOf(context).width < 620,
-      );
-    }
-    if (discovery.linkError != null) {
-      return LinkSearchError(
-        message: discovery.linkError!,
-        onlineEnabled: online.online.enabled,
-        onRetry: () => discovery.search(_query.text),
-        onEnable: () => showOnlineConsentDialog(context, online),
-      );
-    }
-    final collectionMode = discovery.searchKind != SearchKind.song;
-    final hasResults = collectionMode
-        ? discovery.collectionGroups.isNotEmpty
-        : discovery.groups.isNotEmpty;
-    if (discovery.searching && !hasResults) {
-      return const QilvLoadingView(label: '正在跨源搜索…');
-    }
-    if (!hasResults) {
-      return _browseSection(context, discovery, online);
-    }
-    if (collectionMode) return _collectionResults(context, discovery);
-    final list = ListView(
-      children: [
-        QilvSectionHeading(
-          title: '为你找到的旋律',
-          meta: '${discovery.groups.length} 个来源',
-        ),
-        const SizedBox(height: 10),
-        for (final group in discovery.groups)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: _resultGroup(context, group),
-          ),
-        const SizedBox(height: 12),
-      ],
-    );
-    return _maybeAside(list);
-  }
-
-  Widget _collectionResults(
-    BuildContext context,
-    DiscoveryController discovery,
-  ) {
-    final album = discovery.searchKind == SearchKind.album;
-    final list = ListView(
-      children: [
-        QilvSectionHeading(
-          title: album ? '为你找到的专辑' : '为你找到的歌单',
-          meta: '${discovery.collectionGroups.length} 个来源',
-        ),
-        const SizedBox(height: 10),
-        for (final group in discovery.collectionGroups)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: _collectionGroup(context, group, album: album),
-          ),
-        const SizedBox(height: 12),
-      ],
-    );
-    return _maybeAside(list);
-  }
-
-  Widget _maybeAside(Widget list) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 980) return list;
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: list),
-            const SizedBox(width: 20),
-            const SizedBox(width: 245, child: DiscoverResultAside()),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _collectionGroup(
-    BuildContext context,
-    SourceCollectionResults group, {
-    required bool album,
-  }) {
-    final theme = Theme.of(context);
-    return QilvPanel(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      radius: 15,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              SourceMark(label: group.name),
-              const SizedBox(width: 9),
-              Text(
-                group.name,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  group.error.isNotEmpty
-                      ? group.error
-                      : group.skipped
-                      ? (group.skipReason.isNotEmpty
-                            ? group.skipReason
-                            : '该音源不支持此搜索类型')
-                      : '${group.playlists.length} 个${album ? '专辑' : '歌单'}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 10.5,
-                    color: group.error.isNotEmpty
-                        ? theme.colorScheme.error
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
+                child: compact
+                    ? _browseSection(context, discovery, online)
+                    : DiscoverResultsView(
+                        discovery: discovery,
+                        online: online,
+                        onRetryLink: _submitSearch,
+                        emptyBuilder: (_) =>
+                            _browseSection(context, discovery, online),
+                      ),
               ),
             ],
           ),
-          if (!group.skipped && group.error.isEmpty && group.playlists.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text('这个音源没有匹配结果', style: theme.textTheme.bodySmall),
-            ),
-          if (group.playlists.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final cols = constraints.maxWidth < 380
-                    ? 2
-                    : (constraints.maxWidth < 700 ? 3 : 4);
-                final cardWidth =
-                    (constraints.maxWidth - (cols - 1) * 10) / cols;
-                return Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final playlist in group.playlists.take(24))
-                      SizedBox(
-                        width: cardWidth,
-                        child: RemotePlaylistCard(
-                          playlist: playlist,
-                          onTap: () =>
-                              _openRemotePlaylist(playlist, album: album),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _resultGroup(BuildContext context, SourceResults group) {
-    final theme = Theme.of(context);
-    return QilvPanel(
-      padding: EdgeInsets.zero,
-      radius: 15,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(15),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(
-                children: [
-                  SourceMark(label: group.name),
-                  const SizedBox(width: 9),
-                  Text(
-                    group.name,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      group.error.isNotEmpty
-                          ? group.error
-                          : '${group.tracks.length} 首',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 10.5,
-                        color: group.error.isNotEmpty
-                            ? theme.colorScheme.error
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (group.tracks.isEmpty && group.error.isEmpty)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 14),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('这个音源没有匹配结果'),
-                ),
-              ),
-            if (group.tracks.isNotEmpty) ...[
-              const Divider(height: 1),
-              for (var i = 0; i < group.tracks.length; i++) ...[
-                if (i > 0) const Divider(height: 1),
-                RemoteTrackRow(
-                  track: group.tracks[i],
-                  onTap: () => showRemoteTrackSheet(context, group.tracks[i]),
-                ),
-              ],
-            ],
-          ],
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -549,7 +281,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         recommendedLoading: _loadingRecommended,
         recommendedError: _recommendedError,
         onRefreshHot: _loadHotSongs,
-        onOpenPlaylist: (playlist) => _openRemotePlaylist(playlist),
+        onOpenPlaylist: (playlist) => openRemotePlaylist(context, playlist),
       );
     }
     return ListView(
@@ -915,7 +647,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
             width: 150,
             child: RemotePlaylistCard(
               playlist: items[index],
-              onTap: () => _openRemotePlaylist(items[index]),
+              onTap: () => openRemotePlaylist(context, items[index]),
             ),
           ),
         ),
@@ -936,7 +668,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 width: cardWidth,
                 child: RemotePlaylistCard(
                   playlist: item,
-                  onTap: () => _openRemotePlaylist(item),
+                  onTap: () => openRemotePlaylist(context, item),
                 ),
               ),
           ],

@@ -207,6 +207,21 @@ class DiscoveryController extends ChangeNotifier {
     }
   }
 
+  /// Clears previous search state so a freshly opened search page starts on
+  /// recent searches instead of stale results.
+  void resetSearch() {
+    _linkGeneration++;
+    groups = const [];
+    collectionGroups = const [];
+    lastQuery = '';
+    parsedLink = null;
+    linkError = null;
+    linkParsing = false;
+    searching = false;
+    error = null;
+    notifyListeners();
+  }
+
   Future<void> _parseLink(String link) async {
     final generation = ++_linkGeneration;
     groups = const [];

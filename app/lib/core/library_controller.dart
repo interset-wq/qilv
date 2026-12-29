@@ -21,6 +21,8 @@ class LibraryController extends ChangeNotifier {
   bool loading = false;
   bool scanning = false;
   bool _defaultScanStarted = false;
+  bool querying = false;
+  final List<String> recentQueries = <String>[];
 
   Future<void> load() async {
     loading = true;
@@ -73,13 +75,29 @@ class LibraryController extends ChangeNotifier {
 
   Future<void> setQuery(String value) async {
     query = value;
+    querying = true;
+    notifyListeners();
     try {
       tracks = await _api.tracks(query: value);
       error = null;
     } on ApiException catch (exception) {
       error = exception.message;
+    } finally {
+      querying = false;
+      notifyListeners();
     }
-    notifyListeners();
+  }
+
+  Future<void> submitQuery(String value) async {
+    final trimmed = value.trim();
+    if (trimmed.isNotEmpty) {
+      recentQueries.remove(trimmed);
+      recentQueries.insert(0, trimmed);
+      if (recentQueries.length > 10) {
+        recentQueries.removeRange(10, recentQueries.length);
+      }
+    }
+    await setQuery(value);
   }
 
   Future<int> scan(String path) async {
