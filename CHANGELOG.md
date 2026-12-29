@@ -2,6 +2,15 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## v3.0.0 - Daily-driver polish and cross-platform GA
+
+- Stable release of the daily-driver polish line: refined loading/empty/error states, accessibility labels, desktop keyboard shortcuts (Space, Ctrl+1~4, Ctrl+Left/Right, media keys), and responsive layouts across Library, Discover, Player/Queue, Toolbox, and Assistant.
+- Windows portable release now bundles `qilv-core.exe` and starts it automatically with a per-install token stored in Windows secure storage; exiting the app stops the core. The portable zip was smoke-tested from extraction through core startup, health authentication, and clean shutdown.
+- Expanded performance budgets to 10,000 tracks (`import`, `query`, `favorites`, `duplicates`, `export`, `restore` all well under the 20-second budget) and added v1 legacy-schema migration plus v1/v2 backup round-trip and v2 reopen tests.
+- Verified single-ABI `arm64-v8a` and `armeabi-v7a` debug APK builds locally (only target-ABI native libraries packaged) and the Android release fail-closed signing guard; Android emulator smoke confirmed core startup and the refined Library, Discover, and Assistant UI states. Physical Android hardware and macOS/Xcode remain unverified limitations.
+- Fixed the GitHub Actions release checksum step so `SHA256SUMS.txt` excludes itself and matches local `scripts/release.ps1` output; release assets and checksums were verified from the published release candidate.
+- Finalized README (zh/en), FAQ, platform support matrix, known issues, provider capability matrix, privacy/security/license review, release process, performance budgets, and roadmap.
+
 ## v3.0.0-rc.1 - Daily-driver polish and cross-platform GA candidate
 
 - Refined UI states across Library, Discover, Toolbox, and Assistant: shared loading/empty/error views with screen-reader announcements, retry actions, clearer Chinese labels, search/favorites/playlist empty states, and responsive cache/queue layout adjustments.

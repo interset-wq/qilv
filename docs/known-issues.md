@@ -1,4 +1,4 @@
-# Known Issues and Limitations (v3.0.0-rc.1)
+# Known Issues and Limitations (v3.0.0)
 
 - **iOS build not verified**: The iOS target, `QilvCore.xcframework` build script, document-picker import, and `Info.plist` background audio configuration are implemented in source, but the target was not compiled or run on macOS/Xcode in this environment. macOS/Linux desktop targets are also unverified.
 - **Android physical devices not verified**: Verification used an Android 16 x86_64 emulator and local single-ABI debug builds for `arm64-v8a` and `armeabi-v7a`. `arm64-v8a`/`armeabi-v7a` were built through the same single-ABI pipeline (APK contains only the target ABI libraries) but were not run on physical hardware. Release APKs are built/signed by the GitHub Actions release workflow using repository secrets.

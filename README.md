@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-`v3.0.0-rc.1` 已整合 Windows 桌面端与 Android 客户端：本地曲库索引、搜索与播放、播放队列/随机/循环、后台媒体会话与锁屏控制、收藏和歌单、音乐工具箱（库内元数据、歌词、JSON 备份、M3U 导出、重复候选、缓存与在线下载管理）、兼容 OpenAI API 的流式 AI 助手（含只读工具与需确认的写工具）、以及按音源能力与授权门控的在线搜索/播放/歌词/下载。Windows 便携版内置 `qilv-core.exe` 并自动以每台设备独立令牌启动；Android 在 x86_64 模拟器上验证了 Go 核心启动、SAF 曲库扫描、缓存播放、元数据编辑、后台播放与在线交互，并已在本地构建出 `arm64-v8a`/`armeabi-v7a` 单 ABI APK（未在实体设备运行）；iOS 仅完成源码与构建脚本，尚未在 macOS/Xcode 编译验证。平台支持详情见 [`docs/platform-support.md`](docs/platform-support.md)。
+`v3.0.0` 已整合 Windows 桌面端与 Android 客户端：本地曲库索引、搜索与播放、播放队列/随机/循环、后台媒体会话与锁屏控制、收藏和歌单、音乐工具箱（库内元数据、歌词、JSON 备份、M3U 导出、重复候选、缓存与在线下载管理）、兼容 OpenAI API 的流式 AI 助手（含只读工具与需确认的写工具）、以及按音源能力与授权门控的在线搜索/播放/歌词/下载。Windows 便携版内置 `qilv-core.exe` 并自动以每台设备独立令牌启动；Android 在 x86_64 模拟器上验证了 Go 核心启动、SAF 曲库扫描、缓存播放、元数据编辑、后台播放与在线交互，并已在本地构建出 `arm64-v8a`/`armeabi-v7a` 单 ABI APK（未在实体设备运行）；iOS 仅完成源码与构建脚本，尚未在 macOS/Xcode 编译验证。平台支持详情见 [`docs/platform-support.md`](docs/platform-support.md)。
 
 ## 技术栈
 

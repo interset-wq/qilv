@@ -1,6 +1,6 @@
 # Platform Support Matrix
 
-Last verified on 2026-12-29 on the Windows 11 development host (Flutter 3.50.2 / Go 1.26.5), with an Android 16 x86_64 emulator (`Medium_Tablet`, API 36) for earlier smoke runs. Windows portable release smoke test and single-ABI Android debug builds were re-checked for `v3.0.0-rc.1`.
+Last verified on 2026-12-29 on the Windows 11 development host (Flutter 3.50.2 / Go 1.26.5), with an Android 16 x86_64 emulator (`Medium_Tablet`, API 36). For `v3.0.0` (and the `v3.0.0-rc.1` candidate), the Windows portable release was smoke-tested locally, single-ABI `arm64-v8a`/`armeabi-v7a` debug APKs were built locally, `v3.0.0-rc.1` assets were published and checksum-verified by the release workflow, and the x86_64 debug APK was smoke-tested on the Android emulator (core startup plus Library, Discover, and Assistant pages).
 
 | Capability | Windows | Android | iOS | macOS / Linux |
 | --- | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Last verified on 2026-12-29 on the Windows 11 development host (Flutter 3.50.2 /
 | AI assistant (streaming, opt-in library context, tools) | Verified with mocked provider tests and UI | UI present on emulator; live provider not exercised | Shared code, not compiled | Not verified |
 | Online search | Verified against live providers (partial results/errors shown truthfully) | Verified on emulator (`kuwo` returned results; `netease` 403 and others 0 shown as errors/empty) | Shared code, not compiled | Not verified |
 | Online playback / lyrics / downloads | Endpoint + download manager verified with mock providers and local HTTP server | Consent, source capability/cookie sheet, quality probing, and track action sheet verified on emulator | Shared code, not compiled | Not verified |
-| Portable / release package | `qilv-<version>-windows-x64-portable.zip` built with `scripts/release.ps1`, includes `qilv-core.exe`; extracted zip smoke-tested (auto-start core, token-protected health check, clean exit) | Single-ABI debug APKs for `arm64-v8a` and `armeabi-v7a` built locally; release APKs signed and verified in the GitHub Actions release workflow using repository secrets | `scripts/release-ios.sh` provided but unverified (no macOS/Xcode) | Not configured |
+| Portable / release package | `qilv-<version>-windows-x64-portable.zip` built with `scripts/release.ps1`, includes `qilv-core.exe`; extracted zip smoke-tested (auto-start core, token-protected health check, clean exit); `v3.0.0-rc.1` release asset checksum-verified | Single-ABI debug APKs for `arm64-v8a` and `armeabi-v7a` built locally; release APKs signed and verified in the GitHub Actions release workflow using repository secrets (`v3.0.0-rc.1` published) | `scripts/release-ios.sh` provided but unverified (no macOS/Xcode) | Not configured |
 | Physical device verification | N/A | Not performed (no physical device available); `arm64-v8a`/`armeabi-v7a` hardware runs remain unverified | Not performed | N/A |
 
 ## Notes
