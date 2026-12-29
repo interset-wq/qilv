@@ -9,6 +9,7 @@ import '../../core/android_library_bridge.dart';
 import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
+import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'downloads_card.dart';
 
@@ -183,29 +184,36 @@ class _ToolboxPageState extends State<ToolboxPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final padding = MediaQuery.sizeOf(context).width > 900 ? 36.0 : 20.0;
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < 620;
+    final padding = width > 900 ? 36.0 : (compact ? 16.0 : 24.0);
     final isAndroid = const AndroidLibraryBridge().isAndroid;
     final playlists = context.select<LibraryController, List<PlaylistInfo>>(
       (library) => library.playlists,
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(padding, 28, padding, 14),
+      padding: EdgeInsets.fromLTRB(padding, compact ? 18 : 26, padding, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('音乐工具箱', style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 6),
-          Text(
-            '先识别问题，再决定怎么处理；工具不会在未确认时删除或覆盖文件。',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          QilvPageHeader(
+            eyebrow: '让整理变得安心',
+            title: '音乐工具箱',
+            subtitle: '先看清楚，再决定怎么处理。栖律不会未经确认删除或覆盖你的音乐文件。',
+            trailing: OutlinedButton.icon(
+              onPressed: () {
+                _reload();
+                _refreshCache();
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('重新检查'),
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
           if (isAndroid) ...[_cacheCard(context), const SizedBox(height: 14)],
           Expanded(
             child: ListView(
+              padding: EdgeInsets.zero,
               children: [
                 const DownloadsCard(),
                 const SizedBox(height: 16),
@@ -246,7 +254,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
                     return Column(
                       children: [
                         for (var index = 0; index < groups.length; index++) ...[
-                          _duplicateGroup(context, index + 1, groups[index]),
+                          _duplicateGroup(context, groups[index]),
                           const SizedBox(height: 12),
                         ],
                       ],
@@ -280,7 +288,10 @@ class _ToolboxPageState extends State<ToolboxPage> {
                     color: theme.colorScheme.secondaryContainer,
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: const Icon(Icons.inventory_2_outlined),
+                  child: Icon(
+                    Icons.inventory_2_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -342,7 +353,10 @@ class _ToolboxPageState extends State<ToolboxPage> {
                     color: theme.colorScheme.secondaryContainer,
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: const Icon(Icons.playlist_play_rounded),
+                  child: Icon(
+                    Icons.playlist_play_rounded,
+                    color: theme.colorScheme.primary,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -433,7 +447,10 @@ class _ToolboxPageState extends State<ToolboxPage> {
                         color: theme.colorScheme.secondaryContainer,
                         borderRadius: BorderRadius.circular(13),
                       ),
-                      child: const Icon(Icons.sd_storage_outlined),
+                      child: Icon(
+                        Icons.sd_storage_outlined,
+                        color: theme.colorScheme.primary,
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -492,20 +509,41 @@ class _ToolboxPageState extends State<ToolboxPage> {
                 color: theme.colorScheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(Icons.copy_all_rounded),
+              child: Icon(
+                Icons.copy_all_rounded,
+                color: theme.colorScheme.primary,
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('检查重复曲目', style: theme.textTheme.titleMedium),
+                  Text('疑似重复曲目', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 4),
                   Text(
                     '按文件大小、标题和歌手分组，只提供候选列表，不会自动删除文件。',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.shield_outlined,
+                        size: 13,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        '只标记候选，不会自动删除',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -521,41 +559,63 @@ class _ToolboxPageState extends State<ToolboxPage> {
     );
   }
 
-  Widget _duplicateGroup(
-    BuildContext context,
-    int number,
-    List<LocalTrack> tracks,
-  ) {
+  Widget _duplicateGroup(BuildContext context, List<LocalTrack> tracks) {
     final theme = Theme.of(context);
+    final artist = tracks.first.artist.trim();
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '候选 $number · ${tracks.first.title}',
-              style: theme.textTheme.titleSmall,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '《${tracks.first.title}》${artist.isEmpty ? '' : ' · $artist'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '相似候选 · ${tracks.length} 个文件',
+                  style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             for (final track in tracks)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
+                padding: const EdgeInsets.symmetric(vertical: 7),
                 child: Row(
                   children: [
-                    const Icon(Icons.audio_file_outlined, size: 17),
+                    Icon(
+                      Icons.insert_drive_file_outlined,
+                      size: 15,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
                         track.path,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 11,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Text(track.sizeLabel, style: theme.textTheme.labelSmall),
+                    Text(
+                      track.sizeLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
+                    ),
                   ],
                 ),
               ),

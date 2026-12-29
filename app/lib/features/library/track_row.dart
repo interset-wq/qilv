@@ -5,126 +5,191 @@ import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/qilv_art.dart';
 import 'synced_lyrics.dart';
 
 class TrackRow extends StatelessWidget {
-  const TrackRow({required this.track, required this.queue, super.key});
+  const TrackRow({
+    required this.track,
+    required this.queue,
+    this.index,
+    super.key,
+  });
 
   final LocalTrack track;
   final List<LocalTrack> queue;
+  final int? index;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final player = context.read<PlayerController>();
     final library = context.read<LibraryController>();
-    return InkWell(
-      onTap: () => player.playTrack(track, from: queue),
-      onDoubleTap: () => player.playTrack(track, from: queue),
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 40,
-              height: 40,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: QilvColors.jade.withValues(alpha: .13),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(
-                  Icons.graphic_eq_rounded,
-                  color: QilvColors.jade.withValues(alpha: .9),
-                  size: 19,
-                ),
-              ),
-            ),
-            const SizedBox(width: 13),
-            IconButton(
-              tooltip: '播放 ${track.title}',
-              onPressed: () => player.playTrack(track, from: queue),
-              icon: const Icon(Icons.play_arrow_rounded),
-              visualDensity: VisualDensity.compact,
-            ),
-            const SizedBox(width: 3),
-            Expanded(
-              flex: 5,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 560;
+        final showAlbum = constraints.maxWidth >= 620;
+        return Selector<PlayerController, bool>(
+          selector: (_, value) => value.current?.path == track.path,
+          builder: (context, isCurrent, _) {
+            final theme = Theme.of(context);
+            return Material(
+              color: isCurrent
+                  ? theme.colorScheme.primaryContainer.withValues(alpha: .55)
+                  : Colors.transparent,
+              child: InkWell(
+                onTap: () => player.playTrack(track, from: queue),
+                onDoubleTap: () => player.playTrack(track, from: queue),
+                child: SizedBox(
+                  height: compact ? 72 : 61,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 13),
+                    child: Row(
+                      children: [
+                        if (!compact) ...[
+                          SizedBox(
+                            width: 26,
+                            child: Center(
+                              child: isCurrent
+                                  ? Icon(
+                                      Icons.graphic_eq_rounded,
+                                      size: 17,
+                                      color: theme.colorScheme.primary,
+                                    )
+                                  : Text(
+                                      index == null
+                                          ? '—'
+                                          : index!.toString().padLeft(2, '0'),
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontSize: 11,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        QilvCoverTile(
+                          seed: track.path.isNotEmpty
+                              ? track.path
+                              : track.title,
+                          size: compact ? 48 : 36,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                track.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontSize: compact ? 14 : 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isCurrent
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.onSurface,
+                                ),
+                              ),
+                              SizedBox(height: compact ? 5 : 4),
+                              Text(
+                                track.subtitle.isEmpty
+                                    ? track.filename
+                                    : track.subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: compact ? 12 : 11,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (showAlbum)
+                          Expanded(
+                            flex: 3,
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 12),
+                              child: Text(
+                                track.album.isEmpty ? '—' : track.album,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: compact ? 32 : 42,
+                          child: Text(
+                            track.durationLabel,
+                            textAlign: TextAlign.right,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: compact ? 10 : 11,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: track.favorite ? '取消收藏' : '加入收藏',
+                          onPressed: () => library.toggleFavorite(track),
+                          icon: Icon(
+                            track.favorite
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            size: 19,
+                            color: track.favorite
+                                ? const Color(0xFFD27D79)
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          constraints: BoxConstraints.tightFor(
+                            width: compact ? 38 : 34,
+                            height: compact ? 38 : 34,
+                          ),
+                        ),
+                        SizedBox(
+                          width: compact ? 36 : 34,
+                          height: 36,
+                          child: PopupMenuButton<int>(
+                            tooltip: '更多操作',
+                            padding: EdgeInsets.zero,
+                            iconSize: 20,
+                            position: PopupMenuPosition.under,
+                            onSelected: (value) async {
+                              if (value == 2) {
+                                _choosePlaylist(context, track);
+                              } else if (value == 3) {
+                                _editMetadata(context, track, library);
+                              } else if (value == 4) {
+                                _showLyrics(context, track);
+                              }
+                            },
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(value: 2, child: Text('加入歌单')),
+                              PopupMenuItem(value: 3, child: Text('编辑曲目信息')),
+                              PopupMenuItem(value: 4, child: Text('查看歌词')),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    track.subtitle.isEmpty ? track.filename : track.subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (MediaQuery.sizeOf(context).width > 650) ...[
-              SizedBox(
-                width: 70,
-                child: Text(
-                  track.format.toUpperCase(),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    letterSpacing: .08,
-                  ),
                 ),
               ),
-              SizedBox(
-                width: 76,
-                child: Text(
-                  track.sizeLabel,
-                  textAlign: TextAlign.right,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-            PopupMenuButton<int>(
-              tooltip: '更多操作',
-              icon: const Icon(Icons.more_horiz_rounded),
-              onSelected: (value) async {
-                if (value == 1) {
-                  await library.toggleFavorite(track);
-                } else if (value == 2) {
-                  _choosePlaylist(context, track);
-                } else if (value == 3) {
-                  _editMetadata(context, track, library);
-                } else if (value == 4) {
-                  _showLyrics(context, track);
-                }
-              },
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: 1,
-                  child: Text(track.favorite ? '取消收藏' : '加入收藏'),
-                ),
-                const PopupMenuItem(value: 2, child: Text('加入歌单')),
-                const PopupMenuItem(value: 3, child: Text('编辑曲目信息')),
-                const PopupMenuItem(value: 4, child: Text('查看歌词')),
-              ],
-            ),
-          ],
-        ),
-      ),
+            );
+          },
+        );
+      },
     );
   }
 

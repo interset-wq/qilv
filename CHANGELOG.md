@@ -2,6 +2,11 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
+## Unreleased
+
+- Aligned the Flutter UI with `docs/ui-design.html`: refreshed light/dark design tokens (canvas, bordered cards, jade accents, buttons, inputs, navigation), sidebar playlist shortcuts with the local-first note, library welcome + vinyl feature strip + stat tiles + track table with gradient covers and direct favorite toggle, redesigned player bar and queue sheet, Discover search panel/source pills/result cards/playlist grid, toolbox safety cards, and a side-by-side assistant chat/settings layout with message faces and a compact composer.
+- Added shared design-system widgets (`GrooveArt`, `QilvCoverTile`, `QilvPageHeader`, `QilvSectionHeading`, `QilvNoteCard`, `QilvSourcePill`) and widget/theme tests; converted the library page to a sliver layout so large libraries scroll smoothly.
+
 ## v3.0.0 - Daily-driver polish and cross-platform GA
 
 - Stable release of the daily-driver polish line: refined loading/empty/error states, accessibility labels, desktop keyboard shortcuts (Space, Ctrl+1~4, Ctrl+Left/Right, media keys), and responsive layouts across Library, Discover, Player/Queue, Toolbox, and Assistant.

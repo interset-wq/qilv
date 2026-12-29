@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/assistant_controller.dart';
 import '../../core/models.dart';
-import '../../theme/app_theme.dart';
 import 'safe_markdown.dart';
 
 class AssistantPage extends StatefulWidget {
@@ -20,8 +19,18 @@ class _AssistantPageState extends State<AssistantPage> {
   final _message = TextEditingController();
   final _scroll = ScrollController();
   bool _settingsVisible = true;
+  bool _settingsInitialized = false;
   bool _secretVisible = false;
   bool _synced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_settingsInitialized) {
+      _settingsInitialized = true;
+      _settingsVisible = MediaQuery.sizeOf(context).width >= 1200;
+    }
+  }
 
   @override
   void dispose() {
@@ -44,29 +53,55 @@ class _AssistantPageState extends State<AssistantPage> {
           _model.text = assistant.model;
           _apiKey.text = assistant.apiKey;
         }
+        final width = MediaQuery.sizeOf(context).width;
+        final compact = width < 620;
+        final horizontal = width > 900 ? 36.0 : (compact ? 16.0 : 24.0);
+        final wide = width >= 1200;
+        final chat = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _header(context, assistant),
+            if (assistant.error != null)
+              _error(context, assistant, assistant.error!),
+            const SizedBox(height: 8),
+            Expanded(child: _conversation(context, assistant)),
+            if (assistant.pendingConfirmation != null)
+              _confirmationCard(context, assistant),
+            if (assistant.activityLabel != null)
+              _activity(context, assistant.activityLabel!),
+            _composer(context, assistant),
+          ],
+        );
         return Padding(
           padding: EdgeInsets.fromLTRB(
-            MediaQuery.sizeOf(context).width > 900 ? 36 : 16,
-            18,
-            MediaQuery.sizeOf(context).width > 900 ? 36 : 16,
+            horizontal,
+            compact ? 18 : 26,
+            horizontal,
             8,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _header(context, assistant),
-              if (_settingsVisible) _settings(context, assistant),
-              if (assistant.error != null)
-                _error(context, assistant, assistant.error!),
-              const SizedBox(height: 8),
-              Expanded(child: _conversation(context, assistant)),
-              if (assistant.pendingConfirmation != null)
-                _confirmationCard(context, assistant),
-              if (assistant.activityLabel != null)
-                _activity(context, assistant.activityLabel!),
-              _composer(context, assistant),
-            ],
-          ),
+          child: wide
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: chat),
+                    if (_settingsVisible) ...[
+                      const SizedBox(width: 19),
+                      SizedBox(
+                        width: 300,
+                        child: SingleChildScrollView(
+                          child: _settings(context, assistant, sidePanel: true),
+                        ),
+                      ),
+                    ],
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_settingsVisible) _settings(context, assistant),
+                    Expanded(child: chat),
+                  ],
+                ),
         );
       },
     );
@@ -83,19 +118,29 @@ class _AssistantPageState extends State<AssistantPage> {
             height: 42,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: QilvColors.jade.withValues(alpha: .14),
+              color: theme.colorScheme.primaryContainer,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: const Icon(Icons.forum_outlined, color: QilvColors.jade),
+            child: Icon(
+              Icons.auto_awesome_rounded,
+              size: 20,
+              color: theme.colorScheme.primary,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('栖律助手', style: theme.textTheme.titleLarge),
                 Text(
-                  '围绕你的本地曲库聊音乐',
+                  '栖律助手',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '连接你配置的 OpenAI 兼容服务',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -122,179 +167,196 @@ class _AssistantPageState extends State<AssistantPage> {
     );
   }
 
-  Widget _settings(BuildContext context, AssistantController assistant) {
+  Widget _settings(
+    BuildContext context,
+    AssistantController assistant, {
+    bool sidePanel = false,
+  }) {
     final theme = Theme.of(context);
     final maxHeight = MediaQuery.sizeOf(context).height * .46;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: Card(
-        margin: const EdgeInsets.only(bottom: 8),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final narrow = constraints.maxWidth < 520;
-                  final baseUrlField = TextField(
-                    controller: _baseUrl,
-                    keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(
-                      labelText: '兼容 OpenAI 的 API 地址',
-                      hintText: 'https://api.openai.com/v1',
-                      isDense: true,
-                    ),
-                  );
-                  final modelField = TextField(
-                    controller: _model,
-                    decoration: const InputDecoration(
-                      labelText: '模型',
-                      hintText: '模型名称',
-                      isDense: true,
-                    ),
-                  );
-                  if (narrow) {
-                    return Column(
-                      children: [
-                        baseUrlField,
-                        const SizedBox(height: 8),
-                        modelField,
-                      ],
-                    );
-                  }
-                  return Row(
+    final card = Card(
+      margin: sidePanel ? EdgeInsets.zero : const EdgeInsets.only(bottom: 8),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(sidePanel ? 18 : 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 520;
+                final baseUrlField = TextField(
+                  controller: _baseUrl,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: '兼容 OpenAI 的 API 地址',
+                    hintText: 'https://api.openai.com/v1',
+                    isDense: true,
+                  ),
+                );
+                final modelField = TextField(
+                  controller: _model,
+                  decoration: const InputDecoration(
+                    labelText: '模型',
+                    hintText: '模型名称',
+                    isDense: true,
+                  ),
+                );
+                if (narrow) {
+                  return Column(
                     children: [
-                      Expanded(flex: 2, child: baseUrlField),
-                      const SizedBox(width: 10),
-                      Expanded(child: modelField),
+                      baseUrlField,
+                      const SizedBox(height: 8),
+                      modelField,
                     ],
                   );
-                },
-              ),
-              const SizedBox(height: 10),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final narrow = constraints.maxWidth < 520;
-                  final keyField = TextField(
-                    controller: _apiKey,
-                    obscureText: !_secretVisible,
-                    decoration: InputDecoration(
-                      labelText: 'API Key（加密保存在设备）',
-                      isDense: true,
-                      suffixIcon: IconButton(
-                        tooltip: _secretVisible ? '隐藏密钥' : '显示密钥',
-                        onPressed: () =>
-                            setState(() => _secretVisible = !_secretVisible),
-                        icon: Icon(
-                          _secretVisible
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                        ),
+                }
+                return Row(
+                  children: [
+                    Expanded(flex: 2, child: baseUrlField),
+                    const SizedBox(width: 10),
+                    Expanded(child: modelField),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 520;
+                final keyField = TextField(
+                  controller: _apiKey,
+                  obscureText: !_secretVisible,
+                  decoration: InputDecoration(
+                    labelText: 'API Key（加密保存在设备）',
+                    isDense: true,
+                    suffixIcon: IconButton(
+                      tooltip: _secretVisible ? '隐藏密钥' : '显示密钥',
+                      onPressed: () =>
+                          setState(() => _secretVisible = !_secretVisible),
+                      icon: Icon(
+                        _secretVisible
+                            ? Icons.visibility_off
+                            : Icons.visibility,
                       ),
                     ),
+                  ),
+                );
+                final actions = Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton(
+                      onPressed: assistant.testing
+                          ? null
+                          : () => _testConnection(context, assistant),
+                      child: assistant.testing
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('测试连接'),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () => _saveSettings(context, assistant),
+                      child: const Text('保存'),
+                    ),
+                  ],
+                );
+                if (narrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [keyField, const SizedBox(height: 8), actions],
                   );
-                  final actions = Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      OutlinedButton(
-                        onPressed: assistant.testing
-                            ? null
-                            : () => _testConnection(context, assistant),
-                        child: assistant.testing
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text('测试连接'),
-                      ),
-                      FilledButton.tonal(
-                        onPressed: () => _saveSettings(context, assistant),
-                        child: const Text('保存'),
-                      ),
-                    ],
-                  );
-                  if (narrow) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [keyField, const SizedBox(height: 8), actions],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(child: keyField),
-                      const SizedBox(width: 10),
-                      actions,
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '密钥由系统安全存储保管；发送消息时只转发给你配置的模型服务。'
-                '工具结果不会包含文件路径，写入工具需要逐次确认。'
-                '桌面端快捷键：空格播放/暂停，Ctrl+1~4 切换页面，Ctrl+←/→ 快退/快进 5 秒。',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                }
+                return Row(
+                  children: [
+                    Expanded(child: keyField),
+                    const SizedBox(width: 10),
+                    actions,
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.shield_outlined,
+                  size: 14,
+                  color: theme.colorScheme.primary,
                 ),
-              ),
-              if (assistant.testStatus != null) ...[
-                const SizedBox(height: 6),
-                Semantics(
-                  liveRegion: true,
+                const SizedBox(width: 7),
+                Expanded(
                   child: Text(
-                    assistant.testStatus!,
+                    '密钥由系统安全存储保管；发送消息时只转发给你配置的模型服务。'
+                    '工具结果不会包含文件路径，写入工具需要逐次确认。'
+                    '桌面端快捷键：空格播放/暂停，Ctrl+1~4 切换页面，Ctrl+←/→ 快退/快进 5 秒。',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.green.shade700,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
               ],
-              const SizedBox(height: 4),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text('发送曲库元数据作为上下文'),
-                subtitle: const Text('只发送曲名、歌手、专辑，不发送文件路径；默认关闭。'),
-                value: assistant.includeLibrary,
-                onChanged: assistant.setIncludeLibrary,
-              ),
-              const Divider(height: 20),
-              Text('工具权限', style: theme.textTheme.titleSmall),
-              const SizedBox(height: 2),
-              Text(
-                '默认只启用本地只读工具。在线工具需要先开启在线功能；'
-                '写入工具默认关闭，开启后每次执行仍需按钮确认并写入审计日志。',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+            ),
+            if (assistant.testStatus != null) ...[
+              const SizedBox(height: 6),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  assistant.testStatus!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.green.shade700,
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
-              _toolGroup(context, assistant, 'local', '本地只读工具'),
-              _toolGroup(context, assistant, 'online', '在线只读工具'),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text('允许写入工具（默认关闭）'),
-                subtitle: const Text('即使开启，每次写入也必须在对话中手动确认。'),
-                value: assistant.enableWrites,
-                onChanged: assistant.setEnableWrites,
-              ),
-              _toolGroup(
-                context,
-                assistant,
-                'write',
-                '写入工具',
-                enabled: assistant.enableWrites,
-              ),
             ],
-          ),
+            const SizedBox(height: 4),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('发送曲库元数据作为上下文'),
+              subtitle: const Text('只发送曲名、歌手、专辑，不发送文件路径；默认关闭。'),
+              value: assistant.includeLibrary,
+              onChanged: assistant.setIncludeLibrary,
+            ),
+            const Divider(height: 20),
+            Text('工具权限', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 2),
+            Text(
+              '默认只启用本地只读工具。在线工具需要先开启在线功能；'
+              '写入工具默认关闭，开启后每次执行仍需按钮确认并写入审计日志。',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            _toolGroup(context, assistant, 'local', '本地只读工具'),
+            _toolGroup(context, assistant, 'online', '在线只读工具'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('允许写入工具（默认关闭）'),
+              subtitle: const Text('即使开启，每次写入也必须在对话中手动确认。'),
+              value: assistant.enableWrites,
+              onChanged: assistant.setEnableWrites,
+            ),
+            _toolGroup(
+              context,
+              assistant,
+              'write',
+              '写入工具',
+              enabled: assistant.enableWrites,
+            ),
+          ],
         ),
       ),
+    );
+    if (sidePanel) return card;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: card,
     );
   }
 
@@ -335,70 +397,98 @@ class _AssistantPageState extends State<AssistantPage> {
   }
 
   Widget _conversation(BuildContext context, AssistantController assistant) {
+    final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 620;
+    final Widget content;
     if (assistant.messages.isEmpty) {
-      return Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const ExcludeSemantics(
-                child: Icon(
-                  Icons.headphones_rounded,
-                  size: 38,
-                  color: QilvColors.jade,
-                ),
-              ),
-              const SizedBox(height: 13),
-              Text('从一首歌开始', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 7),
-              Text(
-                '可以聊聊曲库里的音乐，也可以让助手检索曲库、检查歌单与重复曲目。',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final prompt in const [
-                    '我的曲库里有什么？',
-                    '帮我找找重复曲目',
-                    '推荐一首适合夜晚听的歌',
-                  ])
-                    ActionChip(
-                      label: Text(prompt),
-                      onPressed: () {
-                        _message.text = prompt;
-                        _send(context, assistant);
-                      },
+      content = Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(compact ? 16 : 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ExcludeSemantics(
+                  child: Container(
+                    width: 46,
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                ],
-              ),
-            ],
+                    child: Icon(
+                      Icons.headphones_rounded,
+                      size: 24,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text('从一首歌开始', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 7),
+                Text(
+                  '可以聊聊曲库里的音乐，也可以让助手检索曲库、检查歌单与重复曲目。',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 12.5,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final prompt in const [
+                      '我的曲库里有什么？',
+                      '帮我找找重复曲目',
+                      '推荐一首适合夜晚听的歌',
+                    ])
+                      ActionChip(
+                        label: Text(prompt),
+                        onPressed: () {
+                          _message.text = prompt;
+                          _send(context, assistant);
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       );
+    } else {
+      content = ListView.builder(
+        controller: _scroll,
+        padding: EdgeInsets.fromLTRB(compact ? 0 : 14, 14, compact ? 0 : 14, 8),
+        itemCount: assistant.messages.length,
+        itemBuilder: (context, index) {
+          final message = assistant.messages[index];
+          if (assistant.sending &&
+              index == assistant.messages.length - 1 &&
+              message.role == 'assistant' &&
+              message.content.isEmpty) {
+            return const _MessageBubble(
+              message: AssistantMessage(role: 'assistant', content: '正在整理思路…'),
+            );
+          }
+          return _MessageBubble(message: message);
+        },
+      );
     }
-    return ListView.builder(
-      controller: _scroll,
-      itemCount: assistant.messages.length,
-      itemBuilder: (context, index) {
-        final message = assistant.messages[index];
-        if (assistant.sending &&
-            index == assistant.messages.length - 1 &&
-            message.role == 'assistant' &&
-            message.content.isEmpty) {
-          return const _MessageBubble(
-            message: AssistantMessage(role: 'assistant', content: '正在整理思路…'),
-          );
-        }
-        return _MessageBubble(message: message);
-      },
+    if (compact) return content;
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: content,
     );
   }
 
@@ -505,41 +595,70 @@ class _AssistantPageState extends State<AssistantPage> {
   }
 
   Widget _composer(BuildContext context, AssistantController assistant) {
+    final theme = Theme.of(context);
     final blocked = assistant.pendingConfirmation != null;
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _message,
-              minLines: 1,
-              maxLines: 4,
-              enabled: !blocked,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _send(context, assistant),
-              decoration: InputDecoration(
-                hintText: blocked ? '请先确认或取消待处理的写入操作' : '问问栖律……',
-                prefixIcon: const Icon(Icons.chat_bubble_outline_rounded),
+      child: Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: theme.dividerColor),
+        ),
+        padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _message,
+                minLines: 1,
+                maxLines: 4,
+                enabled: !blocked,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _send(context, assistant),
+                style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
+                decoration: InputDecoration(
+                  hintText: blocked ? '请先确认或取消待处理的写入操作' : '说说你现在想听什么…',
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  filled: false,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 9),
-          IconButton.filled(
-            tooltip: assistant.sending ? '停止生成' : '发送',
-            onPressed: blocked
-                ? null
-                : assistant.sending
-                ? assistant.stop
-                : () => _send(context, assistant),
-            icon: Icon(
-              assistant.sending
-                  ? Icons.stop_rounded
-                  : Icons.arrow_upward_rounded,
+            const SizedBox(width: 6),
+            IconButton.filled(
+              tooltip: assistant.sending ? '停止生成' : '发送',
+              onPressed: blocked
+                  ? null
+                  : assistant.sending
+                  ? assistant.stop
+                  : () => _send(context, assistant),
+              style: IconButton.styleFrom(
+                backgroundColor: theme.colorScheme.secondary,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: theme.dividerColor,
+                disabledForegroundColor: theme.colorScheme.onSurfaceVariant,
+                fixedSize: const Size.square(38),
+                minimumSize: const Size.square(38),
+                padding: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: Icon(
+                assistant.sending
+                    ? Icons.stop_rounded
+                    : Icons.arrow_upward_rounded,
+                size: 18,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -650,27 +769,68 @@ class _MessageBubble extends StatelessWidget {
     final user = message.role == 'user';
     final theme = Theme.of(context);
     final textStyle = TextStyle(
-      height: 1.55,
-      color: user ? Colors.white : theme.colorScheme.onSurface,
+      fontSize: 12.5,
+      height: 1.7,
+      color: user
+          ? theme.colorScheme.onPrimaryContainer
+          : theme.colorScheme.onSurface,
+    );
+    final face = Container(
+      width: 27,
+      height: 27,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: user
+            ? theme.colorScheme.surfaceContainerHighest
+            : theme.colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Text(
+        user ? '我' : '栖',
+        style: theme.textTheme.labelSmall?.copyWith(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: user
+              ? theme.colorScheme.onSurfaceVariant
+              : theme.colorScheme.primary,
+        ),
+      ),
+    );
+    final bubble = Container(
+      constraints: const BoxConstraints(maxWidth: 520),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+      decoration: BoxDecoration(
+        color: user
+            ? theme.colorScheme.primaryContainer
+            : theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(user ? 13 : 4),
+          topRight: Radius.circular(user ? 4 : 13),
+          bottomLeft: const Radius.circular(13),
+          bottomRight: const Radius.circular(13),
+        ),
+      ),
+      child: user
+          ? SelectableText(message.content, style: textStyle)
+          : SafeMarkdown(text: message.content, style: textStyle),
     );
     return Semantics(
       label: user ? '你发送的消息' : '栖律助手的回复',
       container: true,
-      child: Align(
-        alignment: user ? Alignment.centerRight : Alignment.centerLeft,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 640),
-          margin: const EdgeInsets.symmetric(vertical: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-          decoration: BoxDecoration(
-            color: user
-                ? QilvColors.ink
-                : theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(17),
-          ),
-          child: user
-              ? SelectableText(message.content, style: textStyle)
-              : SafeMarkdown(text: message.content, style: textStyle),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          mainAxisAlignment: user
+              ? MainAxisAlignment.end
+              : MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!user) face,
+            if (!user) const SizedBox(width: 9),
+            Flexible(child: bubble),
+            if (user) const SizedBox(width: 9),
+            if (user) face,
+          ],
         ),
       ),
     );

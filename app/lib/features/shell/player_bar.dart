@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/qilv_art.dart';
+import '../shared/state_views.dart';
 
 class PlayerBar extends StatelessWidget {
   const PlayerBar({super.key});
@@ -14,154 +16,363 @@ class PlayerBar extends StatelessWidget {
       builder: (context, player, _) {
         final track = player.current;
         if (track == null) return const SizedBox.shrink();
-        final theme = Theme.of(context);
-        final width = MediaQuery.sizeOf(context).width;
-        final compact = width < 640;
-        final showSlider = width > 760;
-        final totalMs = player.duration.inMilliseconds;
-        final currentMs = player.position.inMilliseconds;
-        final progress = totalMs <= 0
-            ? 0.0
-            : (currentMs / totalMs).clamp(0.0, 1.0);
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (player.error != null) _errorBanner(context, player),
-            Container(
-              height: compact ? 72 : 82,
-              padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 22),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                border: Border(top: BorderSide(color: theme.dividerColor)),
-              ),
-              child: Row(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 640;
+                return Container(
+                  height: compact ? 66 : 86,
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 24),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    border: Border(
+                      top: BorderSide(color: Theme.of(context).dividerColor),
+                    ),
+                  ),
+                  child: compact
+                      ? _compactPlayer(
+                          context,
+                          player,
+                          track,
+                          constraints.maxWidth,
+                        )
+                      : _fullPlayer(context, player, track),
+                );
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _compactPlayer(
+    BuildContext context,
+    PlayerController player,
+    LocalTrack track,
+    double width,
+  ) {
+    final showSkip = width >= 460;
+    return Row(
+      children: [
+        Expanded(child: _trackInfo(context, track, compact: true)),
+        if (showSkip) _control(context, player, player.previous, '上一首'),
+        _playButton(context, player, size: 44),
+        if (showSkip) _control(context, player, player.next, '下一首'),
+        const SizedBox(width: 4),
+        _queueButton(context, player, compact: true),
+      ],
+    );
+  }
+
+  Widget _fullPlayer(
+    BuildContext context,
+    PlayerController player,
+    LocalTrack track,
+  ) {
+    final total = player.duration > Duration.zero
+        ? player.duration
+        : Duration(seconds: track.duration);
+    final totalMs = total.inMilliseconds;
+    final currentMs = player.position.inMilliseconds;
+    final progress = totalMs <= 0 ? 0.0 : (currentMs / totalMs).clamp(0.0, 1.0);
+    return Row(
+      children: [
+        Expanded(flex: 3, child: _trackInfo(context, track, compact: false)),
+        const SizedBox(width: 16),
+        Expanded(
+          flex: 4,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (!compact) ...[
-                    Container(
-                      width: 46,
-                      height: 46,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: QilvColors.jade.withValues(alpha: .15),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.graphic_eq_rounded,
-                        color: QilvColors.jade,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  Expanded(
-                    flex: 3,
-                    child: Semantics(
-                      label:
-                          '当前播放：${track.title}'
-                          '${track.artist.isEmpty ? '' : '，${track.artist}'}',
-                      child: ExcludeSemantics(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              track.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              track.artist.isEmpty ? track.album : track.artist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  _control(
+                    context,
+                    player,
+                    player.toggleShuffle,
+                    player.shuffle ? '关闭随机播放' : '随机播放',
+                    icon: Icons.shuffle_rounded,
+                    active: player.shuffle,
                   ),
-                  if (!compact) ...[
-                    IconButton(
-                      tooltip: player.shuffle ? '关闭随机播放' : '随机播放',
-                      onPressed: player.toggleShuffle,
-                      color: player.shuffle ? theme.colorScheme.primary : null,
-                      icon: const Icon(Icons.shuffle_rounded),
-                    ),
-                    IconButton(
-                      tooltip: _repeatTooltip(player.repeat),
-                      onPressed: player.cycleRepeat,
-                      color: player.repeat == PlaybackRepeat.off
-                          ? null
-                          : theme.colorScheme.primary,
-                      icon: Icon(_repeatIcon(player.repeat)),
-                    ),
-                  ],
-                  IconButton(
-                    tooltip: '上一首',
-                    onPressed: player.previous,
-                    icon: const Icon(Icons.skip_previous_rounded),
+                  const SizedBox(width: 4),
+                  _control(
+                    context,
+                    player,
+                    player.previous,
+                    '上一首',
+                    icon: Icons.skip_previous_rounded,
+                    size: 21,
                   ),
-                  IconButton.filled(
-                    tooltip: player.playing ? '暂停' : '播放',
-                    onPressed: player.toggle,
-                    icon: Icon(
-                      player.playing
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                    ),
+                  const SizedBox(width: 6),
+                  _playButton(context, player, size: 38),
+                  const SizedBox(width: 6),
+                  _control(
+                    context,
+                    player,
+                    player.next,
+                    '下一首',
+                    icon: Icons.skip_next_rounded,
+                    size: 21,
                   ),
-                  IconButton(
-                    tooltip: '下一首',
-                    onPressed: player.next,
-                    icon: const Icon(Icons.skip_next_rounded),
+                  const SizedBox(width: 4),
+                  _control(
+                    context,
+                    player,
+                    player.cycleRepeat,
+                    _repeatTooltip(player.repeat),
+                    icon: _repeatIcon(player.repeat),
+                    active: player.repeat != PlaybackRepeat.off,
                   ),
-                  IconButton(
-                    tooltip: '播放队列',
-                    onPressed: () => _showQueue(context),
-                    icon: const Icon(Icons.queue_music_rounded),
-                  ),
-                  if (showSlider) ...[
-                    const SizedBox(width: 8),
-                    Text(
+                ],
+              ),
+              const SizedBox(height: 2),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 34,
+                    child: Text(
                       _formatDuration(player.position),
-                      style: theme.textTheme.labelSmall,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontSize: 10,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                    Expanded(
-                      flex: 4,
-                      child: Semantics(
-                        label: '播放进度',
-                        child: Slider(
-                          value: progress.toDouble(),
-                          semanticFormatterCallback: (value) => _formatDuration(
-                            Duration(milliseconds: (value * totalMs).round()),
+                  ),
+                  Expanded(
+                    child: Semantics(
+                      label: '播放进度',
+                      child: SizedBox(
+                        height: 22,
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 3,
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 5,
+                            ),
+                            overlayShape: const RoundSliderOverlayShape(
+                              overlayRadius: 9,
+                            ),
                           ),
-                          onChanged: totalMs <= 0
-                              ? null
-                              : (value) => player.seek(
+                          child: Slider(
+                            value: progress.toDouble(),
+                            padding: EdgeInsets.zero,
+                            semanticFormatterCallback: (value) =>
+                                _formatDuration(
                                   Duration(
                                     milliseconds: (value * totalMs).round(),
                                   ),
                                 ),
+                            onChanged: totalMs <= 0
+                                ? null
+                                : (value) => player.seek(
+                                    Duration(
+                                      milliseconds: (value * totalMs).round(),
+                                    ),
+                                  ),
+                          ),
                         ),
                       ),
                     ),
-                    Text(
-                      _formatDuration(
-                        player.duration > Duration.zero
-                            ? player.duration
-                            : Duration(seconds: track.duration),
+                  ),
+                  SizedBox(
+                    width: 34,
+                    child: Text(
+                      _formatDuration(total),
+                      textAlign: TextAlign.right,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontSize: 10,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
-                      style: theme.textTheme.labelSmall,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 16),
+        _queueButton(context, player, compact: false),
+      ],
+    );
+  }
+
+  Widget _trackInfo(
+    BuildContext context,
+    LocalTrack track, {
+    required bool compact,
+  }) {
+    final theme = Theme.of(context);
+    return Semantics(
+      label:
+          '当前播放：${track.title}'
+          '${track.artist.isEmpty ? '' : '，${track.artist}'}',
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            QilvCoverTile(
+              seed: track.path.isNotEmpty ? track.path : track.title,
+              size: compact ? 44 : 43,
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    track.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: compact ? 12 : 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    track.artist.isEmpty ? track.album : track.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: compact ? 11 : 10.5,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _control(
+    BuildContext context,
+    PlayerController player,
+    VoidCallback onPressed,
+    String tooltip, {
+    IconData? icon,
+    bool active = false,
+    double size = 18,
+  }) {
+    final theme = Theme.of(context);
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: size),
+      color: active
+          ? theme.colorScheme.primary
+          : theme.colorScheme.onSurfaceVariant,
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+    );
+  }
+
+  Widget _playButton(
+    BuildContext context,
+    PlayerController player, {
+    required double size,
+  }) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return IconButton.filled(
+      tooltip: player.playing ? '暂停' : '播放',
+      onPressed: player.toggle,
+      style: IconButton.styleFrom(
+        backgroundColor: dark ? theme.colorScheme.primary : QilvColors.ink,
+        foregroundColor: dark ? const Color(0xFF0D211E) : Colors.white,
+        fixedSize: Size.square(size),
+        minimumSize: Size.square(size),
+        padding: EdgeInsets.zero,
+      ),
+      icon: Icon(
+        player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+        size: size * .47,
+      ),
+    );
+  }
+
+  Widget _queueButton(
+    BuildContext context,
+    PlayerController player, {
+    required bool compact,
+  }) {
+    final theme = Theme.of(context);
+    final count = player.queue.length;
+    return Tooltip(
+      message: '播放队列',
+      child: Material(
+        color: theme.colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: theme.dividerColor),
+        ),
+        child: InkWell(
+          onTap: () => _showQueue(context),
+          borderRadius: BorderRadius.circular(10),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: compact ? 40 : 36,
+              minWidth: compact ? 42 : 38,
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.queue_music_rounded,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      '播放队列',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  if (count > 0) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 18),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '$count',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSecondaryContainer,
+                        ),
+                      ),
                     ),
                   ],
                 ],
               ),
             ),
-          ],
-        );
-      },
+          ),
+        ),
+      ),
     );
   }
 
@@ -173,7 +384,7 @@ class PlayerBar extends StatelessWidget {
       child: Container(
         width: double.infinity,
         color: theme.colorScheme.errorContainer,
-        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+        padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
         child: Row(
           children: [
             Icon(
@@ -247,7 +458,7 @@ class _QueueSheetState extends State<_QueueSheet> {
     return Consumer<PlayerController>(
       builder: (context, player, _) {
         final theme = Theme.of(context);
-        final maxHeight = MediaQuery.sizeOf(context).height * 0.72;
+        final maxHeight = MediaQuery.sizeOf(context).height * .78;
         final query = _query.trim().toLowerCase();
         final filtered = <int>[
           for (var i = 0; i < player.queue.length; i++)
@@ -257,6 +468,7 @@ class _QueueSheetState extends State<_QueueSheet> {
                 player.queue[i].album.toLowerCase().contains(query))
               i,
         ];
+        final current = player.current;
         return Semantics(
           label: '播放队列',
           container: true,
@@ -267,31 +479,59 @@ class _QueueSheetState extends State<_QueueSheet> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 8, 4),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 12, 10),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text('播放队列', style: theme.textTheme.titleLarge),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${player.queue.length} 首',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '正在播放',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    '播放队列',
+                                    style: theme.textTheme.titleLarge?.copyWith(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '${player.queue.length} 首',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                        const Spacer(),
                         IconButton(
                           tooltip: player.shuffle ? '关闭随机播放' : '随机播放',
                           onPressed: player.toggleShuffle,
                           color: player.shuffle
                               ? theme.colorScheme.primary
-                              : null,
+                              : theme.colorScheme.onSurfaceVariant,
                           icon: const Icon(Icons.shuffle_rounded),
                         ),
                         IconButton(
                           tooltip: PlayerBar._repeatTooltip(player.repeat),
                           onPressed: player.cycleRepeat,
                           color: player.repeat == PlaybackRepeat.off
-                              ? null
+                              ? theme.colorScheme.onSurfaceVariant
                               : theme.colorScheme.primary,
                           icon: Icon(PlayerBar._repeatIcon(player.repeat)),
                         ),
@@ -303,32 +543,64 @@ class _QueueSheetState extends State<_QueueSheet> {
                       ],
                     ),
                   ),
+                  if (current != null) _nowPlaying(context, current),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                     child: TextField(
                       onChanged: (value) => setState(() => _query = value),
                       decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search_rounded),
+                        prefixIcon: Icon(Icons.search_rounded, size: 19),
                         hintText: '在队列中搜索歌曲/歌手/专辑',
                         isDense: true,
                       ),
                     ),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                    child: Row(
+                      children: [
+                        Text(
+                          '接下来',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          '点击曲目切换播放',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 10,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   if (player.queue.isEmpty)
                     const Padding(
-                      padding: EdgeInsets.all(28),
-                      child: Text('播放队列为空'),
+                      padding: EdgeInsets.all(24),
+                      child: QilvEmptyState(
+                        icon: Icons.queue_music_rounded,
+                        title: '播放队列为空',
+                        message: '从曲库或发现页播放一首歌，队列会出现在这里。',
+                      ),
                     )
                   else if (filtered.isEmpty)
                     const Padding(
-                      padding: EdgeInsets.all(28),
-                      child: Text('队列中没有匹配的歌曲'),
+                      padding: EdgeInsets.all(24),
+                      child: QilvEmptyState(
+                        icon: Icons.search_off_rounded,
+                        title: '队列中没有匹配的歌曲',
+                      ),
                     )
                   else
                     Flexible(
                       child: ReorderableListView.builder(
                         shrinkWrap: true,
                         buildDefaultDragHandles: false,
+                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
                         itemCount: filtered.length,
                         onReorderItem: (oldPosition, newPosition) {
                           if (query.isNotEmpty) return;
@@ -338,41 +610,80 @@ class _QueueSheetState extends State<_QueueSheet> {
                           final position = filtered[listIndex];
                           final track = player.queue[position];
                           final selected = position == player.index;
-                          return ListTile(
+                          return Container(
                             key: ValueKey('queue-$position-${track.path}'),
-                            selected: selected,
-                            leading: Icon(
-                              selected
-                                  ? Icons.graphic_eq_rounded
-                                  : Icons.music_note_outlined,
+                            margin: const EdgeInsets.symmetric(vertical: 1),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? theme.colorScheme.primaryContainer
+                                        .withValues(alpha: .65)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(11),
                             ),
-                            title: Text(
-                              track.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: _subtitle(track),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  track.durationLabel,
-                                  style: theme.textTheme.labelSmall,
+                            child: ListTile(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 2,
+                              ),
+                              leading: QilvCoverTile(
+                                seed: track.path.isNotEmpty
+                                    ? track.path
+                                    : track.title,
+                                size: 38,
+                              ),
+                              title: Text(
+                                track.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: selected
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.onSurface,
                                 ),
-                                ReorderableDragStartListener(
-                                  index: listIndex,
-                                  enabled: query.isEmpty,
-                                  child: const Padding(
-                                    padding: EdgeInsets.only(left: 8),
-                                    child: Icon(
-                                      Icons.drag_handle_rounded,
-                                      size: 20,
+                              ),
+                              subtitle: _subtitle(track),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (selected)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: Icon(
+                                        Icons.graphic_eq_rounded,
+                                        size: 16,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                    ),
+                                  Text(
+                                    track.durationLabel,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontSize: 10,
+                                      color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                   ),
-                                ),
-                              ],
+                                  if (query.isEmpty)
+                                    ReorderableDragStartListener(
+                                      index: listIndex,
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(left: 8),
+                                        child: Icon(
+                                          Icons.drag_handle_rounded,
+                                          size: 20,
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              onTap: () => player.jumpTo(position),
                             ),
-                            onTap: () => player.jumpTo(position),
                           );
                         },
                       ),
@@ -386,6 +697,68 @@ class _QueueSheetState extends State<_QueueSheet> {
     );
   }
 
+  Widget _nowPlaying(BuildContext context, LocalTrack track) {
+    final theme = Theme.of(context);
+    final subtitle = [
+      if (track.artist.isNotEmpty) track.artist,
+      if (track.album.isNotEmpty) track.album,
+    ].join(' · ');
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primaryContainer.withValues(alpha: .62),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: QilvColors.jade.withValues(alpha: .25)),
+      ),
+      child: Row(
+        children: [
+          QilvCoverTile(
+            seed: track.path.isNotEmpty ? track.path : track.title,
+            size: 42,
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '正在播放',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  track.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 10),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          const QilvWaveBars(bars: 6, height: 20),
+        ],
+      ),
+    );
+  }
+
   Widget? _subtitle(LocalTrack track) {
     final parts = [
       if (track.artist.isNotEmpty) track.artist,
@@ -396,6 +769,7 @@ class _QueueSheetState extends State<_QueueSheet> {
       parts.join(' · '),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
     );
   }
 }

@@ -85,7 +85,10 @@ class DownloadsCard extends StatelessWidget {
                     color: theme.colorScheme.secondaryContainer,
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: const Icon(Icons.cloud_download_outlined),
+                  child: Icon(
+                    Icons.cloud_download_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
