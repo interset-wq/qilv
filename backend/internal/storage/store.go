@@ -413,6 +413,71 @@ func (s *Store) CreatePlaylist(ctx context.Context, name string) (Playlist, erro
 	return Playlist{ID: id, Name: name, CreatedAt: now}, err
 }
 
+// RenamePlaylist updates a playlist's display name and returns the updated
+// playlist with its current track count.
+func (s *Store) RenamePlaylist(ctx context.Context, id int64, name string) (Playlist, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Playlist{}, errors.New("playlist name is required")
+	}
+	if len([]rune(name)) > 60 {
+		return Playlist{}, errors.New("playlist name must be at most 60 characters")
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE playlists SET name = ? WHERE id = ?`, name, id)
+	if err != nil {
+		return Playlist{}, fmt.Errorf("rename playlist: %w", err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return Playlist{}, err
+	}
+	if affected == 0 {
+		return Playlist{}, sql.ErrNoRows
+	}
+	return s.playlistByID(ctx, id)
+}
+
+func (s *Store) playlistByID(ctx context.Context, id int64) (Playlist, error) {
+	var playlist Playlist
+	var created string
+	err := s.db.QueryRowContext(ctx, `
+SELECT p.id, p.name, p.created_at, COUNT(pt.track_path)
+FROM playlists p LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
+WHERE p.id = ? GROUP BY p.id`, id).Scan(
+		&playlist.ID, &playlist.Name, &created, &playlist.TrackCount)
+	if err != nil {
+		return Playlist{}, err
+	}
+	playlist.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	return playlist, nil
+}
+
+// DeletePlaylist removes a playlist and its track associations without
+// touching the indexed tracks themselves.
+func (s *Store) DeletePlaylist(ctx context.Context, id int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM playlist_tracks WHERE playlist_id = ?`, id); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `DELETE FROM playlists WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+	return tx.Commit()
+}
+
 func (s *Store) Playlists(ctx context.Context) ([]Playlist, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT p.id, p.name, p.created_at, COUNT(pt.track_path)

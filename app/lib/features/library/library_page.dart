@@ -12,6 +12,7 @@ import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
 import 'library_mobile.dart';
 import 'library_overview.dart';
+import 'playlist_actions.dart';
 import 'track_row.dart';
 
 class LibraryPage extends StatefulWidget {
@@ -139,7 +140,7 @@ class _LibraryPageState extends State<LibraryPage> {
             onScan: () => _scan(context, library),
             onCancelScan: () => _cancelScan(context, library),
             onAddFolder: () => _addFolder(context, library),
-            onCreatePlaylist: () => _createPlaylist(context, library),
+            onCreatePlaylist: () => createPlaylistAction(context),
             onFilterSelected: ({favorites = false, playlistId}) =>
                 _applyFilter(favorites: favorites, playlistId: playlistId),
             onRetryPlaylist: () {
@@ -297,6 +298,7 @@ class _LibraryPageState extends State<LibraryPage> {
                           playlistTracks,
                           horizontal,
                           contentWidth,
+                          playlistId: _playlistId,
                         );
                 }
                 return _pageScroll(top, sliver, horizontal, topPadding);
@@ -407,7 +409,7 @@ class _LibraryPageState extends State<LibraryPage> {
         const SizedBox(width: 8),
         IconButton.outlined(
           tooltip: '新建歌单',
-          onPressed: () => _createPlaylist(context, library),
+          onPressed: () => createPlaylistAction(context),
           icon: const Icon(Icons.playlist_add_rounded),
         ),
       ],
@@ -652,6 +654,27 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
           ),
         ],
+        if (selectedPlaylist != null) ...[
+          IconButton.outlined(
+            tooltip: '重命名歌单',
+            onPressed: () => renamePlaylistAction(context, selectedPlaylist),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            style: IconButton.styleFrom(
+              minimumSize: Size.square(narrow ? 42 : 38),
+              padding: EdgeInsets.zero,
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.outlined(
+            tooltip: '删除歌单',
+            onPressed: () => _deletePlaylist(context, selectedPlaylist),
+            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            style: IconButton.styleFrom(
+              minimumSize: Size.square(narrow ? 42 : 38),
+              padding: EdgeInsets.zero,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -741,8 +764,9 @@ class _LibraryPageState extends State<LibraryPage> {
     BuildContext context,
     List<LocalTrack> tracks,
     double horizontal,
-    double contentWidth,
-  ) {
+    double contentWidth, {
+    int? playlistId,
+  }) {
     final compact = contentWidth < 560;
     if (compact) {
       return SliverPadding(
@@ -750,8 +774,14 @@ class _LibraryPageState extends State<LibraryPage> {
         sliver: SliverList.separated(
           itemCount: tracks.length,
           separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (context, index) =>
-              TrackRow(track: tracks[index], queue: tracks, index: index + 1),
+          itemBuilder: (context, index) => TrackRow(
+            track: tracks[index],
+            queue: tracks,
+            index: index + 1,
+            onRemoveFromPlaylist: playlistId == null
+                ? null
+                : () => _removeTrack(context, playlistId, tracks[index]),
+          ),
         ),
       );
     }
@@ -798,6 +828,10 @@ class _LibraryPageState extends State<LibraryPage> {
                     track: tracks[index],
                     queue: tracks,
                     index: index + 1,
+                    onRemoveFromPlaylist: playlistId == null
+                        ? null
+                        : () =>
+                              _removeTrack(context, playlistId, tracks[index]),
                   ),
                 ),
               );
@@ -916,65 +950,27 @@ class _LibraryPageState extends State<LibraryPage> {
     }
   }
 
-  Future<void> _createPlaylist(
+  Future<void> _deletePlaylist(
     BuildContext context,
-    LibraryController library,
+    PlaylistInfo playlist,
   ) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => const _CreatePlaylistDialog(),
+    final deleted = await deletePlaylistAction(context, playlist);
+    if (deleted && mounted) _applyFilter();
+  }
+
+  Future<void> _removeTrack(
+    BuildContext context,
+    int playlistId,
+    LocalTrack track,
+  ) async {
+    final removed = await removeTrackFromPlaylistAction(
+      context,
+      playlistId,
+      track,
     );
-    if (name == null || name.trim().isEmpty || !context.mounted) return;
-    try {
-      await library.createPlaylist(name);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('歌单「$name」已创建')));
-      }
-    } catch (error) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('创建歌单失败：$error')));
-      }
-    }
+    if (!removed || !mounted) return;
+    setState(() {
+      _playlistRequest = context.read<ApiClient>().playlistTracks(playlistId);
+    });
   }
-}
-
-class _CreatePlaylistDialog extends StatefulWidget {
-  const _CreatePlaylistDialog();
-
-  @override
-  State<_CreatePlaylistDialog> createState() => _CreatePlaylistDialogState();
-}
-
-class _CreatePlaylistDialogState extends State<_CreatePlaylistDialog> {
-  final _name = TextEditingController();
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('新建歌单'),
-    content: TextField(
-      controller: _name,
-      autofocus: true,
-      maxLength: 60,
-      decoration: const InputDecoration(hintText: '例如：夜晚慢听'),
-      onSubmitted: (value) => Navigator.pop(context, value),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('取消'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, _name.text),
-        child: const Text('创建'),
-      ),
-    ],
-  );
 }

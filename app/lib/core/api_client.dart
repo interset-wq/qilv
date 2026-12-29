@@ -120,6 +120,28 @@ class ApiClient {
     );
   }
 
+  Future<PlaylistInfo> renamePlaylist(int playlistId, String name) async {
+    final data = await _request(
+      'PATCH',
+      '/api/v1/playlists/$playlistId',
+      body: {'name': name},
+    );
+    return PlaylistInfo.fromJson(data);
+  }
+
+  Future<void> deletePlaylist(int playlistId) async {
+    await _request('DELETE', '/api/v1/playlists/$playlistId');
+  }
+
+  Future<int> removeFromPlaylist(int playlistId, List<String> paths) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/playlists/$playlistId/tracks/remove',
+      body: {'paths': paths},
+    );
+    return (data['removed'] as num?)?.toInt() ?? 0;
+  }
+
   Future<List<LocalTrack>> playlistTracks(int playlistId) async {
     final data = await _request('GET', '/api/v1/playlists/$playlistId/tracks');
     return _list(data, 'tracks').map(LocalTrack.fromJson).toList();
@@ -815,6 +837,10 @@ class ApiClient {
       if (method == 'POST') {
         response = await _client
             .post(uri, headers: headers, body: jsonEncode(body))
+            .timeout(timeout);
+      } else if (method == 'PATCH') {
+        response = await _client
+            .patch(uri, headers: headers, body: jsonEncode(body))
             .timeout(timeout);
       } else if (method == 'DELETE') {
         response = await _client.delete(uri, headers: headers).timeout(timeout);

@@ -11,6 +11,7 @@ import '../shared/mobile_ui.dart';
 import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
 import 'library_search_page.dart';
+import 'playlist_actions.dart';
 import 'track_row.dart';
 
 typedef MobileLibraryFilterCallback = void Function({
@@ -291,6 +292,37 @@ class MobileLibraryView extends StatelessWidget {
                                 _playAll(context, tracks, shuffle: true),
                           ),
                         ),
+                        if (playlist != null)
+                          PopupMenuButton<String>(
+                            tooltip: '歌单操作',
+                            icon: const Icon(Icons.more_horiz_rounded),
+                            onSelected: (value) async {
+                              if (value == 'rename') {
+                                await renamePlaylistAction(context, playlist);
+                              } else if (value == 'delete') {
+                                final deleted = await deletePlaylistAction(
+                                  context,
+                                  playlist,
+                                );
+                                if (deleted) {
+                                  onFilterSelected(
+                                    favorites: false,
+                                    playlistId: null,
+                                  );
+                                }
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'rename',
+                                child: Text('重命名歌单'),
+                              ),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text('删除歌单'),
+                              ),
+                            ],
+                          ),
                       ],
                     ),
                     if (error != null)
@@ -321,7 +353,7 @@ class MobileLibraryView extends StatelessWidget {
                 ),
               )
             else if (error == null)
-              _trackSliver(context, tracks),
+              _trackSliver(context, tracks, playlistId: id),
             const SliverToBoxAdapter(child: SizedBox(height: 20)),
           ],
         );
@@ -494,13 +526,33 @@ class MobileLibraryView extends StatelessWidget {
     return _trackSliver(context, tracks);
   }
 
-  Widget _trackSliver(BuildContext context, List<LocalTrack> tracks) {
+  Widget _trackSliver(
+    BuildContext context,
+    List<LocalTrack> tracks, {
+    int? playlistId,
+  }) {
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       sliver: SliverList.builder(
         itemCount: tracks.length,
-        itemBuilder: (context, index) =>
-            TrackRow(track: tracks[index], queue: tracks, index: index + 1),
+        itemBuilder: (context, index) {
+          final track = tracks[index];
+          return TrackRow(
+            track: track,
+            queue: tracks,
+            index: index + 1,
+            onRemoveFromPlaylist: playlistId == null
+                ? null
+                : () async {
+                    final removed = await removeTrackFromPlaylistAction(
+                      context,
+                      playlistId,
+                      track,
+                    );
+                    if (removed) onRetryPlaylist();
+                  },
+          );
+        },
       ),
     );
   }

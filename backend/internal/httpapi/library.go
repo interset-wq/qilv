@@ -162,6 +162,68 @@ func (s *Server) createPlaylist(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, playlist)
 }
 
+func (s *Server) renamePlaylist(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusBadRequest, "invalid_playlist", "Playlist id is invalid")
+		return
+	}
+	var request struct {
+		Name string `json:"name"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	playlist, err := s.store.RenamePlaylist(r.Context(), id, request.Name)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "playlist_not_found", "Playlist does not exist")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "playlist_invalid", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, playlist)
+}
+
+func (s *Server) deletePlaylist(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusBadRequest, "invalid_playlist", "Playlist id is invalid")
+		return
+	}
+	if err := s.store.DeletePlaylist(r.Context(), id); errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "playlist_not_found", "Playlist does not exist")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"deleted": id})
+}
+
+func (s *Server) removePlaylistTracks(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusBadRequest, "invalid_playlist", "Playlist id is invalid")
+		return
+	}
+	var request struct {
+		Paths []string `json:"paths"`
+	}
+	if err := decodeJSON(r, &request); err != nil || len(request.Paths) == 0 {
+		writeError(w, http.StatusBadRequest, "invalid_tracks", "One or more track paths are required")
+		return
+	}
+	removed, err := s.store.RemovePlaylistTracks(r.Context(), id, request.Paths)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "playlist_update_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"removed": removed})
+}
+
 func (s *Server) playlistTracks(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id < 1 {

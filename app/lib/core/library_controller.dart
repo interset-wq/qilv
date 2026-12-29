@@ -228,4 +228,23 @@ class LibraryController extends ChangeNotifier {
     playlists = await _api.playlists();
     notifyListeners();
   }
+
+  Future<void> renamePlaylist(PlaylistInfo playlist, String name) async {
+    await _api.renamePlaylist(playlist.id, name);
+    playlists = await _api.playlists();
+    notifyListeners();
+  }
+
+  Future<void> deletePlaylist(int playlistId) async {
+    await _api.deletePlaylist(playlistId);
+    playlists = await _api.playlists();
+    notifyListeners();
+  }
+
+  Future<int> removeFromPlaylist(int playlistId, LocalTrack track) async {
+    final removed = await _api.removeFromPlaylist(playlistId, [track.path]);
+    playlists = await _api.playlists();
+    notifyListeners();
+    return removed;
+  }
 }

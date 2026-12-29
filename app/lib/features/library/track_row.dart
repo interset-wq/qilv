@@ -15,12 +15,14 @@ class TrackRow extends StatelessWidget {
     required this.track,
     required this.queue,
     this.index,
+    this.onRemoveFromPlaylist,
     super.key,
   });
 
   final LocalTrack track;
   final List<LocalTrack> queue;
   final int? index;
+  final VoidCallback? onRemoveFromPlaylist;
 
   @override
   Widget build(BuildContext context) {
@@ -180,6 +182,8 @@ class TrackRow extends StatelessWidget {
                                 await _editMetadata(context, track, library);
                               } else if (value == 4) {
                                 _showLyrics(context, track);
+                              } else if (value == 6) {
+                                onRemoveFromPlaylist?.call();
                               }
                             },
                             itemBuilder: (context) => [
@@ -205,6 +209,11 @@ class TrackRow extends StatelessWidget {
                                   child: Text('查看歌词'),
                                 ),
                               ],
+                              if (onRemoveFromPlaylist != null)
+                                const PopupMenuItem(
+                                  value: 6,
+                                  child: Text('从歌单移除'),
+                                ),
                             ],
                           ),
                         ),
