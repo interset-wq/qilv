@@ -5,6 +5,8 @@ import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/qilv_art.dart';
+import '../library/related_tracks_page.dart';
+import 'track_meta_link.dart';
 import '../shared/state_views.dart';
 import 'now_playing_sheet.dart';
 import '../shared/cover_art.dart';
@@ -195,7 +197,7 @@ class PlayerBar extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    track.artist.isEmpty ? track.album : track.artist,
+                    _subtitleFor(track),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -347,46 +349,113 @@ class PlayerBar extends StatelessWidget {
     );
   }
 
+  String _subtitleFor(LocalTrack track) {
+    final values = [
+      track.artist.trim(),
+      track.album.trim(),
+    ].where((value) => value.isNotEmpty);
+    final joined = values.join(' · ');
+    return joined.isEmpty ? (track.isRemote ? '在线曲目' : '本地曲目') : joined;
+  }
+
   Widget _trackInfo(
     BuildContext context,
     LocalTrack track, {
     required bool compact,
   }) {
     final theme = Theme.of(context);
+    final artist = track.artist.trim();
+    final album = track.album.trim();
+    final linkStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: compact ? 11 : 10.5,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final title = Text(
+      track.title.isEmpty ? '未知曲目' : track.title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        fontSize: compact ? 12 : 12.5,
+        fontWeight: FontWeight.w600,
+        color: theme.colorScheme.onSurface,
+      ),
+    );
     return Semantics(
       label:
           '当前播放：${track.title}'
-          '${track.artist.isEmpty ? '' : '，${track.artist}'}',
+          '${artist.isEmpty ? '' : '，$artist'}',
       child: ExcludeSemantics(
         child: Row(
           children: [
-            QilvTrackCover(track: track, size: compact ? 44 : 43),
+            Tooltip(
+              message: '打开播放页',
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => NowPlayingScope.maybeOf(context)?.open(),
+                  child: QilvTrackCover(track: track, size: compact ? 44 : 43),
+                ),
+              ),
+            ),
             const SizedBox(width: 11),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontSize: compact ? 12 : 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface,
+                  Tooltip(
+                    message: '打开播放页',
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(5),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => NowPlayingScope.maybeOf(context)?.open(),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 1),
+                          child: title,
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    track.artist.isEmpty ? track.album : track.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: compact ? 11 : 10.5,
-                      color: theme.colorScheme.onSurfaceVariant,
+                  const SizedBox(height: 2),
+                  if (artist.isEmpty && album.isEmpty)
+                    Text(
+                      track.isRemote ? '在线曲目' : '本地曲目',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: linkStyle,
+                    )
+                  else
+                    Row(
+                      children: [
+                        if (artist.isNotEmpty)
+                          Flexible(
+                            child: TrackMetaLink(
+                              tooltip: '查看歌手：$artist',
+                              text: artist,
+                              style: linkStyle,
+                              onTap: () => openArtistTracksPage(context, track),
+                            ),
+                          ),
+                        if (artist.isNotEmpty && album.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: Text('·', style: linkStyle),
+                          ),
+                        if (album.isNotEmpty)
+                          Flexible(
+                            child: TrackMetaLink(
+                              tooltip: '查看专辑：$album',
+                              text: album,
+                              style: linkStyle,
+                              onTap: () => openAlbumTracksPage(context, track),
+                            ),
+                          ),
+                      ],
                     ),
-                  ),
                 ],
               ),
             ),
