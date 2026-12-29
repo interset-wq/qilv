@@ -44,8 +44,10 @@ class QilvApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (context) {
             final online = context.read<OnlineController>();
+            final library = context.read<LibraryController>();
             return PlayerController(
               audioHandler: audioHandler,
+              onPlayed: library.recordPlay,
               remoteResolver: (track) async {
                 final payload = track.remotePayload;
                 if (payload == null) return '';

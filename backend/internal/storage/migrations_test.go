@@ -232,8 +232,8 @@ func TestSchemaV2DatabaseKeepsSettingsAcrossReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version, err := store.SchemaVersion(ctx); err != nil || version != 2 {
-		t.Fatalf("schema version = %d, err = %v, want 2", version, err)
+	if version, err := store.SchemaVersion(ctx); err != nil || version != schemaVersion {
+		t.Fatalf("schema version = %d, err = %v, want %d", version, err, schemaVersion)
 	}
 	if err := store.SetSetting(ctx, "ui.theme", "dark"); err != nil {
 		t.Fatal(err)

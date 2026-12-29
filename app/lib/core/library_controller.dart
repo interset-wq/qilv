@@ -7,6 +7,7 @@ import 'android_library_bridge.dart';
 import 'api_client.dart';
 import 'default_music.dart';
 import 'models.dart';
+import 'play_history.dart';
 
 class LibraryController extends ChangeNotifier {
   LibraryController(this._api);
@@ -16,6 +17,7 @@ class LibraryController extends ChangeNotifier {
   List<LocalTrack> favorites = const [];
   List<LibraryRoot> roots = const [];
   List<PlaylistInfo> playlists = const [];
+  List<PlayHistoryEntry> history = const [];
   String query = '';
   String? error;
   bool loading = false;
@@ -64,12 +66,54 @@ class LibraryController extends ChangeNotifier {
       _api.favorites(),
       _api.roots(),
       _api.playlists(),
+      _api.playHistory().catchError((_) => history),
     ]);
     tracks = result[0] as List<LocalTrack>;
     favorites = result[1] as List<LocalTrack>;
     roots = result[2] as List<LibraryRoot>;
     playlists = result[3] as List<PlaylistInfo>;
+    history = result[4] as List<PlayHistoryEntry>;
     error = null;
+    notifyListeners();
+  }
+
+  /// Recently played tracks with fresh local metadata and favorite state.
+  List<LocalTrack> get historyTracks {
+    final favoritePaths = favorites.map((item) => item.path).toSet();
+    final byPath = {for (final track in tracks) track.path: track};
+    return [
+      for (final entry in history)
+        if (entry.track.isRemote)
+          entry.track
+        else
+          (byPath[entry.track.path] ?? entry.track).withFavorite(
+            favoritePaths.contains(entry.track.path),
+          ),
+    ];
+  }
+
+  Future<void> recordPlay(LocalTrack track) async {
+    try {
+      final entry = await _api.recordPlay(track);
+      history = [
+        entry,
+        ...history.where((item) => item.trackKey != entry.trackKey),
+      ];
+      if (history.length > 100) history = history.sublist(0, 100);
+      notifyListeners();
+    } catch (_) {
+      // Playback history is best-effort and must never interrupt playback.
+    }
+  }
+
+  Future<void> clearHistory() async {
+    try {
+      await _api.clearPlayHistory();
+      history = const [];
+      error = null;
+    } on ApiException catch (exception) {
+      error = exception.message;
+    }
     notifyListeners();
   }
 

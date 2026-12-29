@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
+import 'play_history.dart';
 
 class ApiException implements Exception {
   const ApiException(this.message, {this.status = 0, this.code = ''});
@@ -54,6 +55,24 @@ class ApiClient {
   Future<List<LocalTrack>> favorites() async {
     final data = await _request('GET', '/api/v1/favorites');
     return _list(data, 'tracks').map(LocalTrack.fromJson).toList();
+  }
+
+  Future<PlayHistoryEntry> recordPlay(LocalTrack track) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/history',
+      body: {'track': track.toJson()},
+    );
+    return PlayHistoryEntry.fromJson(data);
+  }
+
+  Future<List<PlayHistoryEntry>> playHistory({int limit = 50}) async {
+    final data = await _request('GET', '/api/v1/history?limit=$limit');
+    return _list(data, 'entries').map(PlayHistoryEntry.fromJson).toList();
+  }
+
+  Future<void> clearPlayHistory() async {
+    await _request('DELETE', '/api/v1/history');
   }
 
   Future<List<LibraryRoot>> roots() async {

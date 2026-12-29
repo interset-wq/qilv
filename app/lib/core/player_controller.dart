@@ -13,7 +13,7 @@ import 'models.dart';
 enum PlaybackRepeat { off, all, one }
 
 class PlayerController extends ChangeNotifier {
-  PlayerController({this.audioHandler, this.remoteResolver})
+  PlayerController({this.audioHandler, this.remoteResolver, this.onPlayed})
     : _player = Player() {
     audioHandler?.attach(
       _player,
@@ -33,6 +33,9 @@ class PlayerController extends ChangeNotifier {
   /// Resolves a fresh stream URL for a remote queue item. Used on first open
   /// and whenever a provider stream URL expires or playback reports an error.
   final Future<String> Function(LocalTrack track)? remoteResolver;
+
+  /// Called after a track starts playing so the app can persist play history.
+  final void Function(LocalTrack track)? onPlayed;
   int _recoverAttempts = 0;
   bool _recovering = false;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
@@ -46,12 +49,25 @@ class PlayerController extends ChangeNotifier {
   Object? error;
   bool shuffle = false;
   PlaybackRepeat repeat = PlaybackRepeat.all;
+  Timer? _sleepTimer;
+  DateTime? sleepAt;
+  Duration? sleepDuration;
+  bool sleepAfterCurrent = false;
   bool _opening = false;
   bool _hasMedia = false;
   bool _disposed = false;
 
   LocalTrack? get current =>
       index >= 0 && index < queue.length ? queue[index] : null;
+
+  bool get sleepActive => sleepAt != null || sleepAfterCurrent;
+
+  Duration? get sleepRemaining {
+    final at = sleepAt;
+    if (at == null) return null;
+    final remaining = at.difference(DateTime.now());
+    return remaining.isNegative ? Duration.zero : remaining;
+  }
 
   Future<void> initialize() async {
     _subscriptions
@@ -116,6 +132,79 @@ class PlayerController extends ChangeNotifier {
     await _saveSnapshot();
   }
 
+  /// Moves or inserts [track] directly after the current track.
+  Future<void> playNext(LocalTrack track) async {
+    if (queue.isEmpty || current == null) {
+      await playTrack(track);
+      return;
+    }
+    if (_sameTrack(track, current!)) return;
+    final list = List<LocalTrack>.from(queue);
+    final existing = list.indexWhere((item) => _sameTrack(item, track));
+    if (existing >= 0) {
+      list.removeAt(existing);
+      if (existing <= index) index--;
+    }
+    final insertAt = (index + 1).clamp(0, list.length);
+    list.insert(insertAt, track);
+    queue = List.unmodifiable(list);
+    _notify();
+    await _saveSnapshot();
+  }
+
+  bool _sameTrack(LocalTrack a, LocalTrack b) =>
+      a.isRemote == b.isRemote &&
+      (a.isRemote
+          ? a.remoteSource == b.remoteSource && a.remoteId == b.remoteId
+          : a.path == b.path);
+
+  /// Sets a countdown that pauses playback when it reaches zero. Passing null
+  /// cancels the countdown.
+  void setSleepTimer(Duration? duration) {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    if (duration == null) {
+      sleepAt = null;
+      sleepDuration = null;
+      _notify();
+      return;
+    }
+    sleepAfterCurrent = false;
+    sleepDuration = duration;
+    sleepAt = DateTime.now().add(duration);
+    _sleepTimer = Timer(duration, () async {
+      _sleepTimer = null;
+      sleepAt = null;
+      sleepDuration = null;
+      sleepAfterCurrent = false;
+      await pause();
+      _notify();
+    });
+    _notify();
+  }
+
+  /// Pauses after the current track finishes. Enabling this cancels any
+  /// countdown timer so only one sleep mode is active at a time.
+  void setSleepAfterCurrent(bool enabled) {
+    if (enabled) {
+      _sleepTimer?.cancel();
+      _sleepTimer = null;
+      sleepAt = null;
+      sleepDuration = null;
+    }
+    sleepAfterCurrent = enabled;
+    _notify();
+  }
+
+  void clearSleepTimer() {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    sleepAt = null;
+    sleepDuration = null;
+    sleepAfterCurrent = false;
+    _notify();
+  }
+
   Future<void> _openCurrent({
     bool autoPlay = true,
     Duration? seekTo,
@@ -154,6 +243,7 @@ class PlayerController extends ChangeNotifier {
       error = null;
       _recoverAttempts = 0;
       audioHandler?.setTrack(track);
+      if (autoPlay && !refreshRemote) onPlayed?.call(track);
     } catch (exception) {
       error = exception;
       playing = false;
@@ -221,6 +311,19 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _handleCompleted() async {
     if (queue.isEmpty) return;
+    if (sleepAfterCurrent) {
+      sleepAfterCurrent = false;
+      _sleepTimer?.cancel();
+      _sleepTimer = null;
+      sleepAt = null;
+      sleepDuration = null;
+      await _player.pause();
+      position = duration;
+      playing = false;
+      _notify();
+      await _saveSnapshot();
+      return;
+    }
     if (repeat == PlaybackRepeat.one) {
       await _openCurrent(seekTo: Duration.zero);
       return;
@@ -460,6 +563,7 @@ class PlayerController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _sleepTimer?.cancel();
     _saveTimer?.cancel();
     for (final subscription in _subscriptions) {
       subscription.cancel();

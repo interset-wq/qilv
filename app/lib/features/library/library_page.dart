@@ -28,6 +28,7 @@ class LibraryPage extends StatefulWidget {
 class _LibraryPageState extends State<LibraryPage> {
   final _search = TextEditingController();
   bool _showFavorites = false;
+  bool _showRecent = false;
   int? _playlistId;
   Future<List<LocalTrack>>? _playlistRequest;
   LibraryController? _linkedLibrary;
@@ -87,6 +88,7 @@ class _LibraryPageState extends State<LibraryPage> {
     if (!library.playlists.any((playlist) => playlist.id == id)) return;
     setState(() {
       _showFavorites = false;
+      _showRecent = false;
       _playlistId = id;
       _playlistRequest = context.read<ApiClient>().playlistTracks(id);
     });
@@ -99,9 +101,14 @@ class _LibraryPageState extends State<LibraryPage> {
     }
   }
 
-  void _applyFilter({bool favorites = false, int? playlistId}) {
+  void _applyFilter({
+    bool favorites = false,
+    bool recent = false,
+    int? playlistId,
+  }) {
     setState(() {
       _showFavorites = favorites;
+      _showRecent = recent;
       _playlistId = playlistId;
       _playlistRequest = playlistId == null
           ? null
@@ -144,7 +151,11 @@ class _LibraryPageState extends State<LibraryPage> {
             },
           );
         }
-        final tracks = _showFavorites ? library.favorites : library.tracks;
+        final tracks = _showRecent
+            ? library.historyTracks
+            : _showFavorites
+            ? library.favorites
+            : library.tracks;
         final selectedPlaylist = _playlistId == null
             ? null
             : library.playlists
@@ -437,8 +448,15 @@ class _LibraryPageState extends State<LibraryPage> {
         context,
         label: '全部歌曲',
         count: library.tracks.length,
-        selected: !_showFavorites && _playlistId == null,
+        selected: !_showFavorites && !_showRecent && _playlistId == null,
         onTap: () => _applyFilter(),
+      ),
+      _filterTab(
+        context,
+        label: '最近播放',
+        count: library.history.length,
+        selected: _showRecent,
+        onTap: () => _applyFilter(recent: true),
       ),
       _filterTab(
         context,
@@ -563,6 +581,7 @@ class _LibraryPageState extends State<LibraryPage> {
   String _listTitle(LibraryController library, String? selectedName) {
     if (library.query.trim().isNotEmpty) return '搜索结果';
     if (selectedName != null) return selectedName;
+    if (_showRecent) return '最近播放';
     if (_showFavorites) return '我的收藏';
     return '全部歌曲';
   }
@@ -584,6 +603,8 @@ class _LibraryPageState extends State<LibraryPage> {
         ? '本地歌单'
         : query.isNotEmpty
         ? '${tracks.length} 首匹配'
+        : _showRecent
+        ? '${tracks.length} 首最近播放'
         : '${tracks.length} 首歌曲';
     final hasPlayable = tracks.isNotEmpty && _playlistId == null;
     return Row(
@@ -688,6 +709,13 @@ class _LibraryPageState extends State<LibraryPage> {
         icon: Icons.favorite_border_rounded,
         title: '还没有收藏歌曲',
         message: '在曲目菜单中选择「加入收藏」，喜欢的歌会出现在这里。',
+      );
+    }
+    if (_showRecent) {
+      return const QilvEmptyState(
+        icon: Icons.history_rounded,
+        title: '还没有播放记录',
+        message: '开始播放歌曲后，最近听过的曲目会出现在这里。',
       );
     }
     if (hasRoots) {

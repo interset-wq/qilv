@@ -47,12 +47,13 @@ extension ShellScreenInfo on ShellScreen {
 }
 
 /// Top-level sections shown in the mobile Library tab bar.
-enum LibrarySection { songs, playlists, favorites }
+enum LibrarySection { songs, playlists, recent, favorites }
 
 extension LibrarySectionInfo on LibrarySection {
   String get label => switch (this) {
     LibrarySection.songs => '歌曲',
     LibrarySection.playlists => '歌单',
+    LibrarySection.recent => '最近',
     LibrarySection.favorites => '收藏',
   };
 }

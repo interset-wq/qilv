@@ -1,8 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/library_controller.dart';
+import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../theme/qilv_art.dart';
+import '../library/track_actions.dart';
+import 'now_playing_lyrics.dart';
+import 'sleep_timer_sheet.dart';
 
 /// Exposes the shell-owned now-playing overlay to the mini player without
 /// pushing a route or opening a modal sheet.
@@ -26,7 +31,7 @@ class NowPlayingScope extends InheritedWidget {
 }
 
 /// Full-screen now-playing view rendered in the shell [Stack].
-class NowPlayingView extends StatelessWidget {
+class NowPlayingView extends StatefulWidget {
   const NowPlayingView({
     super.key,
     required this.onClose,
@@ -35,6 +40,15 @@ class NowPlayingView extends StatelessWidget {
 
   final VoidCallback onClose;
   final VoidCallback onOpenQueue;
+
+  @override
+  State<NowPlayingView> createState() => _NowPlayingViewState();
+}
+
+class _NowPlayingViewState extends State<NowPlayingView> {
+  bool _showLyrics = false;
+
+  void _toggleLyrics() => setState(() => _showLyrics = !_showLyrics);
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +87,7 @@ class NowPlayingView extends StatelessWidget {
                       children: [
                         IconButton(
                           tooltip: '收起播放器',
-                          onPressed: onClose,
+                          onPressed: widget.onClose,
                           icon: const Icon(
                             Icons.keyboard_arrow_down_rounded,
                             color: Colors.white,
@@ -92,7 +106,17 @@ class NowPlayingView extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 48),
+                        IconButton(
+                          tooltip: '定时关闭',
+                          onPressed: () => showSleepTimerSheet(context),
+                          icon: Icon(
+                            Icons.bedtime_outlined,
+                            color: player.sleepActive
+                                ? const Color(0xFF7CD5C2)
+                                : Colors.white,
+                            size: 24,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -116,26 +140,43 @@ class NowPlayingView extends StatelessWidget {
                                     180.0,
                                     300.0,
                                   );
-                                  return Container(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(30),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: .42,
-                                          ),
-                                          blurRadius: 40,
-                                          offset: const Offset(0, 20),
+                                  if (_showLyrics) {
+                                    return SizedBox(
+                                      width: size,
+                                      height: size,
+                                      child: NowPlayingLyrics(
+                                        key: ValueKey(
+                                          track.isRemote
+                                              ? '${track.remoteSource}:${track.remoteId}'
+                                              : track.path,
                                         ),
-                                      ],
-                                    ),
-                                    child: QilvCoverTile(
-                                      seed: track.path.isNotEmpty
-                                          ? track.path
-                                          : track.title,
-                                      size: size,
-                                      radius: 28,
-                                      icon: Icons.music_note_rounded,
+                                        track: track,
+                                      ),
+                                    );
+                                  }
+                                  return GestureDetector(
+                                    onTap: _toggleLyrics,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(30),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(
+                                              alpha: .42,
+                                            ),
+                                            blurRadius: 40,
+                                            offset: const Offset(0, 20),
+                                          ),
+                                        ],
+                                      ),
+                                      child: QilvCoverTile(
+                                        seed: track.path.isNotEmpty
+                                            ? track.path
+                                            : track.title,
+                                        size: size,
+                                        radius: 28,
+                                        icon: Icons.music_note_rounded,
+                                      ),
                                     ),
                                   );
                                 },
@@ -159,7 +200,7 @@ class NowPlayingView extends StatelessWidget {
                                 track.subtitle.isEmpty
                                     ? (track.album.isNotEmpty
                                           ? track.album
-                                          : '本地曲目')
+                                          : (track.isRemote ? '在线曲目' : '本地曲目'))
                                     : track.subtitle,
                                 textAlign: TextAlign.center,
                                 maxLines: 1,
@@ -267,36 +308,12 @@ class NowPlayingView extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 22),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  FilledButton.icon(
-                                    onPressed: onOpenQueue,
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: Colors.white.withValues(
-                                        alpha: .11,
-                                      ),
-                                      foregroundColor: Colors.white,
-                                      minimumSize: const Size(0, 42),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 18,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(21),
-                                      ),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.queue_music_rounded,
-                                      size: 19,
-                                    ),
-                                    label: Text(
-                                      player.queue.isEmpty
-                                          ? '播放队列'
-                                          : '播放队列 · ${player.queue.length}',
-                                    ),
-                                  ),
-                                ],
+                              const SizedBox(height: 16),
+                              _NowPlayingActions(
+                                track: track,
+                                showLyrics: _showLyrics,
+                                onToggleLyrics: _toggleLyrics,
+                                onOpenQueue: widget.onOpenQueue,
                               ),
                             ],
                           ),
@@ -366,6 +383,108 @@ class _SheetPlayButton extends StatelessWidget {
       icon: Icon(
         player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
         size: 34,
+      ),
+    );
+  }
+}
+
+class _NowPlayingActions extends StatelessWidget {
+  const _NowPlayingActions({
+    required this.track,
+    required this.showLyrics,
+    required this.onToggleLyrics,
+    required this.onOpenQueue,
+  });
+
+  final LocalTrack track;
+  final bool showLyrics;
+  final VoidCallback onToggleLyrics;
+  final VoidCallback onOpenQueue;
+
+  @override
+  Widget build(BuildContext context) {
+    final library = context.watch<LibraryController>();
+    final isFavorite =
+        !track.isRemote && library.favorites.any((t) => t.path == track.path);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        if (!track.isRemote)
+          _SheetAction(
+            icon: isFavorite
+                ? Icons.favorite_rounded
+                : Icons.favorite_border_rounded,
+            label: isFavorite ? '已喜欢' : '喜欢',
+            active: isFavorite,
+            activeColor: const Color(0xFFE88996),
+            onPressed: () => library.toggleFavorite(track),
+          ),
+        if (!track.isRemote)
+          _SheetAction(
+            icon: Icons.playlist_add_rounded,
+            label: '歌单',
+            onPressed: () => addTrackToPlaylist(context, track),
+          ),
+        _SheetAction(
+          icon: showLyrics ? Icons.album_outlined : Icons.lyrics_outlined,
+          label: showLyrics ? '封面' : '歌词',
+          active: showLyrics,
+          onPressed: onToggleLyrics,
+        ),
+        _SheetAction(
+          icon: Icons.queue_music_rounded,
+          label: '队列',
+          onPressed: onOpenQueue,
+        ),
+      ],
+    );
+  }
+}
+
+class _SheetAction extends StatelessWidget {
+  const _SheetAction({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.active = false,
+    this.activeColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final bool active;
+  final Color? activeColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = active
+        ? (activeColor ?? const Color(0xFF7CD5C2))
+        : Colors.white.withValues(alpha: .84);
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 24, color: color),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  color: active ? color : Colors.white.withValues(alpha: .64),
+                  fontSize: 11.5,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

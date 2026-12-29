@@ -4,6 +4,8 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Added a persisted recently played list: playback records local and remote tracks through the core (`/api/v1/history`), library navigation now includes a Recent section, and the history can be cleared without touching tracks, playlists, or favorites.
+- Added mainstream player conveniences: a sleep timer (countdown presets or stop after the current track), "Play next" and "Add to queue" track actions, and an upgraded now-playing view with favorite, add-to-playlist, in-place synced lyrics, and queue actions.
 - The app now automatically scans the default Music folder on launch: `~/Music` (or `XDG_MUSIC_DIR`) on desktop, and the device `Music` folder on Android through MediaStore after the audio permission is granted; manual folder selection and rescanning remain available.
 - Restyled the Library and Discover top navigation around a Taobao-like elastic underline tab bar (sliding, stretching indicator) and a rounded search box with an embedded brand search button, integrated clear action, and unified search-kind tabs. The Library top navigation now switches between dedicated Songs, Playlists, and Favorites sections, including playlist grid and playlist detail views.
 - Hardened embedded core startup and lifecycle after the Soundisle pattern: desktop builds now launch `qilv-core` on an ephemeral loopback port with a token file, JSON port handshake, process-exit detection, and a `--parent-pid` watchdog; Android keeps the Go core alive across Activity recreation and passes an explicit data directory; boot shows a loading splash and retryable error screen instead of failing permanently.

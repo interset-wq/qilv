@@ -60,6 +60,7 @@ class MobileLibraryView extends StatelessWidget {
     return switch (section) {
       LibrarySection.songs => _songsView(context),
       LibrarySection.playlists => _playlistsView(context),
+      LibrarySection.recent => _recentView(context),
       LibrarySection.favorites => _favoritesView(context),
     };
   }
@@ -326,6 +327,86 @@ class MobileLibraryView extends StatelessWidget {
         );
       },
     );
+  }
+
+  Widget _recentView(BuildContext context) {
+    final tracks = library.historyTracks;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _ListHeader(
+                  title: '最近播放',
+                  meta: tracks.isEmpty
+                      ? '播放过的曲目会保存在本机'
+                      : '${tracks.length} 首 · 最近播放优先',
+                  showPlay: tracks.isNotEmpty,
+                  onPlayAll: () => _playAll(context, tracks, shuffle: false),
+                  onShuffle: () => _playAll(context, tracks, shuffle: true),
+                ),
+                if (tracks.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => _clearHistory(context),
+                      icon: const Icon(Icons.delete_sweep_outlined, size: 17),
+                      label: const Text('清空记录'),
+                    ),
+                  ),
+                const SizedBox(height: 4),
+              ],
+            ),
+          ),
+        ),
+        if (library.loading)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: QilvLoadingView(label: '正在读取最近播放…'),
+          )
+        else if (tracks.isEmpty)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: QilvEmptyState(
+              icon: Icons.history_rounded,
+              title: '还没有播放记录',
+              message: '开始播放歌曲后，最近听过的曲目会出现在这里。',
+            ),
+          )
+        else
+          _trackSliver(context, tracks),
+        const SliverToBoxAdapter(child: SizedBox(height: 20)),
+      ],
+    );
+  }
+
+  Future<void> _clearHistory(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('清空最近播放？'),
+        content: const Text('只会清除播放记录，不会删除本地曲目、歌单或收藏。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('清空'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await library.clearHistory();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('已清空最近播放')));
+    }
   }
 
   Widget _favoritesView(BuildContext context) {

@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../theme/qilv_art.dart';
 import 'synced_lyrics.dart';
+import 'track_actions.dart';
 
 class TrackRow extends StatelessWidget {
   const TrackRow({
@@ -138,25 +139,26 @@ class TrackRow extends StatelessWidget {
                             ),
                           ),
                         ),
-                        IconButton(
-                          tooltip: track.favorite ? '取消收藏' : '加入收藏',
-                          onPressed: () => library.toggleFavorite(track),
-                          icon: Icon(
-                            track.favorite
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            size: 19,
-                            color: track.favorite
-                                ? const Color(0xFFD27D79)
-                                : theme.colorScheme.onSurfaceVariant,
+                        if (!track.isRemote)
+                          IconButton(
+                            tooltip: track.favorite ? '取消收藏' : '加入收藏',
+                            onPressed: () => library.toggleFavorite(track),
+                            icon: Icon(
+                              track.favorite
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              size: 19,
+                              color: track.favorite
+                                  ? const Color(0xFFD27D79)
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                            constraints: BoxConstraints.tightFor(
+                              width: compact ? 38 : 34,
+                              height: compact ? 38 : 34,
+                            ),
                           ),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          constraints: BoxConstraints.tightFor(
-                            width: compact ? 38 : 34,
-                            height: compact ? 38 : 34,
-                          ),
-                        ),
                         SizedBox(
                           width: compact ? 36 : 34,
                           height: 36,
@@ -166,18 +168,47 @@ class TrackRow extends StatelessWidget {
                             iconSize: 20,
                             position: PopupMenuPosition.under,
                             onSelected: (value) async {
-                              if (value == 2) {
-                                _choosePlaylist(context, track);
+                              if (value == 1) {
+                                await player.playNext(track);
+                                if (context.mounted) {
+                                  _toast(context, '已设为下一首播放');
+                                }
+                              } else if (value == 5) {
+                                await player.addToQueue([track]);
+                                if (context.mounted) {
+                                  _toast(context, '已加入播放队列');
+                                }
+                              } else if (value == 2) {
+                                await addTrackToPlaylist(context, track);
                               } else if (value == 3) {
-                                _editMetadata(context, track, library);
+                                await _editMetadata(context, track, library);
                               } else if (value == 4) {
                                 _showLyrics(context, track);
                               }
                             },
-                            itemBuilder: (context) => const [
-                              PopupMenuItem(value: 2, child: Text('加入歌单')),
-                              PopupMenuItem(value: 3, child: Text('编辑曲目信息')),
-                              PopupMenuItem(value: 4, child: Text('查看歌词')),
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 1,
+                                child: Text('下一首播放'),
+                              ),
+                              const PopupMenuItem(
+                                value: 5,
+                                child: Text('加入播放队列'),
+                              ),
+                              if (!track.isRemote) ...[
+                                const PopupMenuItem(
+                                  value: 2,
+                                  child: Text('加入歌单'),
+                                ),
+                                const PopupMenuItem(
+                                  value: 3,
+                                  child: Text('编辑曲目信息'),
+                                ),
+                                const PopupMenuItem(
+                                  value: 4,
+                                  child: Text('查看歌词'),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -301,38 +332,9 @@ class TrackRow extends StatelessWidget {
     );
   }
 
-  Future<void> _choosePlaylist(BuildContext context, LocalTrack track) async {
-    final library = context.read<LibraryController>();
-    if (library.playlists.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('先创建一个歌单')));
-      return;
-    }
-    final selected = await showModalBottomSheet<PlaylistInfo>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const ListTile(title: Text('添加到歌单')),
-            for (final playlist in library.playlists)
-              ListTile(
-                leading: const Icon(Icons.queue_music_rounded),
-                title: Text(playlist.name),
-                subtitle: Text('${playlist.trackCount} 首曲目'),
-                onTap: () => Navigator.pop(context, playlist),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (selected == null || !context.mounted) return;
-    await library.addToPlaylist(selected, track);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('已加入「${selected.name}」')));
-    }
+  void _toast(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
