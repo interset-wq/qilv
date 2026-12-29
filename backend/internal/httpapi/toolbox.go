@@ -15,14 +15,29 @@ import (
 
 func (s *Server) updateTrackMetadata(w http.ResponseWriter, r *http.Request) {
 	var request struct {
-		Path   string `json:"path"`
-		Title  string `json:"title"`
-		Artist string `json:"artist"`
-		Album  string `json:"album"`
+		Path        string `json:"path"`
+		Title       string `json:"title"`
+		Artist      string `json:"artist"`
+		Album       string `json:"album"`
+		CoverURL    string `json:"coverUrl"`
+		CoverSource string `json:"coverSource"`
 	}
 	if err := decodeJSON(r, &request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
 		return
+	}
+	var coverData []byte
+	if strings.TrimSpace(request.CoverURL) != "" {
+		if s.covers == nil {
+			writeError(w, http.StatusServiceUnavailable, "covers_unavailable", "Cover store is not available")
+			return
+		}
+		result, err := s.covers.Fetch(r.Context(), request.CoverURL, request.CoverSource)
+		if err != nil {
+			writeCoverError(w, err)
+			return
+		}
+		coverData = result.Data
 	}
 	track, err := s.store.UpdateTrackMetadata(r.Context(), request.Path, request.Title, request.Artist, request.Album)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -33,7 +48,13 @@ func (s *Server) updateTrackMetadata(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "metadata_invalid", err.Error())
 		return
 	}
-	if s.covers.HasLocal(track.Path) {
+	if len(coverData) > 0 && s.covers != nil {
+		if err := s.covers.SaveLocal(track.Path, coverData); err != nil {
+			writeError(w, http.StatusInternalServerError, "cover_save_failed", "Unable to store track cover: "+err.Error())
+			return
+		}
+	}
+	if s.covers != nil && s.covers.HasLocal(track.Path) {
 		track.Cover = trackCoverURL(track.Path)
 	}
 	writeJSON(w, http.StatusOK, track)

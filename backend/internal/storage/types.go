@@ -13,6 +13,9 @@ type Track struct {
 	Favorite  bool      `json:"favorite"`
 	Cover     string    `json:"cover,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
+	// Filename is an optional scan-time hint for parsing "Artist - Title"
+	// fallbacks. It is never persisted.
+	Filename string `json:"filename,omitempty"`
 }
 
 type Root struct {

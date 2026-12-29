@@ -187,12 +187,16 @@ class LibraryController extends ChangeNotifier {
     required String title,
     required String artist,
     required String album,
+    String coverUrl = '',
+    String coverSource = '',
   }) async {
     await _api.updateTrackMetadata(
       path: track.path,
       title: title,
       artist: artist,
       album: album,
+      coverUrl: coverUrl,
+      coverSource: coverSource,
     );
     await refresh();
   }

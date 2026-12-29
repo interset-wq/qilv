@@ -141,11 +141,24 @@ class ApiClient {
     required String title,
     required String artist,
     required String album,
+    String coverUrl = '',
+    String coverSource = '',
   }) async {
     final data = await _request(
       'POST',
       '/api/v1/tracks/metadata',
-      body: {'path': path, 'title': title, 'artist': artist, 'album': album},
+      body: {
+        'path': path,
+        'title': title,
+        'artist': artist,
+        'album': album,
+        if (coverUrl.trim().isNotEmpty) 'coverUrl': coverUrl.trim(),
+        if (coverUrl.trim().isNotEmpty && coverSource.trim().isNotEmpty)
+          'coverSource': coverSource.trim(),
+      },
+      timeout: coverUrl.trim().isEmpty
+          ? const Duration(seconds: 30)
+          : const Duration(seconds: 45),
     );
     return LocalTrack.fromJson(data);
   }

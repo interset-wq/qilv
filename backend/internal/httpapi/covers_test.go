@@ -92,3 +92,33 @@ func TestCoverProxyRejectsPrivateTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdateMetadataRejectsPrivateCoverBeforeSaving(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	handler := NewServer(store, "").Handler()
+	path := "/music/track.mp3"
+	if err := store.UpsertTrack(t.Context(), storage.Track{
+		Path: path, Title: "Old title", Format: "mp3", Size: 10,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	body := strings.NewReader(`{"path":"/music/track.mp3","title":"New title","artist":"Artist","album":"Album","coverUrl":"http://127.0.0.1/cover.png","coverSource":"netease"}`)
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/tracks/metadata", body)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body)
+	}
+	tracks, err := store.Tracks(t.Context(), "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 || tracks[0].Title != "Old title" {
+		t.Fatalf("metadata changed despite cover failure: %#v", tracks)
+	}
+}

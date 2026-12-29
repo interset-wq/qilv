@@ -41,19 +41,23 @@ func (s *Server) coverProxy(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := s.covers.Fetch(r.Context(), rawURL, r.URL.Query().Get("source"))
 	if err != nil {
-		switch {
-		case errors.Is(err, covers.ErrInvalidURL):
-			writeError(w, http.StatusBadRequest, "invalid_cover_url", "Only public HTTP(S) cover urls are allowed")
-		case errors.Is(err, covers.ErrNotImage):
-			writeError(w, http.StatusBadGateway, "cover_not_image", "The provider did not return an image")
-		case errors.Is(err, covers.ErrTooLarge):
-			writeError(w, http.StatusBadGateway, "cover_too_large", "The cover image is too large")
-		default:
-			writeError(w, http.StatusBadGateway, "cover_unavailable", "Unable to load cover: "+err.Error())
-		}
+		writeCoverError(w, err)
 		return
 	}
 	writeImage(w, result)
+}
+
+func writeCoverError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, covers.ErrInvalidURL):
+		writeError(w, http.StatusBadRequest, "invalid_cover_url", "Only public HTTP(S) cover urls are allowed")
+	case errors.Is(err, covers.ErrNotImage):
+		writeError(w, http.StatusBadGateway, "cover_not_image", "The provider did not return an image")
+	case errors.Is(err, covers.ErrTooLarge):
+		writeError(w, http.StatusBadGateway, "cover_too_large", "The cover image is too large")
+	default:
+		writeError(w, http.StatusBadGateway, "cover_unavailable", "Unable to load cover: "+err.Error())
+	}
 }
 
 func (s *Server) trackCover(w http.ResponseWriter, r *http.Request) {

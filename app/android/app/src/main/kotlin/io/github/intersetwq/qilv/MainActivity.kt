@@ -296,6 +296,7 @@ class MainActivity : AudioServiceActivity() {
                 tracks.add(
                     AudioTrack(
                         uri = uriString,
+                        filename = name,
                         title = title,
                         artist = artist,
                         album = album,
@@ -360,6 +361,7 @@ class MainActivity : AudioServiceActivity() {
                     jsonTracks.put(
                         JSONObject()
                             .put("path", track.uri)
+                            .put("filename", track.filename)
                             .put("title", track.title)
                             .put("artist", track.artist)
                             .put("album", track.album)
@@ -475,6 +477,7 @@ class MainActivity : AudioServiceActivity() {
         }
         return AudioTrack(
             uri = trackPath,
+            filename = name,
             title = title?.takeIf(String::isNotBlank)
                 ?: name.substringBeforeLast('.', name),
             artist = artist.orEmpty(),
@@ -685,6 +688,7 @@ class MainActivity : AudioServiceActivity() {
 
     private data class AudioTrack(
         val uri: String,
+        val filename: String,
         val title: String,
         val artist: String,
         val album: String,

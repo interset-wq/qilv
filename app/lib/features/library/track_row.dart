@@ -5,6 +5,7 @@ import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
+import 'metadata_editor.dart';
 import 'synced_lyrics.dart';
 import 'track_actions.dart';
 import '../shared/cover_art.dart';
@@ -224,10 +225,7 @@ class TrackRow extends StatelessWidget {
     LocalTrack track,
     LibraryController library,
   ) async {
-    final result = await showDialog<_TrackMetadata>(
-      context: context,
-      builder: (_) => _MetadataDialog(track: track),
-    );
+    final result = await showTrackMetadataEditor(context, track);
     if (result == null || !context.mounted) return;
     try {
       await library.updateTrackMetadata(
@@ -235,10 +233,15 @@ class TrackRow extends StatelessWidget {
         title: result.title,
         artist: result.artist,
         album: result.album,
+        coverUrl: result.coverUrl,
+        coverSource: result.coverSource,
       );
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('曲目信息已更新')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.coverUrl.isEmpty ? '曲目信息已更新' : '曲目信息与封面已更新'),
+          ),
+        );
       }
     } catch (error) {
       if (context.mounted) {
@@ -330,111 +333,5 @@ class TrackRow extends StatelessWidget {
   void _toast(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
-  }
-}
-
-class _TrackMetadata {
-  const _TrackMetadata({
-    required this.title,
-    required this.artist,
-    required this.album,
-  });
-
-  final String title;
-  final String artist;
-  final String album;
-}
-
-class _MetadataDialog extends StatefulWidget {
-  const _MetadataDialog({required this.track});
-
-  final LocalTrack track;
-
-  @override
-  State<_MetadataDialog> createState() => _MetadataDialogState();
-}
-
-class _MetadataDialogState extends State<_MetadataDialog> {
-  late final TextEditingController _title;
-  late final TextEditingController _artist;
-  late final TextEditingController _album;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _title = TextEditingController(text: widget.track.title);
-    _artist = TextEditingController(text: widget.track.artist);
-    _album = TextEditingController(text: widget.track.album);
-  }
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _artist.dispose();
-    _album.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final title = _title.text.trim();
-    if (title.isEmpty) {
-      setState(() => _error = '曲目名称不能为空');
-      return;
-    }
-    Navigator.of(context).pop(
-      _TrackMetadata(
-        title: title,
-        artist: _artist.text.trim(),
-        album: _album.text.trim(),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('编辑曲目信息'),
-      content: SingleChildScrollView(
-        child: SizedBox(
-          width: 380,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _title,
-                autofocus: true,
-                decoration: InputDecoration(
-                  labelText: '曲目名称',
-                  errorText: _error,
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _artist,
-                decoration: const InputDecoration(labelText: '歌手'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _album,
-                decoration: const InputDecoration(labelText: '专辑'),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '只修改栖律曲库里的显示信息，不会改写原始音频文件；之后重新扫描会以音频内嵌标签为准更新显示信息。',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
-        ),
-        FilledButton(onPressed: _save, child: const Text('保存')),
-      ],
-    );
   }
 }

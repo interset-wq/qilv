@@ -105,7 +105,14 @@ func (s *Scanner) Import(ctx context.Context, rootURI string, tracks []storage.T
 		if !audioFormats["."+track.Format] {
 			return 0, errors.New("unsupported audio format")
 		}
-		track.Title = strings.TrimSpace(track.Title)
+		filename := strings.TrimSpace(track.Filename)
+		if filename == "" {
+			filename = filenameFromPath(track.Path)
+		}
+		track.Title, track.Artist, track.Album = NormalizeTrackMetadata(
+			track.Title, track.Artist, track.Album, filename,
+		)
+		track.Filename = ""
 		if track.Size < 0 {
 			return 0, errors.New("track size cannot be negative")
 		}
@@ -141,27 +148,28 @@ func (s *Scanner) ScanRoots(ctx context.Context) (int, error) {
 }
 
 func (s *Scanner) readTrack(path string, info os.FileInfo) storage.Track {
+	filename := filepath.Base(path)
 	track := storage.Track{
-		Path: path, Title: strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)),
+		Path:   path,
 		Format: strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), "."),
 		Size:   info.Size(), UpdatedAt: info.ModTime().UTC().Truncate(time.Second),
 	}
 	file, err := os.Open(path)
 	if err != nil {
+		track.Title, track.Artist, track.Album = NormalizeTrackMetadata("", "", "", filename)
 		s.saveSidecarCover(path)
 		return track
 	}
 	metadata, readErr := tag.ReadFrom(file)
 	_ = file.Close()
 	if readErr != nil {
+		track.Title, track.Artist, track.Album = NormalizeTrackMetadata("", "", "", filename)
 		s.saveSidecarCover(path)
 		return track
 	}
-	if title := strings.TrimSpace(metadata.Title()); title != "" {
-		track.Title = title
-	}
-	track.Artist = strings.TrimSpace(metadata.Artist())
-	track.Album = strings.TrimSpace(metadata.Album())
+	track.Title, track.Artist, track.Album = NormalizeTrackMetadata(
+		metadata.Title(), metadata.Artist(), metadata.Album(), filename,
+	)
 	saved := false
 	if picture := metadata.Picture(); picture != nil && len(picture.Data) > 0 {
 		saved = s.covers.SaveLocal(path, picture.Data) == nil
