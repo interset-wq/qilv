@@ -7,6 +7,7 @@ import '../discover/online_dialogs.dart';
 import '../discover/qr_login_dialog.dart';
 import '../discover/user_playlists_sheet.dart';
 import '../shared/qilv_layout.dart';
+import '../shared/source_logo.dart';
 import '../shared/state_views.dart';
 import 'rankings_page.dart';
 import 'sources_mobile.dart';
@@ -289,14 +290,10 @@ class _SourcesPageState extends State<SourcesPage> {
                   color: theme.colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: Text(
-                  source.name.trim().isEmpty
-                      ? '音'
-                      : source.name.trim().substring(0, 1),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: QilvSourceLogo(
+                  source: source.id,
+                  size: 19,
+                  color: theme.colorScheme.primary,
                 ),
               ),
               const SizedBox(width: 9),

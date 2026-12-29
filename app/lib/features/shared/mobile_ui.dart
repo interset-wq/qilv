@@ -194,6 +194,7 @@ class QilvMobilePill extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.icon,
+    this.leading,
     this.trailing,
   });
 
@@ -201,6 +202,7 @@ class QilvMobilePill extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final IconData? icon;
+  final Widget? leading;
   final Widget? trailing;
 
   @override
@@ -240,7 +242,13 @@ class QilvMobilePill extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (icon != null) ...[
+                    if (leading != null) ...[
+                      IconTheme(
+                        data: IconThemeData(color: fg),
+                        child: leading!,
+                      ),
+                      const SizedBox(width: 6),
+                    ] else if (icon != null) ...[
                       Icon(icon, size: 16, color: fg),
                       const SizedBox(width: 6),
                     ],

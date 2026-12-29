@@ -131,6 +131,7 @@ class _DiscoverSearchPageState extends State<DiscoverSearchPage> {
                         final source = eligibleSources[index];
                         return QilvSourcePill(
                           label: source.name,
+                          sourceId: source.id,
                           compact: true,
                           selected: discovery.selectedSourceIds.contains(
                             source.id,

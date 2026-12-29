@@ -398,6 +398,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
               for (final source in collectionSources)
                 QilvSourcePill(
                   label: source.name,
+                  sourceId: source.id,
                   selected: _source == source.id,
                   onTap: enabled ? () => _selectSource(source.id) : () {},
                 ),

@@ -87,8 +87,10 @@ class MobileCollectionsView extends StatelessWidget {
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (_, index) {
                   final source = sources[index];
-                  return QilvMobilePill(
+                  return QilvSourcePill(
                     label: source.name,
+                    sourceId: source.id,
+                    compact: true,
                     selected: sourceId == source.id,
                     onTap: () => onSelectSource(source.id),
                   );

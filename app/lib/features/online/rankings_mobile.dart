@@ -84,8 +84,10 @@ class MobileRankingsView extends StatelessWidget {
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (_, index) {
                   final source = sources[index];
-                  return QilvMobilePill(
+                  return QilvSourcePill(
                     label: source.name,
+                    sourceId: source.id,
+                    compact: true,
                     selected: selectedSource == source.id,
                     onTap: () => onSelectSource(source.id),
                   );

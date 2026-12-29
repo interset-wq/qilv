@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'source_logo.dart';
+
 import 'mobile_ui.dart';
 
 /// Bordered surface matching the quiet white cards in the design language.
@@ -203,15 +205,25 @@ class QilvSourcePill extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.compact = false,
+    this.sourceId = '',
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
   final bool compact;
+  final String sourceId;
 
   @override
   Widget build(BuildContext context) {
-    return QilvMobilePill(label: label, selected: selected, onTap: onTap);
+    return QilvMobilePill(
+      label: label,
+      selected: selected,
+      onTap: onTap,
+      leading: QilvSourceLogo(
+        source: sourceId.isNotEmpty ? sourceId : label,
+        size: compact ? 17 : 18,
+      ),
+    );
   }
 }

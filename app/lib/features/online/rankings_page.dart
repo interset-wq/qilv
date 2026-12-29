@@ -240,6 +240,7 @@ class _RankingsPageState extends State<RankingsPage> {
               for (final source in rankingSources)
                 QilvSourcePill(
                   label: source.name,
+                  sourceId: source.id,
                   selected: _source == source.id,
                   onTap: enabled ? () => _selectSource(source.id) : () {},
                 ),

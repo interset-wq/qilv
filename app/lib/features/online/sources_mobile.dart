@@ -4,6 +4,7 @@ import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
+import '../shared/source_logo.dart';
 import '../shared/state_views.dart';
 
 /// Mobile source manager: provider cards with capability summaries and bottom
@@ -233,14 +234,10 @@ class _MobileSourceCard extends StatelessWidget {
                   color: theme.colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Text(
-                  source.name.trim().isEmpty
-                      ? '音'
-                      : source.name.trim().substring(0, 1),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w800,
-                  ),
+                child: QilvSourceLogo(
+                  source: source.id,
+                  size: 24,
+                  color: theme.colorScheme.primary,
                 ),
               ),
               const SizedBox(width: 11),
@@ -516,14 +513,10 @@ Future<void> showMobileSourceDetailSheet(
                     color: theme.colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Text(
-                    source.name.trim().isEmpty
-                        ? '音'
-                        : source.name.trim().substring(0, 1),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  child: QilvSourceLogo(
+                    source: source.id,
+                    size: 22,
+                    color: theme.colorScheme.primary,
                   ),
                 ),
                 const SizedBox(width: 10),

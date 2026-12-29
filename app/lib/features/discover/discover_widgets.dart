@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/models.dart';
 import '../../theme/qilv_art.dart';
 import '../shared/mobile_ui.dart';
+import '../shared/source_logo.dart';
 import '../shared/qilv_layout.dart';
 
 /// Source information aside shown beside result groups on wide screens.
@@ -172,6 +173,7 @@ class DiscoverSearchPanel extends StatelessWidget {
                     if (i > 0) const SizedBox(width: 7),
                     QilvSourcePill(
                       label: sources[i].name,
+                      sourceId: sources[i].id,
                       selected: selectedSourceIds.contains(sources[i].id),
                       onTap: () => onToggleSource(
                         sources[i].id,
@@ -196,6 +198,7 @@ class DiscoverSearchPanel extends StatelessWidget {
                 for (final source in sources)
                   QilvSourcePill(
                     label: source.name,
+                    sourceId: source.id,
                     selected: selectedSourceIds.contains(source.id),
                     onTap: () => onToggleSource(
                       source.id,
@@ -274,6 +277,7 @@ class DiscoverSearchPanel extends StatelessWidget {
                 final source = sources[index];
                 return QilvSourcePill(
                   label: source.name,
+                  sourceId: source.id,
                   compact: true,
                   selected: selectedSourceIds.contains(source.id),
                   onTap: () => onToggleSource(
@@ -561,9 +565,15 @@ class RemotePlaylistCard extends StatelessWidget {
 
 /// Shared source badge used in Discover headers and sources.
 class SourceMark extends StatelessWidget {
-  const SourceMark({super.key, required this.label, this.size = 24});
+  const SourceMark({
+    super.key,
+    required this.label,
+    this.sourceId = '',
+    this.size = 24,
+  });
 
   final String label;
+  final String sourceId;
   final double size;
 
   @override
@@ -579,12 +589,17 @@ class SourceMark extends StatelessWidget {
         color: theme.colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(size * .3),
       ),
-      child: Text(
-        initial,
-        style: theme.textTheme.labelSmall?.copyWith(
-          fontSize: size * .45,
-          fontWeight: FontWeight.w700,
-          color: theme.colorScheme.primary,
+      child: QilvSourceLogo(
+        source: sourceId.isNotEmpty ? sourceId : label,
+        size: size * .64,
+        color: theme.colorScheme.primary,
+        fallback: Text(
+          initial,
+          style: theme.textTheme.labelSmall?.copyWith(
+            fontSize: size * .45,
+            fontWeight: FontWeight.w700,
+            color: theme.colorScheme.primary,
+          ),
         ),
       ),
     );

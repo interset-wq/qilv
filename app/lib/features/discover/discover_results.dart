@@ -185,7 +185,7 @@ class DiscoverResultsView extends StatelessWidget {
         children: [
           Row(
             children: [
-              SourceMark(label: group.name),
+              SourceMark(label: group.name, sourceId: group.source),
               const SizedBox(width: 9),
               Text(
                 group.name,
@@ -269,7 +269,7 @@ class DiscoverResultsView extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Row(
                 children: [
-                  SourceMark(label: group.name),
+                  SourceMark(label: group.name, sourceId: group.source),
                   const SizedBox(width: 9),
                   Text(
                     group.name,
