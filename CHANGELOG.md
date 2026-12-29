@@ -4,6 +4,7 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Persisted the default Music auto-scan completion flag so the app no longer rescans the entire library on every launch: existing libraries from earlier versions skip automatic scanning once and keep their persisted roots/tracks, while fresh installs scan once (and users can still trigger a manual rescan or add folders at any time).
 - Redesigned the mobile rankings navigation into a vertical chart directory: each source-backed chart is a full-width card with cover, update schedule, track count, and a live top-three song preview, plus a compact title/refresh header, so the page fills the screen and scrolls naturally instead of leaving a large empty area under two horizontal cards.
 - Unified chart details with the playlist detail experience: rankings are now a chart catalog where tapping a chart opens the same full-screen `Stack` detail page, loading its songs with ranked numbering, update frequency, description, play count, and the standard play/queue/import/download actions instead of expanding songs inline in the rankings page.
 - Replaced remote playlist/album bottom-sheet previews with a full-screen `Stack` detail page used by Discover recommendations, search results, category playlists, and user playlists. The page layers a blurred cover backdrop, floating back bar, immersive cover/title/meta header, play/queue/import/download actions, and a rounded track surface with loading, retry, empty, and pull-to-refresh states; empty sheets were removed.

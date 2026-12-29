@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'android_library_bridge.dart';
 import 'api_client.dart';
@@ -40,23 +41,38 @@ class LibraryController extends ChangeNotifier {
     }
     if (error == null && !_defaultScanStarted) {
       _defaultScanStarted = true;
-      unawaited(_autoScanDefaultMusic());
+      unawaited(_maybeAutoScanDefaultMusic());
     }
   }
 
-  Future<void> _autoScanDefaultMusic() async {
+  static const _autoScanCompletedKey = 'library.autoScan.completed.v1';
+
+  Future<void> _maybeAutoScanDefaultMusic() async {
     try {
-      if (kIsWeb) return;
-      if (Platform.isAndroid) {
-        await scanWith(const AndroidLibraryBridge().autoScanDefaultMusic);
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_autoScanCompletedKey) ?? false) return;
+      // Existing libraries from earlier versions already have persisted roots
+      // or tracks; do not trigger a full scan again after upgrading.
+      if (tracks.isNotEmpty || roots.isNotEmpty) {
+        await prefs.setBool(_autoScanCompletedKey, true);
         return;
       }
-      final path = defaultMusicDirectoryPath();
-      if (path != null) {
-        await scanWith(() => _api.scan(path));
+      if (kIsWeb) {
+        await prefs.setBool(_autoScanCompletedKey, true);
+        return;
       }
+      if (Platform.isAndroid) {
+        await scanWith(const AndroidLibraryBridge().autoScanDefaultMusic);
+      } else {
+        final path = defaultMusicDirectoryPath();
+        if (path != null) {
+          await scanWith(() => _api.scan(path));
+        }
+      }
+      await prefs.setBool(_autoScanCompletedKey, true);
     } catch (_) {
       // Automatic scanning is best-effort; manual folder selection remains.
+      // Leave the flag unset so a later launch can retry if startup failed.
     }
   }
 
