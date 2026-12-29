@@ -9,6 +9,7 @@ import '../../core/player_controller.dart';
 import '../assistant/assistant_page.dart';
 import '../discover/discover_page.dart';
 import '../library/library_page.dart';
+import '../library/local_playlist_page.dart';
 import '../online/collections_page.dart';
 import '../online/lyrics_page.dart';
 import '../online/rankings_page.dart';
@@ -99,7 +100,6 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   ShellScreen _screen = ShellScreen.library;
   ShellScreen _secondaryReturn = ShellScreen.discover;
-  final _selectedPlaylist = ValueNotifier<int?>(null);
   LibrarySection _librarySection = LibrarySection.songs;
   bool _nowPlaying = false;
 
@@ -118,12 +118,6 @@ class _AppShellState extends State<AppShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) showQueueSheet(context);
     });
-  }
-
-  @override
-  void dispose() {
-    _selectedPlaylist.dispose();
-    super.dispose();
   }
 
   void _navigate(ShellScreen screen, {bool root = false}) {
@@ -157,14 +151,6 @@ class _AppShellState extends State<AppShell> {
     setState(() => _librarySection = section);
   }
 
-  void _openPlaylist(int id) {
-    _selectedPlaylist.value = id;
-    setState(() {
-      _librarySection = LibrarySection.playlists;
-      _screen = ShellScreen.library;
-    });
-  }
-
   PlayerController? _player() {
     try {
       return context.read<PlayerController>();
@@ -174,7 +160,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _pageFor(ShellScreen screen) => switch (screen) {
-    ShellScreen.library => LibraryPage(playlistSelection: _selectedPlaylist),
+    ShellScreen.library => const LibraryPage(),
     ShellScreen.discover => const DiscoverPage(),
     ShellScreen.toolbox => const ToolboxPage(),
     ShellScreen.assistant => const AssistantPage(),
@@ -503,14 +489,8 @@ class _AppShellState extends State<AppShell> {
                         count: index == 0 && library.tracks.isNotEmpty
                             ? library.tracks.length
                             : null,
-                        onTap: () {
-                          if (_primaryItems[index].screen ==
-                                  ShellScreen.library &&
-                              _selectedPlaylist.value != null) {
-                            _selectedPlaylist.value = null;
-                          }
-                          _navigate(_primaryItems[index].screen, root: true);
-                        },
+                        onTap: () =>
+                            _navigate(_primaryItems[index].screen, root: true),
                       ),
                     const SizedBox(height: 16),
                     _navLabel(context, '在线音乐'),
@@ -569,44 +549,29 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _playlistList(BuildContext context, List<PlaylistInfo> playlists) {
-    return ValueListenableBuilder<int?>(
-      valueListenable: _selectedPlaylist,
-      builder: (context, selectedId, _) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < playlists.length; i++)
-              _playlistItem(context, playlists[i], i, selectedId),
-          ],
-        );
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < playlists.length; i++)
+          _playlistItem(context, playlists[i], i),
+      ],
     );
   }
 
-  Widget _playlistItem(
-    BuildContext context,
-    PlaylistInfo playlist,
-    int index,
-    int? selectedId,
-  ) {
+  Widget _playlistItem(BuildContext context, PlaylistInfo playlist, int index) {
     final theme = Theme.of(context);
-    final selected =
-        selectedId == playlist.id && _screen == ShellScreen.library;
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Semantics(
         button: true,
-        selected: selected,
         label: '歌单 ${playlist.name}',
-        onTap: () => _openPlaylist(playlist.id),
+        onTap: () => openLocalPlaylistPage(context, playlist),
         child: ExcludeSemantics(
           child: Material(
-            color: selected
-                ? theme.colorScheme.primaryContainer.withValues(alpha: .6)
-                : Colors.transparent,
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             child: InkWell(
-              onTap: () => _openPlaylist(playlist.id),
+              onTap: () => openLocalPlaylistPage(context, playlist),
               borderRadius: BorderRadius.circular(10),
               child: SizedBox(
                 height: 34,
@@ -630,12 +595,8 @@ class _AppShellState extends State<AppShell> {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontSize: 12.5,
-                            color: selected
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.onSurfaceVariant,
-                            fontWeight: selected
-                                ? FontWeight.w600
-                                : FontWeight.w400,
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w400,
                           ),
                         ),
                       ),

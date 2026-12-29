@@ -12,15 +12,12 @@ import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
 import 'library_mobile.dart';
 import 'library_overview.dart';
+import 'local_playlist_page.dart';
 import 'playlist_actions.dart';
 import 'track_row.dart';
 
 class LibraryPage extends StatefulWidget {
-  const LibraryPage({super.key, this.playlistSelection});
-
-  /// Optional shared selection so the sidebar playlist list can open a
-  /// playlist directly in the library page.
-  final ValueNotifier<int?>? playlistSelection;
+  const LibraryPage({super.key});
 
   @override
   State<LibraryPage> createState() => _LibraryPageState();
@@ -30,15 +27,7 @@ class _LibraryPageState extends State<LibraryPage> {
   final _search = TextEditingController();
   bool _showFavorites = false;
   bool _showRecent = false;
-  int? _playlistId;
-  Future<List<LocalTrack>>? _playlistRequest;
   LibraryController? _linkedLibrary;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.playlistSelection?.addListener(_onExternalPlaylist);
-  }
 
   @override
   void didChangeDependencies() {
@@ -57,65 +46,17 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   @override
-  void didUpdateWidget(covariant LibraryPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.playlistSelection != widget.playlistSelection) {
-      oldWidget.playlistSelection?.removeListener(_onExternalPlaylist);
-      widget.playlistSelection?.addListener(_onExternalPlaylist);
-    }
-  }
-
-  @override
   void dispose() {
     _linkedLibrary?.removeListener(_syncExternalQuery);
-    widget.playlistSelection?.removeListener(_onExternalPlaylist);
     _search.dispose();
     super.dispose();
   }
 
-  void _onExternalPlaylist() {
-    if (!mounted) return;
-    final id = widget.playlistSelection?.value;
-    if (id == _playlistId) return;
-    if (id == null) {
-      if (_playlistId == null) return;
-      setState(() {
-        _playlistId = null;
-        _playlistRequest = null;
-      });
-      return;
-    }
-    final library = context.read<LibraryController>();
-    if (!library.playlists.any((playlist) => playlist.id == id)) return;
-    setState(() {
-      _showFavorites = false;
-      _showRecent = false;
-      _playlistId = id;
-      _playlistRequest = context.read<ApiClient>().playlistTracks(id);
-    });
-  }
-
-  void _syncPlaylistSelection(int? id) {
-    final selection = widget.playlistSelection;
-    if (selection != null && selection.value != id) {
-      selection.value = id;
-    }
-  }
-
-  void _applyFilter({
-    bool favorites = false,
-    bool recent = false,
-    int? playlistId,
-  }) {
+  void _applyFilter({bool favorites = false, bool recent = false}) {
     setState(() {
       _showFavorites = favorites;
       _showRecent = recent;
-      _playlistId = playlistId;
-      _playlistRequest = playlistId == null
-          ? null
-          : context.read<ApiClient>().playlistTracks(playlistId);
     });
-    _syncPlaylistSelection(playlistId);
   }
 
   @override
@@ -135,21 +76,10 @@ class _LibraryPageState extends State<LibraryPage> {
             library: library,
             section: shell.librarySection,
             search: _search,
-            playlistId: _playlistId,
-            playlistRequest: _playlistRequest,
             onScan: () => _scan(context, library),
             onCancelScan: () => _cancelScan(context, library),
             onAddFolder: () => _addFolder(context, library),
             onCreatePlaylist: () => createPlaylistAction(context),
-            onFilterSelected: ({favorites = false, playlistId}) =>
-                _applyFilter(favorites: favorites, playlistId: playlistId),
-            onRetryPlaylist: () {
-              final id = _playlistId;
-              if (id == null) return;
-              setState(() {
-                _playlistRequest = context.read<ApiClient>().playlistTracks(id);
-              });
-            },
           );
         }
         final tracks = _showRecent
@@ -157,17 +87,10 @@ class _LibraryPageState extends State<LibraryPage> {
             : _showFavorites
             ? library.favorites
             : library.tracks;
-        final selectedPlaylist = _playlistId == null
-            ? null
-            : library.playlists
-                  .where((playlist) => playlist.id == _playlistId)
-                  .firstOrNull;
-        final featurePlaylist =
-            selectedPlaylist ?? library.playlists.firstOrNull;
+        final featurePlaylist = library.playlists.firstOrNull;
         final hasTracks = library.tracks.isNotEmpty;
         final pristineEmpty =
             !library.loading &&
-            _playlistId == null &&
             library.roots.isEmpty &&
             library.playlists.isEmpty &&
             library.query.trim().isEmpty &&
@@ -256,67 +179,11 @@ class _LibraryPageState extends State<LibraryPage> {
           const SizedBox(height: 8),
         ];
 
-        if (!library.loading && _playlistId != null) {
-          final request = _playlistRequest;
-          if (request != null) {
-            return FutureBuilder<List<LocalTrack>>(
-              future: request,
-              builder: (context, snapshot) {
-                final Widget sliver;
-                if (snapshot.connectionState != ConnectionState.done) {
-                  sliver = const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: QilvLoadingView(label: '正在打开歌单…'),
-                  );
-                } else if (snapshot.hasError) {
-                  sliver = SliverPadding(
-                    padding: EdgeInsets.fromLTRB(horizontal, 8, horizontal, 12),
-                    sliver: SliverToBoxAdapter(
-                      child: QilvErrorBanner(
-                        message: '无法打开歌单：${snapshot.error}',
-                        onRetry: () => setState(() {
-                          _playlistRequest = context
-                              .read<ApiClient>()
-                              .playlistTracks(_playlistId!);
-                        }),
-                      ),
-                    ),
-                  );
-                } else {
-                  final playlistTracks = snapshot.data ?? const <LocalTrack>[];
-                  sliver = playlistTracks.isEmpty
-                      ? const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: QilvEmptyState(
-                            icon: Icons.queue_music_rounded,
-                            title: '这个歌单还是空的',
-                            message: '回到全部歌曲，在曲目菜单中选择「加入歌单」。',
-                          ),
-                        )
-                      : _trackListSliver(
-                          context,
-                          playlistTracks,
-                          horizontal,
-                          contentWidth,
-                          playlistId: _playlistId,
-                        );
-                }
-                return _pageScroll(top, sliver, horizontal, topPadding);
-              },
-            );
-          }
-        }
-
         final Widget content;
         if (library.loading) {
           content = const SliverFillRemaining(
             hasScrollBody: false,
             child: QilvLoadingView(label: '正在读取本地曲库…'),
-          );
-        } else if (_playlistId != null) {
-          content = const SliverFillRemaining(
-            hasScrollBody: false,
-            child: QilvLoadingView(label: '正在打开歌单…'),
           );
         } else if (tracks.isEmpty) {
           content = SliverFillRemaining(
@@ -440,17 +307,12 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   Widget _filters(BuildContext context, LibraryController library) {
-    final selectedPlaylist = _playlistId == null
-        ? null
-        : library.playlists
-              .where((playlist) => playlist.id == _playlistId)
-              .firstOrNull;
     final tabs = <Widget>[
       _filterTab(
         context,
         label: '全部歌曲',
         count: library.tracks.length,
-        selected: !_showFavorites && !_showRecent && _playlistId == null,
+        selected: !_showFavorites && !_showRecent,
         onTap: () => _applyFilter(),
       ),
       _filterTab(
@@ -470,7 +332,12 @@ class _LibraryPageState extends State<LibraryPage> {
       if (library.playlists.isNotEmpty)
         PopupMenuButton<int>(
           tooltip: '打开歌单',
-          onSelected: (id) => _applyFilter(playlistId: id),
+          onSelected: (id) {
+            final playlist = library.playlists
+                .where((item) => item.id == id)
+                .firstOrNull;
+            if (playlist != null) openLocalPlaylistPage(context, playlist);
+          },
           itemBuilder: (context) => [
             for (final playlist in library.playlists)
               PopupMenuItem(
@@ -480,8 +347,8 @@ class _LibraryPageState extends State<LibraryPage> {
           ],
           child: _filterTab(
             context,
-            label: selectedPlaylist?.name ?? '歌单',
-            selected: _playlistId != null,
+            label: '歌单',
+            selected: false,
             trailing: Icons.expand_more_rounded,
             onTap: null,
           ),
@@ -580,9 +447,8 @@ class _LibraryPageState extends State<LibraryPage> {
     return result;
   }
 
-  String _listTitle(LibraryController library, String? selectedName) {
+  String _listTitle(LibraryController library) {
     if (library.query.trim().isNotEmpty) return '搜索结果';
-    if (selectedName != null) return selectedName;
     if (_showRecent) return '最近播放';
     if (_showFavorites) return '我的收藏';
     return '全部歌曲';
@@ -595,20 +461,13 @@ class _LibraryPageState extends State<LibraryPage> {
     bool narrow,
   ) {
     final theme = Theme.of(context);
-    final selectedPlaylist = _playlistId == null
-        ? null
-        : library.playlists
-              .where((playlist) => playlist.id == _playlistId)
-              .firstOrNull;
     final query = library.query.trim();
-    final meta = _playlistId != null
-        ? '本地歌单'
-        : query.isNotEmpty
+    final meta = query.isNotEmpty
         ? '${tracks.length} 首匹配'
         : _showRecent
         ? '${tracks.length} 首最近播放'
         : '${tracks.length} 首歌曲';
-    final hasPlayable = tracks.isNotEmpty && _playlistId == null;
+    final hasPlayable = tracks.isNotEmpty;
     return Row(
       children: [
         Expanded(
@@ -616,7 +475,7 @@ class _LibraryPageState extends State<LibraryPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _listTitle(library, selectedPlaylist?.name),
+                _listTitle(library),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall?.copyWith(
@@ -648,27 +507,6 @@ class _LibraryPageState extends State<LibraryPage> {
             tooltip: '随机播放当前列表',
             onPressed: () => _playAll(context, tracks, shuffle: true),
             icon: const Icon(Icons.shuffle_rounded, size: 18),
-            style: IconButton.styleFrom(
-              minimumSize: Size.square(narrow ? 42 : 38),
-              padding: EdgeInsets.zero,
-            ),
-          ),
-        ],
-        if (selectedPlaylist != null) ...[
-          IconButton.outlined(
-            tooltip: '重命名歌单',
-            onPressed: () => renamePlaylistAction(context, selectedPlaylist),
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            style: IconButton.styleFrom(
-              minimumSize: Size.square(narrow ? 42 : 38),
-              padding: EdgeInsets.zero,
-            ),
-          ),
-          const SizedBox(width: 8),
-          IconButton.outlined(
-            tooltip: '删除歌单',
-            onPressed: () => _deletePlaylist(context, selectedPlaylist),
-            icon: const Icon(Icons.delete_outline_rounded, size: 18),
             style: IconButton.styleFrom(
               minimumSize: Size.square(narrow ? 42 : 38),
               padding: EdgeInsets.zero,
@@ -764,9 +602,8 @@ class _LibraryPageState extends State<LibraryPage> {
     BuildContext context,
     List<LocalTrack> tracks,
     double horizontal,
-    double contentWidth, {
-    int? playlistId,
-  }) {
+    double contentWidth,
+  ) {
     final compact = contentWidth < 560;
     if (compact) {
       return SliverPadding(
@@ -774,14 +611,8 @@ class _LibraryPageState extends State<LibraryPage> {
         sliver: SliverList.separated(
           itemCount: tracks.length,
           separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (context, index) => TrackRow(
-            track: tracks[index],
-            queue: tracks,
-            index: index + 1,
-            onRemoveFromPlaylist: playlistId == null
-                ? null
-                : () => _removeTrack(context, playlistId, tracks[index]),
-          ),
+          itemBuilder: (context, index) =>
+              TrackRow(track: tracks[index], queue: tracks, index: index + 1),
         ),
       );
     }
@@ -828,10 +659,6 @@ class _LibraryPageState extends State<LibraryPage> {
                     track: tracks[index],
                     queue: tracks,
                     index: index + 1,
-                    onRemoveFromPlaylist: playlistId == null
-                        ? null
-                        : () =>
-                              _removeTrack(context, playlistId, tracks[index]),
                   ),
                 ),
               );
@@ -948,29 +775,5 @@ class _LibraryPageState extends State<LibraryPage> {
             .showSnackBar(SnackBar(content: Text('扫描失败：$error')));
       }
     }
-  }
-
-  Future<void> _deletePlaylist(
-    BuildContext context,
-    PlaylistInfo playlist,
-  ) async {
-    final deleted = await deletePlaylistAction(context, playlist);
-    if (deleted && mounted) _applyFilter();
-  }
-
-  Future<void> _removeTrack(
-    BuildContext context,
-    int playlistId,
-    LocalTrack track,
-  ) async {
-    final removed = await removeTrackFromPlaylistAction(
-      context,
-      playlistId,
-      track,
-    );
-    if (!removed || !mounted) return;
-    setState(() {
-      _playlistRequest = context.read<ApiClient>().playlistTracks(playlistId);
-    });
   }
 }

@@ -11,13 +11,8 @@ import '../shared/mobile_ui.dart';
 import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
 import 'library_search_page.dart';
-import 'playlist_actions.dart';
+import 'local_playlist_page.dart';
 import 'track_row.dart';
-
-typedef MobileLibraryFilterCallback = void Function({
-  bool favorites,
-  int? playlistId,
-});
 
 /// Mobile-first library with top-level Song, Playlist, and Favorite sections.
 class MobileLibraryView extends StatelessWidget {
@@ -26,27 +21,19 @@ class MobileLibraryView extends StatelessWidget {
     required this.library,
     required this.section,
     required this.search,
-    required this.playlistId,
-    required this.playlistRequest,
     required this.onScan,
     required this.onCancelScan,
     required this.onAddFolder,
     required this.onCreatePlaylist,
-    required this.onFilterSelected,
-    required this.onRetryPlaylist,
   });
 
   final LibraryController library;
   final LibrarySection section;
   final TextEditingController search;
-  final int? playlistId;
-  final Future<List<LocalTrack>>? playlistRequest;
   final VoidCallback onScan;
   final VoidCallback onCancelScan;
   final VoidCallback onAddFolder;
   final VoidCallback onCreatePlaylist;
-  final MobileLibraryFilterCallback onFilterSelected;
-  final VoidCallback onRetryPlaylist;
 
   static const _playlistColors = [
     [Color(0xFF2E8677), Color(0xFF1F5D55)],
@@ -176,7 +163,6 @@ class MobileLibraryView extends StatelessWidget {
   }
 
   Widget _playlistsView(BuildContext context) {
-    if (playlistId != null) return _playlistDetail(context, playlistId!);
     final playlists = library.playlists;
     final theme = Theme.of(context);
     return CustomScrollView(
@@ -224,10 +210,7 @@ class MobileLibraryView extends StatelessWidget {
                 return _PlaylistCard(
                   playlist: playlist,
                   colors: _playlistColors[index % _playlistColors.length],
-                  onTap: () => onFilterSelected(
-                    favorites: false,
-                    playlistId: playlist.id,
-                  ),
+                  onTap: () => openLocalPlaylistPage(context, playlist),
                 );
               }, childCount: playlists.length),
             ),
@@ -246,118 +229,6 @@ class MobileLibraryView extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-
-  Widget _playlistDetail(BuildContext context, int id) {
-    final playlist = library.playlists
-        .where((item) => item.id == id)
-        .firstOrNull;
-    return FutureBuilder<List<LocalTrack>>(
-      future: playlistRequest,
-      builder: (context, snapshot) {
-        final tracks = snapshot.data ?? const <LocalTrack>[];
-        final loading = snapshot.connectionState != ConnectionState.done;
-        final error = snapshot.hasError ? snapshot.error : null;
-        return CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        QilvMobileIconButton(
-                          icon: Icons.chevron_left_rounded,
-                          tooltip: '返回歌单',
-                          size: 40,
-                          onPressed: () => onFilterSelected(
-                            favorites: false,
-                            playlistId: null,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _ListHeader(
-                            title: playlist?.name ?? '歌单',
-                            meta: loading
-                                ? '正在打开歌单…'
-                                : '本地歌单 · ${tracks.length} 首',
-                            showPlay: tracks.isNotEmpty,
-                            onPlayAll: () =>
-                                _playAll(context, tracks, shuffle: false),
-                            onShuffle: () =>
-                                _playAll(context, tracks, shuffle: true),
-                          ),
-                        ),
-                        if (playlist != null)
-                          PopupMenuButton<String>(
-                            tooltip: '歌单操作',
-                            icon: const Icon(Icons.more_horiz_rounded),
-                            onSelected: (value) async {
-                              if (value == 'rename') {
-                                await renamePlaylistAction(context, playlist);
-                              } else if (value == 'delete') {
-                                final deleted = await deletePlaylistAction(
-                                  context,
-                                  playlist,
-                                );
-                                if (deleted) {
-                                  onFilterSelected(
-                                    favorites: false,
-                                    playlistId: null,
-                                  );
-                                }
-                              }
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'rename',
-                                child: Text('重命名歌单'),
-                              ),
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text('删除歌单'),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                    if (error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: QilvErrorBanner(
-                          message: '无法打开歌单：$error',
-                          onRetry: onRetryPlaylist,
-                        ),
-                      ),
-                    const SizedBox(height: 8),
-                  ],
-                ),
-              ),
-            ),
-            if (loading)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: QilvLoadingView(label: '正在打开歌单…'),
-              )
-            else if (error == null && tracks.isEmpty)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: QilvEmptyState(
-                  icon: Icons.queue_music_rounded,
-                  title: '这个歌单还是空的',
-                  message: '在曲目菜单中选择「加入歌单」，歌曲会出现在这里。',
-                ),
-              )
-            else if (error == null)
-              _trackSliver(context, tracks, playlistId: id),
-            const SliverToBoxAdapter(child: SizedBox(height: 20)),
-          ],
-        );
-      },
     );
   }
 
@@ -526,33 +397,13 @@ class MobileLibraryView extends StatelessWidget {
     return _trackSliver(context, tracks);
   }
 
-  Widget _trackSliver(
-    BuildContext context,
-    List<LocalTrack> tracks, {
-    int? playlistId,
-  }) {
+  Widget _trackSliver(BuildContext context, List<LocalTrack> tracks) {
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       sliver: SliverList.builder(
         itemCount: tracks.length,
-        itemBuilder: (context, index) {
-          final track = tracks[index];
-          return TrackRow(
-            track: track,
-            queue: tracks,
-            index: index + 1,
-            onRemoveFromPlaylist: playlistId == null
-                ? null
-                : () async {
-                    final removed = await removeTrackFromPlaylistAction(
-                      context,
-                      playlistId,
-                      track,
-                    );
-                    if (removed) onRetryPlaylist();
-                  },
-          );
-        },
+        itemBuilder: (context, index) =>
+            TrackRow(track: tracks[index], queue: tracks, index: index + 1),
       ),
     );
   }
