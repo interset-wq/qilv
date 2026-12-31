@@ -696,3 +696,64 @@ func scanTracks(rows *sql.Rows) ([]Track, error) {
 	}
 	return tracks, rows.Err()
 }
+
+// ExistingTrackPaths returns the subset of paths that are present in the
+// tracks table, preserving the input order and removing duplicates.
+func (s *Store) ExistingTrackPaths(ctx context.Context, paths []string) ([]string, error) {
+	seen := make(map[string]struct{}, len(paths))
+	ordered := make([]string, 0, len(paths))
+	for _, path := range paths {
+		path = strings.TrimSpace(path)
+		if path == "" {
+			continue
+		}
+		if _, ok := seen[path]; ok {
+			continue
+		}
+		seen[path] = struct{}{}
+		ordered = append(ordered, path)
+	}
+	if len(ordered) == 0 {
+		return []string{}, nil
+	}
+	existing := make(map[string]struct{}, len(ordered))
+	const chunkSize = 500
+	for start := 0; start < len(ordered); start += chunkSize {
+		end := start + chunkSize
+		if end > len(ordered) {
+			end = len(ordered)
+		}
+		chunk := ordered[start:end]
+		placeholders := strings.TrimRight(strings.Repeat("?,", len(chunk)), ",")
+		args := make([]any, 0, len(chunk))
+		for _, path := range chunk {
+			args = append(args, path)
+		}
+		rows, err := s.db.QueryContext(ctx,
+			`SELECT path FROM tracks WHERE path IN (`+placeholders+`)`, args...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var path string
+			if err := rows.Scan(&path); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			existing[path] = struct{}{}
+		}
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	result := make([]string, 0, len(existing))
+	for _, path := range ordered {
+		if _, ok := existing[path]; ok {
+			result = append(result, path)
+		}
+	}
+	return result, nil
+}

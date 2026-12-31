@@ -205,6 +205,15 @@ class ApiClient {
   Future<String> exportPlaylistM3u(int playlistId) =>
       _requestText('/api/v1/playlists/$playlistId/export?format=m3u');
 
+  Future<Map<String, dynamic>> importPlaylistM3u({
+    required String name,
+    required String content,
+  }) => _request(
+    'POST',
+    '/api/v1/playlists/import-m3u',
+    body: {'name': name, 'content': content},
+  );
+
   Future<List<MusicSource>> sources() async =>
       (await sourceCatalog()).sources.where((source) => source.search).toList();
 

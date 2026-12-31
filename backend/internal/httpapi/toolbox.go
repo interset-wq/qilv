@@ -158,6 +158,84 @@ func (s *Server) exportPlaylist(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(builder.String()))
 }
 
+func (s *Server) importPlaylistM3U(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Name    string `json:"name"`
+		Content string `json:"content"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	paths := parseM3UPaths(request.Content)
+	name := strings.TrimSpace(request.Name)
+	if name == "" {
+		name = "Imported Playlist"
+	}
+	if len([]rune(name)) > 60 {
+		writeError(w, http.StatusBadRequest, "playlist_name_invalid", "Playlist name must be at most 60 characters")
+		return
+	}
+	playlist, err := s.store.CreatePlaylist(r.Context(), name)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "playlist_create_failed", err.Error())
+		return
+	}
+	existing, err := s.store.ExistingTrackPaths(r.Context(), paths)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	if len(existing) > 0 {
+		if err := s.store.AddPlaylistTracks(r.Context(), playlist.ID, existing); err != nil {
+			writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+			return
+		}
+	}
+	missing := make([]string, 0)
+	existingSet := make(map[string]struct{}, len(existing))
+	for _, path := range existing {
+		existingSet[path] = struct{}{}
+	}
+	seenMissing := make(map[string]struct{})
+	for _, path := range paths {
+		path = strings.TrimSpace(path)
+		if path == "" {
+			continue
+		}
+		if _, ok := existingSet[path]; ok {
+			continue
+		}
+		if _, ok := seenMissing[path]; ok {
+			continue
+		}
+		seenMissing[path] = struct{}{}
+		if len(missing) < 20 {
+			missing = append(missing, path)
+		}
+	}
+	playlist.TrackCount = len(existing)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"playlist": playlist,
+		"imported": len(existing),
+		"skipped":  len(seenMissing),
+		"missing":  missing,
+	})
+}
+
+func parseM3UPaths(content string) []string {
+	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+	paths := make([]string, 0, len(lines))
+	for _, line := range lines {
+		line = strings.TrimSpace(strings.TrimPrefix(line, "\ufeff"))
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		paths = append(paths, line)
+	}
+	return paths
+}
+
 func singleLine(value string) string {
 	return strings.NewReplacer("\r", " ", "\n", " ").Replace(value)
 }

@@ -265,3 +265,67 @@ func TestBrowserOriginsDoNotReceiveCorsAccess(t *testing.T) {
 		t.Fatal("local browser origins must not receive cross-origin access")
 	}
 }
+
+func TestServer_ImportPlaylistM3U(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	musicDir := t.TempDir()
+	songPath := filepath.Join(musicDir, "song.mp3")
+	if err := os.WriteFile(songPath, []byte("audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertTrack(t.Context(), storage.Track{
+		Path:   songPath,
+		Title:  "Song",
+		Artist: "Artist",
+		Format: "mp3",
+		Size:   5,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	handler := NewServer(store, "").Handler()
+	body := map[string]any{
+		"name": "Imported",
+		"content": strings.Join([]string{
+			"#EXTM3U",
+			"#EXTINF:1,Artist - Song",
+			songPath,
+			filepath.Join(musicDir, "missing.mp3"),
+			"",
+		}, "\n"),
+	}
+	payload, _ := json.Marshal(body)
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/playlists/import-m3u", strings.NewReader(string(payload)))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
+	}
+	var result struct {
+		Playlist storage.Playlist `json:"playlist"`
+		Imported int              `json:"imported"`
+		Skipped  int              `json:"skipped"`
+		Missing  []string         `json:"missing"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Playlist.Name != "Imported" || result.Imported != 1 || result.Skipped != 1 {
+		t.Fatalf("result = %+v", result)
+	}
+	if len(result.Missing) != 1 || result.Missing[0] != filepath.Join(musicDir, "missing.mp3") {
+		t.Fatalf("missing = %#v", result.Missing)
+	}
+	tracks, err := store.PlaylistTracks(t.Context(), result.Playlist.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 || tracks[0].Path != songPath {
+		t.Fatalf("tracks = %#v", tracks)
+	}
+}

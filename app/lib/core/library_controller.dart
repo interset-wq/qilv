@@ -247,4 +247,9 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
     return removed;
   }
+
+  Future<void> refreshPlaylists() async {
+    playlists = await _api.playlists();
+    notifyListeners();
+  }
 }

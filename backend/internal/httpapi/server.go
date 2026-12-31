@@ -102,6 +102,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/playlists/{id}/tracks", s.addPlaylistTracks)
 	mux.HandleFunc("POST /api/v1/playlists/{id}/tracks/remove", s.removePlaylistTracks)
 	mux.HandleFunc("GET /api/v1/playlists/{id}/export", s.exportPlaylist)
+	mux.HandleFunc("POST /api/v1/playlists/import-m3u", s.importPlaylistM3U)
 	mux.HandleFunc("GET /api/v1/toolbox/duplicates", s.duplicates)
 	mux.HandleFunc("GET /api/v1/backup", s.exportBackup)
 	mux.HandleFunc("POST /api/v1/backup", s.importBackup)

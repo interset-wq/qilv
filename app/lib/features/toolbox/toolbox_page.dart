@@ -26,6 +26,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
   late Future<PlaybackCacheInfo> _cache;
   bool _clearing = false;
   bool _backupBusy = false;
+  bool _importingPlaylist = false;
 
   @override
   void initState() {
@@ -120,6 +121,39 @@ class _ToolboxPageState extends State<ToolboxPage> {
       _showMessage('导入备份失败：$error');
     } finally {
       if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  Future<void> _importPlaylistM3u() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['m3u', 'm3u8'],
+    );
+    if (picked.isEmpty || !mounted) return;
+    final file = picked.first;
+    final name = file.name.replaceAll(RegExp(r'\.(m3u8?|M3U8?)$'), '').trim();
+    setState(() => _importingPlaylist = true);
+    try {
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      final result = await context.read<ApiClient>().importPlaylistM3u(
+        name: name.isEmpty ? 'Imported Playlist' : name,
+        content: utf8.decode(bytes, allowMalformed: true),
+      );
+      if (!mounted) return;
+      await context.read<LibraryController>().refreshPlaylists();
+      if (!mounted) return;
+      final imported = (result['imported'] as num?)?.toInt() ?? 0;
+      final skipped = (result['skipped'] as num?)?.toInt() ?? 0;
+      _showMessage(
+        skipped > 0
+            ? '已导入 $imported 首曲目，$skipped 项未匹配本地曲库'
+            : '已导入 $imported 首曲目',
+      );
+    } catch (error) {
+      _showMessage('导入 M3U 失败：$error');
+    } finally {
+      if (mounted) setState(() => _importingPlaylist = false);
     }
   }
 
@@ -380,10 +414,10 @@ class _ToolboxPageState extends State<ToolboxPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('导出歌单', style: theme.textTheme.titleMedium),
+                      Text('歌单文件', style: theme.textTheme.titleMedium),
                       const SizedBox(height: 4),
                       Text(
-                        '导出为 M3U 播放列表，可在其他播放器中打开。',
+                        '导入 M3U 到本地歌单，或将歌单导出为 M3U 在其他播放器中打开。',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -391,21 +425,43 @@ class _ToolboxPageState extends State<ToolboxPage> {
                     ],
                   ),
                 ),
+                TextButton.icon(
+                  onPressed: _importingPlaylist ? null : _importPlaylistM3u,
+                  icon: _importingPlaylist
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.upload_file_outlined, size: 18),
+                  label: const Text('导入 M3U'),
+                ),
               ],
             ),
             const SizedBox(height: 6),
-            for (final playlist in playlists)
-              ListTile(
-                contentPadding: const EdgeInsets.only(left: 4, right: 4),
-                leading: const Icon(Icons.queue_music_rounded),
-                title: Text(playlist.name),
-                subtitle: Text('${playlist.trackCount} 首曲目'),
-                trailing: IconButton(
-                  tooltip: '导出歌单 ${playlist.name} 为 M3U',
-                  onPressed: () => _exportPlaylist(playlist),
-                  icon: const Icon(Icons.download_rounded),
+            if (playlists.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 8, 10),
+                child: Text(
+                  '还没有本地歌单。你可以先导入一个 M3U 文件。',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
+              )
+            else
+              for (final playlist in playlists)
+                ListTile(
+                  contentPadding: const EdgeInsets.only(left: 4, right: 4),
+                  leading: const Icon(Icons.queue_music_rounded),
+                  title: Text(playlist.name),
+                  subtitle: Text('${playlist.trackCount} 首曲目'),
+                  trailing: IconButton(
+                    tooltip: '导出歌单 ${playlist.name} 为 M3U',
+                    onPressed: () => _exportPlaylist(playlist),
+                    icon: const Icon(Icons.download_rounded),
+                  ),
+                ),
           ],
         ),
       ),
