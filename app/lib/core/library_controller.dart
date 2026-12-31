@@ -252,4 +252,10 @@ class LibraryController extends ChangeNotifier {
     playlists = await _api.playlists();
     notifyListeners();
   }
+
+  Future<int> deleteTracksFromLibrary(List<String> paths) async {
+    final removed = await _api.deleteTracksFromLibrary(paths);
+    await refresh();
+    return removed;
+  }
 }

@@ -697,6 +697,48 @@ func scanTracks(rows *sql.Rows) ([]Track, error) {
 	return tracks, rows.Err()
 }
 
+// DeleteTracks removes track records from the library index. It does not delete
+// files on disk. Related playlist entries are removed by foreign-key cascade.
+func (s *Store) DeleteTracks(ctx context.Context, paths []string) (int64, error) {
+	cleaned := make([]string, 0, len(paths))
+	seen := make(map[string]struct{}, len(paths))
+	for _, path := range paths {
+		path = strings.TrimSpace(path)
+		if path == "" {
+			continue
+		}
+		if _, ok := seen[path]; ok {
+			continue
+		}
+		seen[path] = struct{}{}
+		cleaned = append(cleaned, path)
+	}
+	if len(cleaned) == 0 {
+		return 0, nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	var removed int64
+	for _, path := range cleaned {
+		result, err := tx.ExecContext(ctx, `DELETE FROM tracks WHERE path = ?`, path)
+		if err != nil {
+			return 0, err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return 0, err
+		}
+		removed += affected
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return removed, nil
+}
+
 // ExistingTrackPaths returns the subset of paths that are present in the
 // tracks table, preserving the input order and removing duplicates.
 func (s *Store) ExistingTrackPaths(ctx context.Context, paths []string) ([]string, error) {

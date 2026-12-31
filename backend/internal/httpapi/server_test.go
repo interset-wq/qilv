@@ -329,3 +329,39 @@ func TestServer_ImportPlaylistM3U(t *testing.T) {
 		t.Fatalf("tracks = %#v", tracks)
 	}
 }
+
+func TestServer_DeleteTracks(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.UpsertTrack(t.Context(), storage.Track{Path: "/tmp/a.mp3", Title: "A", Format: "mp3"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertTrack(t.Context(), storage.Track{Path: "/tmp/b.mp3", Title: "B", Format: "mp3"}); err != nil {
+		t.Fatal(err)
+	}
+	handler := NewServer(store, "").Handler()
+	body := `{"paths":["/tmp/a.mp3","/tmp/a.mp3",""]}`
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/library/tracks/delete", strings.NewReader(body))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	var result map[string]int64
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+		t.Fatal(err)
+	}
+	if result["removed"] != 1 {
+		t.Fatalf("removed=%v", result)
+	}
+	tracks, err := store.Tracks(t.Context(), "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 || tracks[0].Path != "/tmp/b.mp3" {
+		t.Fatalf("tracks=%#v", tracks)
+	}
+}

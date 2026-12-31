@@ -103,6 +103,15 @@ class ApiClient {
     return favorites();
   }
 
+  Future<int> deleteTracksFromLibrary(List<String> paths) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/library/tracks/delete',
+      body: {'paths': paths},
+    );
+    return (data['removed'] as num?)?.toInt() ?? 0;
+  }
+
   Future<PlaylistInfo> createPlaylist(String name) async {
     final data = await _request(
       'POST',

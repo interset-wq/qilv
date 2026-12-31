@@ -84,6 +84,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/library/scan", s.scan)
 	mux.HandleFunc("POST /api/v1/library/import", s.importTracks)
 	mux.HandleFunc("POST /api/v1/library/prune", s.pruneTracks)
+	mux.HandleFunc("POST /api/v1/library/tracks/delete", s.deleteTracks)
 	mux.HandleFunc("GET /api/v1/tracks", s.tracks)
 	mux.HandleFunc("POST /api/v1/tracks/metadata", s.updateTrackMetadata)
 	mux.HandleFunc("GET /api/v1/tracks/lyrics", s.trackLyrics)

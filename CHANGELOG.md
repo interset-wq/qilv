@@ -4,6 +4,7 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Added safe duplicate cleanup in the toolbox: duplicate candidates can be removed from the QILV library index (and related playlist entries) with confirmation, without deleting files on disk.
 - Wired `joox` and preview-first `soda` music-lib providers (capabilities, link detection/parsing, catalog/docs/tests) so QILV exposes more of music-lib's source coverage while keeping unstable Soda QR login hidden and preview-only policy enforced.
 - Added M3U/M3U8 playlist import in the toolbox: importing a playlist file creates a local playlist and matches entries to tracks already in the local library by exact path, reporting imported and unmatched entries.
 - Polished playback UI: the full-screen now-playing page now uses a blurred ambient backdrop derived from the current track cover behind the dark gradient, the mobile mini player shows both artist and album when available, and the desktop player bar track info is interactive (cover/title open the full player, artist and album open their related-tracks pages).

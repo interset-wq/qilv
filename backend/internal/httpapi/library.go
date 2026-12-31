@@ -99,6 +99,22 @@ func (s *Server) pruneTracks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]int64{"removed": removed})
 }
 
+func (s *Server) deleteTracks(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Paths []string `json:"paths"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	removed, err := s.store.DeleteTracks(r.Context(), request.Paths)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "delete_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int64{"removed": removed})
+}
+
 func (s *Server) tracks(w http.ResponseWriter, r *http.Request) {
 	tracks, err := s.store.Tracks(r.Context(), r.URL.Query().Get("q"), 500)
 	if err != nil {

@@ -157,6 +157,39 @@ class _ToolboxPageState extends State<ToolboxPage> {
     }
   }
 
+  Future<void> _removeDuplicateFromLibrary(LocalTrack track) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('从曲库移除这条记录？'),
+        content: Text(
+          '只会从栖律曲库索引和歌单中移除“${track.title}”，不会删除磁盘上的原文件。\n\n${track.path}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('移除记录'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final removed = await context
+          .read<LibraryController>()
+          .deleteTracksFromLibrary([track.path]);
+      if (!mounted) return;
+      _reload();
+      _showMessage(removed > 0 ? '已从曲库移除记录' : '该记录已不存在');
+    } catch (error) {
+      _showMessage('移除失败：$error');
+    }
+  }
+
   Future<void> _exportPlaylist(PlaylistInfo playlist) async {
     try {
       final content = await context.read<ApiClient>().exportPlaylistM3u(
@@ -232,10 +265,8 @@ class _ToolboxPageState extends State<ToolboxPage> {
       const SizedBox(height: 10),
       _backupCard(context),
       const SizedBox(height: 10),
-      if (playlists.isNotEmpty) ...[
-        _playlistsCard(context, playlists),
-        const SizedBox(height: 10),
-      ],
+      _playlistsCard(context, playlists),
+      const SizedBox(height: 10),
       _duplicateCard(context),
       FutureBuilder<List<List<LocalTrack>>>(
         future: _duplicates,
@@ -280,7 +311,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
         children: [
           QilvMobileSectionTitle(
             title: '整理与备份',
-            subtitle: '只标记候选，不会擅自删除文件',
+            subtitle: '重复项可手动移除库记录，不会删除磁盘文件',
             actionLabel: '重新检查',
             actionIcon: Icons.refresh_rounded,
             onAction: () {
@@ -595,7 +626,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
                   Text('疑似重复曲目', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 4),
                   Text(
-                    '按文件大小、标题和歌手分组，只提供候选列表，不会自动删除文件。',
+                    '按文件大小、标题和歌手分组。可手动从曲库移除重复记录，不会删除磁盘文件。',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -610,7 +641,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        '只标记候选，不会自动删除',
+                        '移除仅影响曲库记录/歌单，不删除磁盘文件',
                         style: theme.textTheme.labelSmall?.copyWith(
                           fontSize: 10,
                           color: theme.colorScheme.primary,
@@ -688,6 +719,13 @@ class _ToolboxPageState extends State<ToolboxPage> {
                     Text(
                       track.sizeLabel,
                       style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: '从曲库移除记录（不删除文件）',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _removeDuplicateFromLibrary(track),
+                      icon: const Icon(Icons.playlist_remove_rounded, size: 18),
                     ),
                   ],
                 ),
