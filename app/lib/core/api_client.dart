@@ -217,10 +217,15 @@ class ApiClient {
   Future<Map<String, dynamic>> importPlaylistM3u({
     required String name,
     required String content,
+    String basePath = '',
   }) => _request(
     'POST',
     '/api/v1/playlists/import-m3u',
-    body: {'name': name, 'content': content},
+    body: {
+      'name': name,
+      'content': content,
+      if (basePath.trim().isNotEmpty) 'basePath': basePath.trim(),
+    },
   );
 
   Future<List<MusicSource>> sources() async =>

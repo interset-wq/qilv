@@ -365,3 +365,41 @@ func TestServer_DeleteTracks(t *testing.T) {
 		t.Fatalf("tracks=%#v", tracks)
 	}
 }
+
+func TestServer_ImportPlaylistM3U_BasePath(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	musicDir := t.TempDir()
+	songPath := filepath.Join(musicDir, "song.mp3")
+	if err := os.WriteFile(songPath, []byte("audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertTrack(t.Context(), storage.Track{Path: songPath, Title: "Song", Format: "mp3", Size: 5}); err != nil {
+		t.Fatal(err)
+	}
+	handler := NewServer(store, "").Handler()
+	body := map[string]any{
+		"name":     "Rel",
+		"content":  "#EXTM3U\nsong.mp3\n",
+		"basePath": musicDir,
+	}
+	payload, _ := json.Marshal(body)
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/playlists/import-m3u", strings.NewReader(string(payload)))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	var result struct {
+		Imported int `json:"imported"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Imported != 1 {
+		t.Fatalf("imported=%d", result.Imported)
+	}
+}

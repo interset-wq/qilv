@@ -161,14 +161,34 @@ func (s *Server) exportPlaylist(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) importPlaylistM3U(w http.ResponseWriter, r *http.Request) {
 	var request struct {
-		Name    string `json:"name"`
-		Content string `json:"content"`
+		Name     string `json:"name"`
+		Content  string `json:"content"`
+		BasePath string `json:"basePath"`
 	}
 	if err := decodeJSON(r, &request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
 		return
 	}
 	paths := parseM3UPaths(request.Content)
+	basePath := strings.TrimSpace(request.BasePath)
+	if strings.HasPrefix(basePath, "content://") {
+		basePath = ""
+	}
+	if basePath != "" {
+		resolved := make([]string, 0, len(paths))
+		for _, path := range paths {
+			path = strings.TrimSpace(path)
+			if path == "" {
+				continue
+			}
+			if strings.HasPrefix(path, "content://") || isAbsPath(path) {
+				resolved = append(resolved, path)
+				continue
+			}
+			resolved = append(resolved, filepath.Clean(filepath.Join(basePath, path)))
+		}
+		paths = resolved
+	}
 	name := strings.TrimSpace(request.Name)
 	if name == "" {
 		name = "Imported Playlist"
@@ -222,6 +242,17 @@ func (s *Server) importPlaylistM3U(w http.ResponseWriter, r *http.Request) {
 		"skipped":  len(seenMissing),
 		"missing":  missing,
 	})
+}
+
+func isAbsPath(path string) bool {
+	if filepath.IsAbs(path) {
+		return true
+	}
+	if len(path) >= 3 && path[1] == ':' && (path[2] == '\\' || path[2] == '/') {
+		c := path[0]
+		return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+	}
+	return false
 }
 
 func parseM3UPaths(content string) []string {

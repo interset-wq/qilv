@@ -132,6 +132,15 @@ class _ToolboxPageState extends State<ToolboxPage> {
     if (picked.isEmpty || !mounted) return;
     final file = picked.first;
     final name = file.name.replaceAll(RegExp(r'\.(m3u8?|M3U8?)$'), '').trim();
+    var basePath = '';
+    final filePath = file.path;
+    if (filePath != null && filePath.trim().isNotEmpty) {
+      final normalized = filePath.replaceAll('\\', '/');
+      final idx = normalized.lastIndexOf('/');
+      if (idx > 0) {
+        basePath = filePath.substring(0, idx);
+      }
+    }
     setState(() => _importingPlaylist = true);
     try {
       final bytes = await file.readAsBytes();
@@ -139,6 +148,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
       final result = await context.read<ApiClient>().importPlaylistM3u(
         name: name.isEmpty ? 'Imported Playlist' : name,
         content: utf8.decode(bytes, allowMalformed: true),
+        basePath: basePath,
       );
       if (!mounted) return;
       await context.read<LibraryController>().refreshPlaylists();
