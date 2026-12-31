@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -30,6 +33,35 @@ class DownloadsCard extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('操作失败：$exception')));
+    }
+  }
+
+  Future<void> _copyPath(BuildContext context, DownloadJob job) async {
+    await Clipboard.setData(ClipboardData(text: job.filePath));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('已复制文件路径')));
+  }
+
+  Future<void> _openFolder(BuildContext context, DownloadJob job) async {
+    final path = job.filePath.trim();
+    if (path.isEmpty) return;
+    final dir = File(path).parent.path;
+    try {
+      if (Platform.isWindows) {
+        await Process.run('explorer.exe', ['/select,$path']);
+      } else if (Platform.isMacOS) {
+        await Process.run('open', ['-R', path]);
+      } else if (Platform.isLinux) {
+        await Process.run('xdg-open', [dir]);
+      } else {
+        await _copyPath(context, job);
+        return;
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('打开目录失败：$e')));
     }
   }
 
@@ -234,6 +266,20 @@ class DownloadsCard extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.play_circle_outline_rounded),
+                ),
+              if (job.isCompleted && job.filePath.isNotEmpty)
+                IconButton(
+                  tooltip: '复制文件路径',
+                  onPressed: () => _copyPath(context, job),
+                  icon: const Icon(Icons.copy_rounded),
+                ),
+              if (job.isCompleted &&
+                  job.filePath.isNotEmpty &&
+                  (Platform.isWindows || Platform.isLinux || Platform.isMacOS))
+                IconButton(
+                  tooltip: '打开所在目录',
+                  onPressed: () => _openFolder(context, job),
+                  icon: const Icon(Icons.folder_open_rounded),
                 ),
               IconButton(
                 tooltip: '删除下载 ${job.name}',
