@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/models.dart';
+import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
 import 'qr_login_dialog.dart';
 import '../online/remote_collection_page.dart';
@@ -73,11 +74,9 @@ class _UserPlaylistsSheetState extends State<UserPlaylistsSheet> {
     final source = playlist.source.isNotEmpty
         ? playlist.source
         : widget.sourceId;
-    await openRemoteCollectionPage(
+    await openMusicPlaylistPage(
       context,
-      title: playlist.name.isEmpty ? '远程歌单' : playlist.name,
-      sourceId: source,
-      playlist: playlist,
+      MusicPlaylist.fromRemotePlaylist(playlist, sourceId: source),
     );
   }
 

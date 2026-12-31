@@ -16,16 +16,12 @@ import '../shared/cover_art.dart';
 import '../shared/state_views.dart';
 import 'track_row.dart';
 
-enum _RelatedKind { artist, album }
+class _RelatedKindExt {
+  static IconData iconFor(PlaylistKind kind) =>
+      kind == PlaylistKind.artist ? Icons.person_rounded : Icons.album_rounded;
 
-extension on _RelatedKind {
-  String get label => this == _RelatedKind.artist ? '歌手' : '专辑';
-  String get titleHint => this == _RelatedKind.artist ? '歌手' : '专辑';
-  IconData get icon =>
-      this == _RelatedKind.artist ? Icons.person_rounded : Icons.album_rounded;
-  String get description => this == _RelatedKind.artist
-      ? '通过搜索 API 汇集本地曲库与多个在线音源中的同歌手曲目。'
-      : '通过搜索 API 汇集本地曲库与多个在线音源中的同专辑曲目。';
+  static String labelFor(PlaylistKind kind) =>
+      kind == PlaylistKind.artist ? '歌手' : '专辑';
 }
 
 Future<void> openArtistTracksPage(BuildContext context, LocalTrack track) {
@@ -33,9 +29,7 @@ Future<void> openArtistTracksPage(BuildContext context, LocalTrack track) {
   if (artist.isEmpty) return Future.value();
   return _openRelatedTracksPage(
     context,
-    kind: _RelatedKind.artist,
-    query: artist,
-    seedTrack: track,
+    playlist: MusicPlaylist.artist(artist, seedTrack: track),
   );
 }
 
@@ -44,25 +38,20 @@ Future<void> openAlbumTracksPage(BuildContext context, LocalTrack track) {
   if (album.isEmpty) return Future.value();
   return _openRelatedTracksPage(
     context,
-    kind: _RelatedKind.album,
-    query: album,
-    seedTrack: track,
+    playlist: MusicPlaylist.album(album, seedTrack: track),
   );
 }
 
 Future<void> _openRelatedTracksPage(
   BuildContext context, {
-  required _RelatedKind kind,
-  required String query,
-  required LocalTrack seedTrack,
+  required MusicPlaylist playlist,
 }) {
   return Navigator.of(context, rootNavigator: true).push<void>(
     PageRouteBuilder<void>(
       opaque: true,
       transitionDuration: const Duration(milliseconds: 260),
       reverseTransitionDuration: const Duration(milliseconds: 210),
-      pageBuilder: (_, _, _) =>
-          _RelatedTracksPage(kind: kind, query: query, seedTrack: seedTrack),
+      pageBuilder: (_, _, _) => _RelatedTracksPage(playlist: playlist),
       transitionsBuilder: (_, animation, _, child) {
         final curved = CurvedAnimation(
           parent: animation,
@@ -85,15 +74,9 @@ Future<void> _openRelatedTracksPage(
 }
 
 class _RelatedTracksPage extends StatefulWidget {
-  const _RelatedTracksPage({
-    required this.kind,
-    required this.query,
-    required this.seedTrack,
-  });
+  const _RelatedTracksPage({required this.playlist});
 
-  final _RelatedKind kind;
-  final String query;
-  final LocalTrack seedTrack;
+  final MusicPlaylist playlist;
 
   @override
   State<_RelatedTracksPage> createState() => _RelatedTracksPageState();
@@ -139,6 +122,24 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     return _maybeOnline()?.sourceById(sourceId)?.name ?? sourceId;
   }
 
+  String get _query {
+    final query = widget.playlist.sourceRef.query.trim();
+    return query.isNotEmpty ? query : widget.playlist.title;
+  }
+
+  LocalTrack get _seedTrack =>
+      widget.playlist.seedTrack ??
+      LocalTrack(
+        path: '',
+        title: widget.playlist.title,
+        artist: widget.playlist.kind == PlaylistKind.artist ? _query : '',
+        album: widget.playlist.kind == PlaylistKind.album ? _query : '',
+        format: '',
+        size: 0,
+        duration: 0,
+        favorite: false,
+      );
+
   @override
   void initState() {
     super.initState();
@@ -153,7 +154,8 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
       _remoteErrors.clear();
     });
     final api = context.read<ApiClient>();
-    final seed = widget.seedTrack;
+    final seed = _seedTrack;
+    final query = _query;
     final online = _maybeOnline();
     var onlineSources = const <MusicSource>[];
     if (online != null && online.online.enabled) {
@@ -176,7 +178,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     List<LocalTrack> local = const [];
     String? localError;
     try {
-      final all = await api.tracks(query: widget.query);
+      final all = await api.tracks(query: query);
       local = all
           .where((track) => !track.isRemote && _matchesLocal(track))
           .toList();
@@ -188,7 +190,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     final remoteErrors = <String, String>{};
     if (online != null && onlineSources.isNotEmpty) {
       try {
-        final result = await online.api.searchOnline(widget.query, [
+        final result = await online.api.searchOnline(query, [
           for (final source in onlineSources) source.id,
         ], credentials: online.nonEmptyCredentials);
         final rawGroups = result['groups'];
@@ -239,16 +241,16 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
   String _normalize(String value) => value.trim().toLowerCase();
 
   bool _matchesLocal(LocalTrack track) {
-    final query = _normalize(widget.query);
-    final field = widget.kind == _RelatedKind.artist
+    final query = _normalize(_query);
+    final field = widget.playlist.kind == PlaylistKind.artist
         ? track.artist
         : track.album;
     return query.isNotEmpty && _normalize(field).contains(query);
   }
 
   bool _matchesRemote(RemoteTrack track) {
-    final query = _normalize(widget.query);
-    final field = widget.kind == _RelatedKind.artist
+    final query = _normalize(_query);
+    final field = widget.playlist.kind == PlaylistKind.artist
         ? track.artist
         : track.album;
     return query.isNotEmpty && _normalize(field).contains(query);
@@ -263,25 +265,21 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     final queue = _playQueue;
     if (queue.isEmpty) return;
     final player = context.read<PlayerController>();
-    final playlist =
-        (widget.kind == _RelatedKind.artist
-                ? MusicPlaylist.artist(
-                    widget.query,
-                    seedTrack: widget.seedTrack,
-                  )
-                : MusicPlaylist.album(
-                    widget.query,
-                    seedTrack: widget.seedTrack,
-                  ))
-            .copyWith(tracks: queue, trackCount: queue.length, loaded: true);
+    final playlist = widget.playlist.copyWith(
+      tracks: queue,
+      trackCount: queue.length,
+      loaded: true,
+    );
     player.playPlaylist(playlist, shuffle: shuffle);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final kind = widget.kind;
-    final seed = widget.seedTrack;
+    final kind = widget.playlist.kind;
+    final kindIcon = _RelatedKindExt.iconFor(kind);
+    final kindLabel = _RelatedKindExt.labelFor(kind);
+    final seed = _seedTrack;
     final seedKey = seed.isRemote
         ? '${seed.remoteSource}:${seed.remoteId}'
         : seed.path;
@@ -323,7 +321,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
               seed: seedKey,
               coverUrl: coverUrl,
               source: seed.remoteSource,
-              icon: kind.icon,
+              icon: kindIcon,
             ),
             SafeArea(
               bottom: false,
@@ -333,7 +331,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                   child: Column(
                     children: [
                       _TopBar(
-                        label: kind.label,
+                        label: kindLabel,
                         onBack: () => Navigator.of(context).maybePop(),
                       ),
                       Expanded(
@@ -378,7 +376,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                             radius: 24,
                                             coverUrl: coverUrl,
                                             source: seed.remoteSource,
-                                            icon: kind.icon,
+                                            icon: kindIcon,
                                           ),
                                         ),
                                         const SizedBox(width: 16),
@@ -404,7 +402,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                                       MainAxisSize.min,
                                                   children: [
                                                     Icon(
-                                                      kind.icon,
+                                                      kindIcon,
                                                       size: 14,
                                                       color: Colors.white
                                                           .withValues(
@@ -414,7 +412,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                                     const SizedBox(width: 5),
                                                     Flexible(
                                                       child: Text(
-                                                        '${kind.label} · $originLabel',
+                                                        '$kindLabel · $originLabel',
                                                         maxLines: 1,
                                                         overflow: TextOverflow
                                                             .ellipsis,
@@ -434,7 +432,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                               ),
                                               const SizedBox(height: 10),
                                               Text(
-                                                widget.query,
+                                                widget.playlist.title,
                                                 maxLines: 3,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
@@ -463,7 +461,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                     ],
                                     const SizedBox(height: 13),
                                     Text(
-                                      kind.description,
+                                      widget.playlist.description,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -518,7 +516,9 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     if (_loading) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 32),
-        child: QilvLoadingView(label: '正在查找${widget.kind.label}曲目…'),
+        child: QilvLoadingView(
+          label: '正在查找${_RelatedKindExt.labelFor(widget.playlist.kind)}曲目…',
+        ),
       );
     }
     final remote = _visibleRemoteTracks;
@@ -582,10 +582,10 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 28),
             child: QilvEmptyState(
-              icon: widget.kind.icon,
+              icon: _RelatedKindExt.iconFor(widget.playlist.kind),
               title: '没有找到相关曲目',
               message: _localError == null && !hasRemoteError
-                  ? '曲库和在线音源中没有更多匹配的${widget.kind.titleHint}曲目。'
+                  ? '曲库和在线音源中没有更多匹配的${_RelatedKindExt.labelFor(widget.playlist.kind)}曲目。'
                   : '部分来源暂时不可用，可以稍后重试。',
             ),
           ),

@@ -47,29 +47,29 @@ download jobs, app settings, playback state, assistant messages and audit logs.
 
 ### Batch 3 — Unified playlist detail views
 
-- [ ] Make remote collection pages consume `MusicPlaylist` metadata/locators
+- [x] Make remote collection pages consume `MusicPlaylist` metadata/locators
   instead of separate `playlist` / `topList` / `album` branches.
-- [ ] Make local playlist and artist/album pages build their view state from
+- [x] Make local playlist and artist/album pages build their view state from
   `MusicPlaylist` while preserving their current visuals and actions.
-- [ ] Add shared header/action capability checks driven by
+- [x] Add shared header/action capability checks driven by
   `PlaylistCapabilities`.
 
 ### Batch 4 — Go core playlist domain and API alignment
 
-- [ ] Add a Go playlist domain package with playlist, item, kind, source-ref,
+- [x] Add a Go playlist domain package with playlist, item, kind, source-ref,
   and capability types plus resolver/repository use cases.
-- [ ] Keep the existing local playlist SQLite schema compatible; add fields
+- [x] Keep the existing local playlist SQLite schema compatible; add fields
   only through versioned migrations when needed.
-- [ ] Expose unified playlist DTOs from the core while preserving existing
+- [x] Expose unified playlist DTOs from the core while preserving existing
   endpoints and backup v1/v2 compatibility.
 
 ### Batch 5 — Cleanup and documentation
 
-- [ ] Remove duplicated page-specific playlist shapes and private enums where
+- [x] Remove duplicated page-specific playlist shapes and private enums where
   adapters are no longer needed.
-- [ ] Document the playlist core model, migration steps, and test coverage in
+- [x] Document the playlist core model, migration steps, and test coverage in
   `docs/` and `CHANGELOG.md`.
-- [ ] Run full Go/Flutter checks and verify Android/desktop builds.
+- [x] Run full Go/Flutter checks and verify Android/desktop builds.
 
 ## Guardrails
 

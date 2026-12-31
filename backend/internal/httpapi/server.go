@@ -16,6 +16,7 @@ import (
 	"github.com/interset-wq/qilv/backend/internal/covers"
 	"github.com/interset-wq/qilv/backend/internal/downloads"
 	"github.com/interset-wq/qilv/backend/internal/library"
+	"github.com/interset-wq/qilv/backend/internal/playlist"
 	"github.com/interset-wq/qilv/backend/internal/sources"
 	"github.com/interset-wq/qilv/backend/internal/storage"
 	"github.com/interset-wq/qilv/backend/internal/version"
@@ -29,6 +30,7 @@ type Server struct {
 	downloads    *downloads.Manager
 	downloadsErr error
 	covers       *covers.Service
+	playlistCore *playlist.Service
 	token        string
 }
 
@@ -71,7 +73,8 @@ func NewServerWithServices(
 		store: store, scanner: scanner, sources: sourceService,
 		assistant: assistantService, downloads: downloadManager,
 		downloadsErr: downloadErr, covers: covers.New(store.DataDir()),
-		token: token,
+		playlistCore: playlist.NewService(store),
+		token:        token,
 	}
 }
 
@@ -96,6 +99,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/history", s.recordPlay)
 	mux.HandleFunc("DELETE /api/v1/history", s.clearHistory)
 	mux.HandleFunc("GET /api/v1/playlists", s.playlists)
+	mux.HandleFunc("GET /api/v1/playlists/core", s.corePlaylists)
 	mux.HandleFunc("POST /api/v1/playlists", s.createPlaylist)
 	mux.HandleFunc("PATCH /api/v1/playlists/{id}", s.renamePlaylist)
 	mux.HandleFunc("DELETE /api/v1/playlists/{id}", s.deletePlaylist)

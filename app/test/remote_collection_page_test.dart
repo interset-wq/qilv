@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:qilv/core/api_client.dart';
 import 'package:qilv/core/models.dart';
+import 'package:qilv/core/music_playlist.dart';
 import 'package:qilv/core/online_controller.dart';
 import 'package:qilv/features/online/remote_collection_page.dart';
 import 'package:qilv/theme/app_theme.dart';
@@ -21,19 +22,19 @@ void main() {
         theme: AppTheme.light(),
         home: ChangeNotifierProvider<OnlineController>.value(
           value: online,
-          child: const RemoteCollectionPage(
-            title: '测试歌单',
-            sourceId: 'netease',
-            playlist: RemotePlaylist(
-              id: 'p1',
-              name: '测试歌单',
-              source: 'netease',
-              creator: '栖岸',
-              trackCount: 2,
-              playCount: 1200,
-              description: '用于验证全屏歌单详情页。',
+          child: RemoteCollectionPage(
+            playlist: MusicPlaylist.fromRemotePlaylist(
+              const RemotePlaylist(
+                id: 'p1',
+                name: '测试歌单',
+                source: 'netease',
+                creator: '栖岸',
+                trackCount: 2,
+                playCount: 1200,
+                description: '用于验证全屏歌单详情页。',
+              ),
             ),
-            initialTracks: [
+            initialTracks: const [
               RemoteTrack(
                 id: 't1',
                 name: '第一首歌',
@@ -82,19 +83,19 @@ void main() {
         theme: AppTheme.light(),
         home: ChangeNotifierProvider<OnlineController>.value(
           value: online,
-          child: const RemoteCollectionPage(
-            title: '飙升榜',
-            sourceId: 'netease',
-            topList: RemoteTopList(
-              id: 'top1',
-              name: '飙升榜',
-              source: 'netease',
-              updateFrequency: '每日更新',
-              trackCount: 1,
-              playCount: 9000,
-              description: '热度上升最快的歌曲。',
+          child: RemoteCollectionPage(
+            playlist: MusicPlaylist.fromTopList(
+              const RemoteTopList(
+                id: 'top1',
+                name: '飙升榜',
+                source: 'netease',
+                updateFrequency: '每日更新',
+                trackCount: 1,
+                playCount: 9000,
+                description: '热度上升最快的歌曲。',
+              ),
             ),
-            initialTracks: [
+            initialTracks: const [
               RemoteTrack(
                 id: 'r1',
                 name: '榜单歌曲',

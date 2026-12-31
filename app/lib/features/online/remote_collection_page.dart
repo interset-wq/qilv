@@ -15,15 +15,11 @@ import '../shared/source_logo.dart';
 import '../shared/state_views.dart';
 import 'online_common.dart';
 
-/// Opens a full-screen remote playlist/album detail page above the shell.
-Future<void> openRemoteCollectionPage(
-  BuildContext context, {
-  required String title,
-  required String sourceId,
-  List<RemoteTrack>? tracks,
-  RemotePlaylist? playlist,
-  RemoteTopList? topList,
-  bool album = false,
+/// Opens a full-screen playlist detail page for local or remote collections.
+Future<void> openMusicPlaylistPage(
+  BuildContext context,
+  MusicPlaylist playlist, {
+  List<RemoteTrack>? initialTracks,
 }) {
   return Navigator.of(context, rootNavigator: true).push<void>(
     PageRouteBuilder<void>(
@@ -31,12 +27,8 @@ Future<void> openRemoteCollectionPage(
       transitionDuration: const Duration(milliseconds: 260),
       reverseTransitionDuration: const Duration(milliseconds: 210),
       pageBuilder: (_, _, _) => RemoteCollectionPage(
-        title: title,
-        sourceId: sourceId,
-        initialTracks: tracks,
         playlist: playlist,
-        topList: topList,
-        album: album,
+        initialTracks: initialTracks,
       ),
       transitionsBuilder: (_, animation, _, child) {
         final curved = CurvedAnimation(
@@ -66,33 +58,23 @@ Future<void> openRemoteTopList(
   final preferred = sourceId?.trim() ?? '';
   final source = preferred.isNotEmpty ? preferred : topList.source;
   if (source.isEmpty) return Future.value();
-  return openRemoteCollectionPage(
+  return openMusicPlaylistPage(
     context,
-    title: topList.name.isEmpty ? '榜单' : topList.name,
-    sourceId: source,
-    topList: topList,
+    MusicPlaylist.fromTopList(topList, sourceId: source),
   );
 }
 
-/// Full-screen playlist/album detail with an immersive blurred cover header,
-/// floating top bar, primary actions, and a clean track surface.
+/// Full-screen playlist/album/chart detail with an immersive blurred cover
+/// header, floating top bar, primary actions, and a clean track surface.
 class RemoteCollectionPage extends StatefulWidget {
   const RemoteCollectionPage({
     super.key,
-    required this.title,
-    required this.sourceId,
+    required this.playlist,
     this.initialTracks,
-    this.playlist,
-    this.topList,
-    this.album = false,
   });
 
-  final String title;
-  final String sourceId;
+  final MusicPlaylist playlist;
   final List<RemoteTrack>? initialTracks;
-  final RemotePlaylist? playlist;
-  final RemoteTopList? topList;
-  final bool album;
 
   @override
   State<RemoteCollectionPage> createState() => _RemoteCollectionPageState();
@@ -115,13 +97,16 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
 
   Future<void> _load() async {
     final playlist = widget.playlist;
-    final topList = widget.topList;
-    final collectionId = topList?.id ?? playlist?.id ?? '';
-    if (collectionId.isEmpty || widget.sourceId.isEmpty) {
+    final ref = playlist.sourceRef;
+    final collectionId = ref.collectionId.trim();
+    final sourceId = ref.sourceId.trim();
+    if (collectionId.isEmpty || sourceId.isEmpty) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = widget.initialTracks == null ? '无法读取歌单内容' : null;
+        _error = widget.initialTracks == null
+            ? '无法读取${playlist.kind.label}内容'
+            : null;
       });
       return;
     }
@@ -131,21 +116,21 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
     });
     final online = context.read<OnlineController>();
     try {
-      final cookie = online.cookieFor(widget.sourceId);
-      final songs = topList != null
+      final cookie = online.cookieFor(sourceId);
+      final songs = playlist.kind == PlaylistKind.chart
           ? await online.api.sourceTopListSongs(
-              widget.sourceId,
-              topList.id,
+              sourceId,
+              collectionId,
               cookie: cookie,
             )
-          : widget.album
+          : playlist.kind == PlaylistKind.album || ref.album
           ? await online.api.sourceAlbumSongs(
-              widget.sourceId,
+              sourceId,
               collectionId,
               cookie: cookie,
             )
           : await online.api.sourcePlaylistSongs(
-              widget.sourceId,
+              sourceId,
               collectionId,
               cookie: cookie,
             );
@@ -170,43 +155,37 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
   }
 
   Future<void> _refresh() async {
-    if (widget.playlist == null && widget.topList == null) return;
+    if (!widget.playlist.sourceRef.hasCollection) return;
     await _load();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final online = context.watch<OnlineController>();
-    final source = online.sourceById(widget.sourceId);
-    final sourceName = source?.name ?? widget.sourceId;
     final playlist = widget.playlist;
-    final topList = widget.topList;
-    final ranking = topList != null;
-    final label = ranking ? '榜单' : (widget.album ? '专辑' : '歌单');
+    final online = context.watch<OnlineController>();
+    final sourceId = playlist.sourceId;
+    final source = online.sourceById(sourceId);
+    final sourceName = source?.name ?? (sourceId.isEmpty ? '在线音源' : sourceId);
+    final ranking = playlist.kind == PlaylistKind.chart;
+    final isAlbum = playlist.kind == PlaylistKind.album;
+    final label = ranking ? '榜单' : (isAlbum ? '专辑' : '歌单');
     final icon = ranking
         ? Icons.leaderboard_rounded
-        : (widget.album ? Icons.album_rounded : Icons.queue_music_rounded);
-    final title = widget.title.trim().isEmpty
-        ? (ranking ? '未命名榜单' : (widget.album ? '未命名专辑' : '未命名歌单'))
-        : widget.title.trim();
-    final creator = (playlist?.creator ?? '').trim();
-    final description = (topList?.description ?? playlist?.description ?? '')
-        .trim();
-    final seed = ranking
-        ? (topList.id.isNotEmpty ? topList.id : title)
-        : ((playlist?.id ?? '').isNotEmpty ? playlist!.id : title);
-    final coverUrl = topList?.cover ?? playlist?.cover ?? '';
-    final coverSource = (topList?.source.isNotEmpty ?? false)
-        ? topList!.source
-        : ((playlist?.source.isNotEmpty ?? false)
-              ? playlist!.source
-              : widget.sourceId);
-    final count = (topList?.trackCount ?? playlist?.trackCount ?? 0) > 0
-        ? (topList?.trackCount ?? playlist!.trackCount)
-        : _songs.length;
-    final playCount = topList?.playCount ?? playlist?.playCount ?? 0;
-    final updateFrequency = (topList?.updateFrequency ?? '').trim();
+        : (isAlbum ? Icons.album_rounded : Icons.queue_music_rounded);
+    final title = playlist.title.trim().isEmpty
+        ? (ranking ? '未命名榜单' : (isAlbum ? '未命名专辑' : '未命名歌单'))
+        : playlist.title.trim();
+    final creator = playlist.creator.trim();
+    final description = playlist.description.trim();
+    final seed = playlist.sourceRef.collectionId.isNotEmpty
+        ? playlist.sourceRef.collectionId
+        : (playlist.id.isNotEmpty ? playlist.id : title);
+    final coverUrl = playlist.coverUrl;
+    final coverSource = sourceId;
+    final count = playlist.trackCount > 0 ? playlist.trackCount : _songs.length;
+    final playCount = playlist.playCount;
+    final updateFrequency = playlist.updateFrequency.trim();
     final duration = _durationLabel(_songs);
     final tags = <String>[
       if (ranking && updateFrequency.isNotEmpty) updateFrequency,
@@ -407,13 +386,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                     _HeaderActions(
                                       songs: _songs,
                                       loading: _loading,
-                                      title: title,
-                                      sourceId: widget.sourceId,
-                                      kind: ranking
-                                          ? PlaylistKind.chart
-                                          : widget.album
-                                          ? PlaylistKind.album
-                                          : PlaylistKind.remotePlaylist,
+                                      playlist: playlist,
                                     ),
                                     const SizedBox(height: 22),
                                   ],
@@ -758,70 +731,75 @@ class _HeaderActions extends StatelessWidget {
   const _HeaderActions({
     required this.songs,
     required this.loading,
-    required this.title,
-    required this.sourceId,
-    required this.kind,
+    required this.playlist,
   });
 
   final List<RemoteTrack> songs;
   final bool loading;
-  final String title;
-  final String sourceId;
-  final PlaylistKind kind;
+  final MusicPlaylist playlist;
 
   @override
   Widget build(BuildContext context) {
+    final caps = playlist.capabilities;
     final enabled = !loading && songs.isNotEmpty;
     return Row(
       children: [
-        Expanded(
-          child: SizedBox(
-            height: 46,
-            child: FilledButton.icon(
-              onPressed: enabled
-                  ? () => playRemoteTracks(
-                      context,
-                      songs,
-                      title: title,
-                      sourceId: sourceId,
-                      kind: kind,
-                    )
-                  : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: const Color(0xFF152530),
-                disabledBackgroundColor: Colors.white.withValues(alpha: .35),
-                disabledForegroundColor: Colors.white.withValues(alpha: .65),
-                shape: const StadiumBorder(),
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-              ),
-              icon: const Icon(Icons.play_arrow_rounded, size: 24),
-              label: const Text(
-                '播放全部',
-                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+        if (caps.canPlay) ...[
+          Expanded(
+            child: SizedBox(
+              height: 46,
+              child: FilledButton.icon(
+                onPressed: enabled
+                    ? () => playRemoteTracks(
+                        context,
+                        songs,
+                        title: playlist.title,
+                        sourceId: playlist.sourceId,
+                        kind: playlist.kind,
+                      )
+                    : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF152530),
+                  disabledBackgroundColor: Colors.white.withValues(alpha: .35),
+                  disabledForegroundColor: Colors.white.withValues(alpha: .65),
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                ),
+                icon: const Icon(Icons.play_arrow_rounded, size: 24),
+                label: const Text(
+                  '播放全部',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: 10),
-        _HeaderAction(
-          icon: Icons.queue_music_rounded,
-          label: '入队',
-          onTap: enabled ? () => enqueueRemoteTracks(context, songs) : null,
-        ),
-        _HeaderAction(
-          icon: Icons.playlist_add_rounded,
-          label: '导入',
-          onTap: enabled
-              ? () =>
-                    importRemoteCollection(context, name: title, tracks: songs)
-              : null,
-        ),
-        _HeaderAction(
-          icon: Icons.download_rounded,
-          label: '下载',
-          onTap: enabled ? () => downloadRemoteTracks(context, songs) : null,
-        ),
+          const SizedBox(width: 10),
+        ],
+        if (caps.canEnqueue)
+          _HeaderAction(
+            icon: Icons.queue_music_rounded,
+            label: '入队',
+            onTap: enabled ? () => enqueueRemoteTracks(context, songs) : null,
+          ),
+        if (caps.canImport)
+          _HeaderAction(
+            icon: Icons.playlist_add_rounded,
+            label: '导入',
+            onTap: enabled
+                ? () => importRemoteCollection(
+                    context,
+                    name: playlist.title,
+                    tracks: songs,
+                  )
+                : null,
+          ),
+        if (caps.canDownload)
+          _HeaderAction(
+            icon: Icons.download_rounded,
+            label: '下载',
+            onTap: enabled ? () => downloadRemoteTracks(context, songs) : null,
+          ),
       ],
     );
   }

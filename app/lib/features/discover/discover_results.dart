@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/discovery_controller.dart';
 import '../../core/models.dart';
+import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
 import '../online/remote_collection_page.dart';
 import '../shared/qilv_layout.dart';
@@ -32,12 +33,9 @@ Future<void> openRemotePlaylist(
                         ? online.sources.first.id
                         : '')));
   if (source.isEmpty) return;
-  await openRemoteCollectionPage(
+  await openMusicPlaylistPage(
     context,
-    title: playlist.name.isEmpty ? (album ? '远程专辑' : '远程歌单') : playlist.name,
-    sourceId: source,
-    playlist: playlist,
-    album: album,
+    MusicPlaylist.fromRemotePlaylist(playlist, sourceId: source, album: album),
   );
 }
 

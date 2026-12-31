@@ -118,10 +118,15 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
             .where((item) => item.id == widget.playlistId)
             .firstOrNull ??
         widget.initialPlaylist;
+    final viewPlaylist = MusicPlaylist.local(
+      playlist,
+      tracks: _tracks,
+      loaded: !_loading,
+    );
     final coverUrl = _tracks.isEmpty ? '' : trackCoverUrl(_tracks.first);
-    final seed = 'local-playlist-${playlist.id}-${playlist.name}';
-    final count = _tracks.isEmpty ? playlist.trackCount : _tracks.length;
-    final duration = _durationLabel(_tracks);
+    final seed = '${viewPlaylist.id}-${viewPlaylist.title}';
+    final count = viewPlaylist.effectiveTrackCount;
+    final duration = _durationLabel(viewPlaylist.totalDuration);
     final tags = <String>[
       '${count > 0 ? count : 0} 首',
       if (duration.isNotEmpty) duration,
@@ -298,7 +303,7 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                     _HeaderActions(
                                       tracks: _tracks,
                                       loading: _loading,
-                                      playlist: playlist,
+                                      playlist: viewPlaylist,
                                     ),
                                     const SizedBox(height: 22),
                                   ],
@@ -417,8 +422,8 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
     );
   }
 
-  String _durationLabel(List<LocalTrack> tracks) {
-    final seconds = tracks.fold<int>(0, (sum, track) => sum + track.duration);
+  String _durationLabel(Duration total) {
+    final seconds = total.inSeconds;
     if (seconds <= 0) return '';
     final hours = seconds ~/ 3600;
     final minutes = (seconds % 3600) ~/ 60;
@@ -627,20 +632,21 @@ class _HeaderActions extends StatelessWidget {
 
   final List<LocalTrack> tracks;
   final bool loading;
-  final PlaylistInfo playlist;
+  final MusicPlaylist playlist;
 
   void _play(BuildContext context, {required bool shuffle}) {
     if (tracks.isEmpty) return;
     final player = context.read<PlayerController>();
     player.playPlaylist(
-      MusicPlaylist.local(playlist, tracks: tracks),
+      playlist.copyWith(tracks: tracks, loaded: true),
       shuffle: shuffle,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final enabled = !loading && tracks.isNotEmpty;
+    final caps = playlist.capabilities;
+    final enabled = !loading && tracks.isNotEmpty && caps.canPlay;
     return Row(
       children: [
         Expanded(
@@ -668,7 +674,9 @@ class _HeaderActions extends StatelessWidget {
         _HeaderAction(
           icon: Icons.shuffle_rounded,
           label: '随机',
-          onTap: enabled ? () => _play(context, shuffle: true) : null,
+          onTap: enabled && caps.canShuffle
+              ? () => _play(context, shuffle: true)
+              : null,
         ),
       ],
     );

@@ -162,6 +162,19 @@ func (s *Server) playlists(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"playlists": playlists})
 }
 
+func (s *Server) corePlaylists(w http.ResponseWriter, r *http.Request) {
+	if s.playlistCore == nil {
+		writeError(w, http.StatusInternalServerError, "playlist_unavailable", "Playlist service is unavailable")
+		return
+	}
+	items, err := s.playlistCore.Catalog(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"playlists": items})
+}
+
 func (s *Server) createPlaylist(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Name string `json:"name"`
