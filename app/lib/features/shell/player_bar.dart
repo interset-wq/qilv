@@ -44,7 +44,6 @@ class PlayerBar extends StatelessWidget {
                     playing: player.playing,
                     position: player.position,
                     duration: player.duration,
-                    queueLength: player.queue.length,
                     onToggle: player.toggle,
                     onNext: player.next,
                     onPrevious: player.previous,

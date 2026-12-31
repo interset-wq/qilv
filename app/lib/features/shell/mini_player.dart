@@ -13,7 +13,6 @@ class MiniPlayer extends StatefulWidget {
     required this.playing,
     required this.position,
     required this.duration,
-    required this.queueLength,
     required this.onToggle,
     required this.onNext,
     required this.onPrevious,
@@ -25,7 +24,6 @@ class MiniPlayer extends StatefulWidget {
   final bool playing;
   final Duration position;
   final Duration duration;
-  final int queueLength;
   final Future<void> Function() onToggle;
   final Future<void> Function() onNext;
   final Future<void> Function() onPrevious;
@@ -170,28 +168,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                 horizontal: 8,
                                 vertical: 7,
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.queue_music_rounded,
-                                    size: 19,
-                                    color: Colors.white.withValues(alpha: .86),
-                                  ),
-                                  if (widget.queueLength > 0) ...[
-                                    const SizedBox(width: 3),
-                                    Text(
-                                      '${widget.queueLength}',
-                                      style: TextStyle(
-                                        color: Colors.white.withValues(
-                                          alpha: .72,
-                                        ),
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ],
+                              child: Icon(
+                                Icons.queue_music_rounded,
+                                size: 19,
+                                color: Colors.white.withValues(alpha: .86),
                               ),
                             ),
                           ),

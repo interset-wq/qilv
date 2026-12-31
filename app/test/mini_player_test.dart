@@ -27,7 +27,6 @@ Widget _app({
         playing: false,
         position: const Duration(seconds: 20),
         duration: const Duration(seconds: 200),
-        queueLength: 3,
         onToggle: onToggle,
         onNext: onNext,
         onPrevious: onPrevious,
@@ -59,6 +58,7 @@ void main() {
 
     await tester.tap(find.byTooltip('播放'));
     expect(toggles, 1);
+    expect(find.text('3'), findsNothing);
     await tester.tap(find.byTooltip('下一首'));
     expect(nexts, 1);
 
