@@ -512,7 +512,6 @@ class RemotePlaylistCard extends StatelessWidget {
                         radius: 16,
                         coverUrl: playlist.cover,
                         source: playlist.source,
-                        icon: Icons.queue_music_rounded,
                       ),
                       Positioned(
                         right: 8,

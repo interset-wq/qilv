@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qilv/core/models.dart';
@@ -51,7 +52,7 @@ void main() {
     expect(restored.cover, track.cover);
   });
 
-  testWidgets('cover art falls back to gradient tile without a url', (
+  testWidgets('cover art falls back to a brand-logo placeholder tile', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -61,5 +62,6 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(QilvCoverTile), findsOneWidget);
+    expect(find.byType(SvgPicture), findsOneWidget);
   });
 }

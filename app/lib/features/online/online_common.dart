@@ -229,7 +229,6 @@ class RemoteCollectionHero extends StatelessWidget {
                   radius: 18,
                   coverUrl: playlist?.cover ?? '',
                   source: playlist?.source ?? sourceId,
-                  icon: album ? Icons.album_rounded : Icons.queue_music_rounded,
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -381,7 +380,6 @@ class RemoteCollectionHero extends StatelessWidget {
             radius: compact ? 10 : 13,
             coverUrl: playlist?.cover ?? '',
             source: playlist?.source ?? sourceId,
-            icon: album ? Icons.album_rounded : Icons.queue_music_rounded,
           ),
           SizedBox(width: compact ? 12 : 18),
           Expanded(

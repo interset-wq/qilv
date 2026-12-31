@@ -25,7 +25,6 @@ class QilvCoverArt extends StatelessWidget {
     this.source = '',
     this.width,
     this.radius,
-    this.icon = Icons.music_note_rounded,
     this.fit = BoxFit.cover,
   });
 
@@ -35,7 +34,6 @@ class QilvCoverArt extends StatelessWidget {
   final String source;
   final double? width;
   final double? radius;
-  final IconData icon;
   final BoxFit fit;
 
   @override
@@ -47,7 +45,6 @@ class QilvCoverArt extends StatelessWidget {
       size: size,
       width: width,
       radius: cornerRadius,
-      icon: icon,
     );
     if (url.isEmpty) return fallback;
     final api = _maybeApi(context);
@@ -125,14 +122,12 @@ class QilvTrackCover extends StatelessWidget {
     required this.size,
     this.width,
     this.radius,
-    this.icon = Icons.music_note_rounded,
   });
 
   final LocalTrack track;
   final double size;
   final double? width;
   final double? radius;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +136,6 @@ class QilvTrackCover extends StatelessWidget {
       size: size,
       width: width,
       radius: radius,
-      icon: icon,
       coverUrl: trackCoverUrl(track),
       source: track.remoteSource,
     );

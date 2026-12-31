@@ -323,7 +323,6 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
               seed: seedKey,
               coverUrl: coverUrl,
               source: seed.remoteSource,
-              icon: kindIcon,
             ),
             SafeArea(
               bottom: false,
@@ -383,7 +382,6 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                               radius: 24,
                                               coverUrl: coverUrl,
                                               source: seed.remoteSource,
-                                              icon: kindIcon,
                                             ),
                                           ),
                                         const SizedBox(width: 16),
@@ -662,13 +660,11 @@ class _RelatedBackdrop extends StatelessWidget {
     required this.seed,
     required this.coverUrl,
     required this.source,
-    required this.icon,
   });
 
   final String seed;
   final String coverUrl;
   final String source;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -698,7 +694,6 @@ class _RelatedBackdrop extends StatelessWidget {
                       radius: 0,
                       coverUrl: coverUrl,
                       source: source,
-                      icon: icon,
                       fit: BoxFit.cover,
                     ),
                   ),

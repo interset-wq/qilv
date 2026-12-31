@@ -245,7 +245,6 @@ class _RemoteTrackSheetState extends State<RemoteTrackSheet> {
                     radius: 18,
                     coverUrl: track.cover,
                     source: track.source,
-                    icon: Icons.album_rounded,
                   ),
                   const SizedBox(width: 14),
                   Expanded(

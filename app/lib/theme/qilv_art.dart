@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
@@ -117,19 +118,18 @@ class _GroovePainter extends CustomPainter {
 }
 
 class _CoverPalette {
-  const _CoverPalette(this.start, this.end, this.highlight);
+  const _CoverPalette(this.start, this.end);
 
   final Color start;
   final Color end;
-  final Color highlight;
 }
 
 const _coverPalettes = <_CoverPalette>[
-  _CoverPalette(Color(0xFF627D78), Color(0xFF253940), Color(0xFFE8BE90)),
-  _CoverPalette(Color(0xFF8A7383), Color(0xFF344353), Color(0xFFF1C778)),
-  _CoverPalette(Color(0xFF7D8F85), Color(0xFF33424B), Color(0xFFE6D4A9)),
-  _CoverPalette(Color(0xFF62738C), Color(0xFF293846), Color(0xFFD7AB72)),
-  _CoverPalette(Color(0xFF647B7A), Color(0xFF283C44), Color(0xFFCF9A85)),
+  _CoverPalette(Color(0xFF627D78), Color(0xFF253940)),
+  _CoverPalette(Color(0xFF8A7383), Color(0xFF344353)),
+  _CoverPalette(Color(0xFF7D8F85), Color(0xFF33424B)),
+  _CoverPalette(Color(0xFF62738C), Color(0xFF293846)),
+  _CoverPalette(Color(0xFF647B7A), Color(0xFF283C44)),
 ];
 
 int _paletteIndex(Object seed) {
@@ -141,27 +141,26 @@ int _paletteIndex(Object seed) {
   return hash % _coverPalettes.length;
 }
 
-/// Deterministic gradient cover tile used for local and remote tracks.
+/// Deterministic gradient placeholder cover built around the QILV brand mark.
 class QilvCoverTile extends StatelessWidget {
   const QilvCoverTile({
     super.key,
     required this.seed,
     this.size = 38,
     this.width,
-    this.icon = Icons.music_note_rounded,
     this.radius,
   });
 
   final Object seed;
   final double size;
   final double? width;
-  final IconData icon;
   final double? radius;
 
   @override
   Widget build(BuildContext context) {
     final palette = _coverPalettes[_paletteIndex(seed)];
     final cornerRadius = radius ?? size * 0.25;
+    final markSize = size * 0.56;
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(cornerRadius),
@@ -180,23 +179,28 @@ class QilvCoverTile extends StatelessWidget {
                   ),
                 ),
               ),
-              Positioned(
-                right: size * 0.10,
-                top: size * 0.08,
-                child: Container(
-                  width: size * 0.34,
-                  height: size * 0.34,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: palette.highlight.withValues(alpha: .88),
-                  ),
-                ),
-              ),
               Center(
-                child: Icon(
-                  icon,
-                  size: size * 0.40,
-                  color: Colors.white.withValues(alpha: .92),
+                child: Container(
+                  width: markSize,
+                  height: markSize,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(markSize * 0.22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: .20),
+                        blurRadius: size * 0.08,
+                        offset: Offset(0, size * 0.03),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(markSize * 0.22),
+                    child: SvgPicture.asset(
+                      'assets/brand/qilv-mark.svg',
+                      width: markSize,
+                      height: markSize,
+                    ),
+                  ),
                 ),
               ),
             ],

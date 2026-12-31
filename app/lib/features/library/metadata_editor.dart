@@ -193,7 +193,6 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
                     radius: 16,
                     coverUrl: previewCover,
                     source: previewSource,
-                    icon: Icons.music_note_rounded,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -324,7 +323,6 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
                                 radius: 12,
                                 coverUrl: candidate.cover,
                                 source: candidate.source,
-                                icon: Icons.album_rounded,
                               ),
                               const SizedBox(width: 10),
                               Expanded(

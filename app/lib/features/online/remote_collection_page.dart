@@ -170,9 +170,6 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
     final ranking = playlist.kind == PlaylistKind.chart;
     final isAlbum = playlist.kind == PlaylistKind.album;
     final label = ranking ? '榜单' : (isAlbum ? '专辑' : '歌单');
-    final icon = ranking
-        ? Icons.leaderboard_rounded
-        : (isAlbum ? Icons.album_rounded : Icons.queue_music_rounded);
     final title = playlist.title.trim().isEmpty
         ? (ranking ? '未命名榜单' : (isAlbum ? '未命名专辑' : '未命名歌单'))
         : playlist.title.trim();
@@ -214,7 +211,6 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
               seed: seed,
               coverUrl: coverUrl,
               source: coverSource,
-              icon: icon,
             ),
             SafeArea(
               bottom: false,
@@ -269,7 +265,6 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                             radius: 24,
                                             coverUrl: coverUrl,
                                             source: coverSource,
-                                            icon: icon,
                                           ),
                                         ),
                                         const SizedBox(width: 16),
@@ -566,13 +561,11 @@ class _CollectionBackdrop extends StatelessWidget {
     required this.seed,
     required this.coverUrl,
     required this.source,
-    required this.icon,
   });
 
   final String seed;
   final String coverUrl;
   final String source;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -602,7 +595,6 @@ class _CollectionBackdrop extends StatelessWidget {
                       radius: 0,
                       coverUrl: coverUrl,
                       source: source,
-                      icon: icon,
                       fit: BoxFit.cover,
                     ),
                   ),

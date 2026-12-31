@@ -396,7 +396,6 @@ class _RankCover extends StatelessWidget {
         radius: size * .24,
         coverUrl: source,
         source: sourceId,
-        icon: Icons.leaderboard_rounded,
       );
     }
     return Container(

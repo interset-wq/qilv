@@ -213,7 +213,6 @@ class _RankingListCard extends StatelessWidget {
               radius: 18,
               coverUrl: item.cover,
               source: item.source,
-              icon: Icons.leaderboard_rounded,
             ),
             const SizedBox(width: 14),
             Expanded(

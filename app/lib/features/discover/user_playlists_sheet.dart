@@ -178,7 +178,6 @@ class _UserPlaylistsSheetState extends State<UserPlaylistsSheet> {
                           source: p.source.isNotEmpty
                               ? p.source
                               : widget.sourceId,
-                          icon: Icons.queue_music_rounded,
                         ),
                         title: Text(
                           p.name,
