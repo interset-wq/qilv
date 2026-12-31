@@ -9,6 +9,7 @@ import '../library/related_tracks_page.dart';
 import 'track_meta_link.dart';
 import '../shared/state_views.dart';
 import 'now_playing_sheet.dart';
+import 'mini_player.dart';
 import '../shared/cover_art.dart';
 
 /// Opens the play queue sheet above the current shell content.
@@ -38,7 +39,18 @@ class PlayerBar extends StatelessWidget {
             LayoutBuilder(
               builder: (context, constraints) {
                 if (constraints.maxWidth < 640) {
-                  return _compactPlayer(context, player, track);
+                  return MiniPlayer(
+                    track: track,
+                    playing: player.playing,
+                    position: player.position,
+                    duration: player.duration,
+                    queueLength: player.queue.length,
+                    onToggle: player.toggle,
+                    onNext: player.next,
+                    onPrevious: player.previous,
+                    onOpen: () => NowPlayingScope.maybeOf(context)?.open(),
+                    onOpenQueue: () => showQueueSheet(context),
+                  );
                 }
                 return Container(
                   height: 86,
@@ -56,163 +68,6 @@ class PlayerBar extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-
-  Widget _compactPlayer(
-    BuildContext context,
-    PlayerController player,
-    LocalTrack track,
-  ) {
-    final total = player.duration > Duration.zero
-        ? player.duration
-        : Duration(seconds: track.duration);
-    final totalMs = total.inMilliseconds;
-    final progress = totalMs <= 0
-        ? 0.0
-        : (player.position.inMilliseconds / totalMs).clamp(0.0, 1.0);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
-      child: Material(
-        color: QilvColors.ink,
-        borderRadius: BorderRadius.circular(19),
-        clipBehavior: Clip.antiAlias,
-        elevation: 3,
-        shadowColor: Colors.black.withValues(alpha: .28),
-        child: Stack(
-          children: [
-            SizedBox(
-              height: 60,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => NowPlayingScope.maybeOf(context)?.open(),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
-                        child: _compactTrackInfo(context, track),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: player.playing ? '暂停' : '播放',
-                    onPressed: player.toggle,
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: QilvColors.ink,
-                      fixedSize: const Size.square(38),
-                      padding: EdgeInsets.zero,
-                    ),
-                    icon: Icon(
-                      player.playing
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Material(
-                      color: Colors.white.withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(14),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => showQueueSheet(context),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 7,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.queue_music_rounded,
-                                size: 19,
-                                color: Colors.white.withValues(alpha: .86),
-                              ),
-                              if (player.queue.isNotEmpty) ...[
-                                const SizedBox(width: 3),
-                                Text(
-                                  '${player.queue.length}',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: .72),
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: LinearProgressIndicator(
-                value: progress.toDouble(),
-                minHeight: 2,
-                backgroundColor: Colors.white.withValues(alpha: .1),
-                color: const Color(0xFF73D0BE),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _compactTrackInfo(BuildContext context, LocalTrack track) {
-    return Semantics(
-      label:
-          '当前播放：${track.title}'
-          '${track.artist.isEmpty ? '' : '，${track.artist}'}',
-      child: ExcludeSemantics(
-        child: Row(
-          children: [
-            QilvTrackCover(track: track, size: 44, radius: 12),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      height: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    _subtitleFor(track),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .62),
-                      fontSize: 11.5,
-                      height: 1.2,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-          ],
-        ),
-      ),
     );
   }
 
@@ -347,15 +202,6 @@ class PlayerBar extends StatelessWidget {
         _queueButton(context, player, compact: false),
       ],
     );
-  }
-
-  String _subtitleFor(LocalTrack track) {
-    final values = [
-      track.artist.trim(),
-      track.album.trim(),
-    ].where((value) => value.isNotEmpty);
-    final joined = values.join(' · ');
-    return joined.isEmpty ? (track.isRemote ? '在线曲目' : '本地曲目') : joined;
   }
 
   Widget _trackInfo(
