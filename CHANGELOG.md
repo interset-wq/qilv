@@ -5,6 +5,7 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 ## Unreleased
 
 - Added assistant write-audit visibility: backend endpoints and assistant settings can view/clear the local append-only audit log.
+- Added download export: completed online downloads can be saved to a user-chosen location through the platform file picker using original provider bytes without rewriting tags, backed by a token-protected `GET /api/v1/downloads/{id}/file` endpoint that only serves completed files inside the download directory.
 - Added download file actions in the toolbox: completed downloads can copy the file path, and desktop builds can open the containing folder.
 - Added safe duplicate cleanup in the toolbox: duplicate candidates can be removed from the QILV library index (and related playlist entries) with confirmation, without deleting files on disk.
 - Wired `joox` and preview-first `soda` music-lib providers (capabilities, link detection/parsing, catalog/docs/tests) so QILV exposes more of music-lib's source coverage while keeping unstable Soda QR login hidden and preview-only policy enforced.

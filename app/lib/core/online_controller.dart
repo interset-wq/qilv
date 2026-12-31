@@ -422,6 +422,8 @@ class OnlineController extends ChangeNotifier {
     await refreshDownloads();
   }
 
+  Future<Uint8List> downloadFileBytes(String id) => _api.downloadFileBytes(id);
+
   @override
   void dispose() {
     _pollTimer?.cancel();

@@ -132,6 +132,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/downloads", s.listDownloads)
 	mux.HandleFunc("POST /api/v1/downloads", s.createDownload)
 	mux.HandleFunc("GET /api/v1/downloads/{id}", s.getDownload)
+	mux.HandleFunc("GET /api/v1/downloads/{id}/file", s.downloadFile)
 	mux.HandleFunc("POST /api/v1/downloads/{id}/pause", s.pauseDownload)
 	mux.HandleFunc("POST /api/v1/downloads/{id}/resume", s.resumeDownload)
 	mux.HandleFunc("DELETE /api/v1/downloads/{id}", s.deleteDownload)

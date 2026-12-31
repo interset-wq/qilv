@@ -32,6 +32,8 @@ var (
 	ErrNotActive    = errors.New("download is not active")
 	ErrNotPaused    = errors.New("download is not paused")
 	ErrNotResumable = errors.New("download cannot be resumed")
+	ErrNotCompleted = errors.New("download is not completed")
+	ErrFileMissing  = errors.New("download file is missing")
 )
 
 // Job describes one online download. Provider cookies and stream URLs are
@@ -197,6 +199,35 @@ func (m *Manager) Get(id string) (Job, bool) {
 		return Job{}, false
 	}
 	return *job, true
+}
+
+// OpenFile opens a completed download's file for reading. Only files stored
+// inside the download manager directory are ever served.
+func (m *Manager) OpenFile(id string) (Job, *os.File, error) {
+	m.mu.Lock()
+	job, ok := m.jobs[id]
+	var copied Job
+	if ok {
+		copied = *job
+	}
+	m.mu.Unlock()
+	if !ok {
+		return Job{}, nil, ErrNotFound
+	}
+	if copied.Status != StatusCompleted || copied.FilePath == "" {
+		return copied, nil, ErrNotCompleted
+	}
+	if !m.insideDir(copied.FilePath) {
+		return copied, nil, ErrFileMissing
+	}
+	file, err := os.Open(copied.FilePath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return copied, nil, ErrFileMissing
+		}
+		return copied, nil, err
+	}
+	return copied, file, nil
 }
 
 // Enqueue registers a job and starts downloading in the background.

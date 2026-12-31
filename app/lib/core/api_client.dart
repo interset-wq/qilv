@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -662,6 +663,35 @@ class ApiClient {
 
   Future<void> deleteDownload(String id) async {
     await _request('DELETE', '/api/v1/downloads/$id');
+  }
+
+  /// Fetches the original bytes of a completed download for user export.
+  Future<Uint8List> downloadFileBytes(String id) async {
+    final uri = Uri.parse('$baseUrl/api/v1/downloads/$id/file');
+    late http.Response response;
+    try {
+      response = await _client
+          .get(uri, headers: {'Accept': '*/*', 'X-Qilv-Token': token})
+          .timeout(const Duration(minutes: 5));
+    } catch (error) {
+      throw ApiException('无法连接栖律核心：$error');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      String message = '请求失败 (${response.statusCode})';
+      String code = '';
+      try {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        final error = decoded is Map ? decoded['error'] : null;
+        if (error is Map && error['message'] is String) {
+          message = error['message'] as String;
+        }
+        if (error is Map && error['code'] is String) {
+          code = error['code'] as String;
+        }
+      } catch (_) {}
+      throw ApiException(message, status: response.statusCode, code: code);
+    }
+    return response.bodyBytes;
   }
 
   Future<Map<String, dynamic>> searchOnline(

@@ -839,6 +839,8 @@ String onlineErrorText(String? code, [String? fallback]) {
     'download_not_resumable' => '该下载无法继续，请重新创建下载。',
     'download_interrupted' => '应用重启导致下载中断，请重新创建下载。',
     'download_not_found' => '下载记录不存在。',
+    'download_not_completed' => '只有已完成的下载可以导出。',
+    'download_file_missing' => '下载文件已不存在，可能已被移除。',
     _ =>
       fallback != null && fallback.trim().isNotEmpty ? fallback : '操作失败，请稍后重试。',
   };

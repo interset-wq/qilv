@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:qilv/core/api_client.dart';
+import 'package:qilv/core/download_export.dart';
 import 'package:qilv/core/models.dart';
 
 void main() {
@@ -109,7 +110,21 @@ void main() {
     expect(duplicate.canPlay, isTrue);
     expect(duplicate.progress, 1);
     expect(duplicate.statusLabel, '已完成（已去重）');
+    expect(downloadExportFileName(duplicate), 'Artist - Track.mp3');
+    expect(downloadExportMimeType(duplicate), 'audio/mpeg');
     expect(duplicate.toLocalTrack().path, '/tmp/a.mp3');
+
+    final sanitized = DownloadJob.fromJson({
+      'id': 'job-3',
+      'source': 'mock',
+      'songId': 's3',
+      'name': 'A/B:C?',
+      'artist': 'D*E',
+      'format': '.FLAC',
+      'status': 'completed',
+    });
+    expect(downloadExportFileName(sanitized), 'D_E - A_B_C_.flac');
+    expect(downloadExportMimeType(sanitized), 'audio/flac');
   });
 
   test('provider error codes map to actionable messages', () {

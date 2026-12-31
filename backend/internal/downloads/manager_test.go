@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -208,6 +210,44 @@ func TestPauseAndResumeUsesHTTPRange(t *testing.T) {
 	}
 	if requests.Load() != 2 {
 		t.Fatalf("requests = %d, want 2", requests.Load())
+	}
+}
+
+func TestOpenFileRequiresCompletedDownloadInsideDir(t *testing.T) {
+	payload := []byte("qilv-open-file")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(payload)
+	}))
+	defer server.Close()
+	manager, err := NewManager(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := manager.OpenFile("missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing OpenFile error = %v", err)
+	}
+	job, err := manager.Enqueue(Request{
+		Source: "mock", SongID: "open-1", Name: "Open", Artist: "Artist",
+		Quality: "auto", Format: "mp3", URL: server.URL,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job = waitJob(t, manager, job.ID, func(job Job) bool { return job.Status == StatusCompleted })
+	opened, file, err := manager.OpenFile(job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := io.ReadAll(file)
+	_ = file.Close()
+	if err != nil || !bytes.Equal(content, payload) || opened.ID != job.ID {
+		t.Fatalf("OpenFile = %q, err = %v", content, err)
+	}
+	if err := os.Remove(job.FilePath); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := manager.OpenFile(job.ID); !errors.Is(err, ErrFileMissing) {
+		t.Fatalf("missing file OpenFile error = %v", err)
 	}
 }
 

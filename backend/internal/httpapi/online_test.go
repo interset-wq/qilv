@@ -393,6 +393,24 @@ func TestDownloadEndpointEndToEnd(t *testing.T) {
 		t.Fatalf("downloaded content mismatch: %v", err)
 	}
 
+	response = onlineRequest(t, handler, http.MethodGet, "/api/v1/downloads/"+job.ID+"/file", "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("download file status = %d: %s", response.Code, response.Body)
+	}
+	if !bytes.Equal(response.Body.Bytes(), payload) {
+		t.Fatal("download file response mismatch")
+	}
+	if contentType := response.Header().Get("Content-Type"); !strings.HasPrefix(contentType, "audio/mpeg") {
+		t.Fatalf("download file content type = %q", contentType)
+	}
+	if disposition := response.Header().Get("Content-Disposition"); !strings.Contains(disposition, "attachment") || !strings.Contains(disposition, "Artist - Track.mp3") {
+		t.Fatalf("download file disposition = %q", disposition)
+	}
+	response = onlineRequest(t, handler, http.MethodGet, "/api/v1/downloads/missing/file", "")
+	if response.Code != http.StatusNotFound || errorCode(t, response) != "download_not_found" {
+		t.Fatalf("missing download file status = %d", response.Code)
+	}
+
 	response = onlineRequest(t, handler, http.MethodGet, "/api/v1/downloads", "")
 	if response.Code != http.StatusOK {
 		t.Fatalf("list downloads status = %d", response.Code)
@@ -431,6 +449,47 @@ func TestDownloadEndpointEndToEnd(t *testing.T) {
 	response = onlineRequest(t, handler, http.MethodGet, "/api/v1/downloads/"+job.ID, "")
 	if response.Code != http.StatusNotFound || errorCode(t, response) != "download_not_found" {
 		t.Fatalf("deleted download status = %d", response.Code)
+	}
+	response = onlineRequest(t, handler, http.MethodGet, "/api/v1/downloads/"+job.ID+"/file", "")
+	if response.Code != http.StatusNotFound || errorCode(t, response) != "download_not_found" {
+		t.Fatalf("deleted download file status = %d", response.Code)
+	}
+}
+
+func TestDownloadFileRejectsIncompleteJob(t *testing.T) {
+	release := make(chan struct{})
+	audioServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	defer func() {
+		close(release)
+		audioServer.Close()
+	}()
+	provider := &httpTestProvider{
+		streamFunc: func(song *model.Song, quality, cookie string) (string, error) {
+			song.Ext = "mp3"
+			return audioServer.URL + "/slow.mp3", nil
+		},
+	}
+	handler := newOnlineTestServer(t, provider)
+	enableOnline(t, handler)
+	body := `{"source":"mock","song":{"id":"slow-1","name":"Slow","source":"mock","ext":"mp3"},"quality":"high"}`
+	response := onlineRequest(t, handler, http.MethodPost, "/api/v1/downloads", body)
+	if response.Code != http.StatusAccepted {
+		t.Fatalf("create download status = %d: %s", response.Code, response.Body)
+	}
+	var job struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&job); err != nil {
+		t.Fatal(err)
+	}
+	response = onlineRequest(t, handler, http.MethodGet, "/api/v1/downloads/"+job.ID+"/file", "")
+	if response.Code != http.StatusConflict || errorCode(t, response) != "download_not_completed" {
+		t.Fatalf("incomplete download file status = %d body=%s", response.Code, response.Body)
 	}
 }
 

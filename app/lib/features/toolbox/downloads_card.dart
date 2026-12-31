@@ -1,10 +1,12 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
+import '../../core/download_export.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import '../../core/player_controller.dart';
@@ -41,6 +43,38 @@ class DownloadsCard extends StatelessWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('已复制文件路径')));
+  }
+
+  Future<void> _export(
+    BuildContext context,
+    OnlineController online,
+    DownloadJob job,
+  ) async {
+    try {
+      final bytes = await online.downloadFileBytes(job.id);
+      if (!context.mounted) return;
+      final fileName = downloadExportFileName(job);
+      final uri = await FilePicker.saveFile(
+        fileName: fileName,
+        bytes: bytes,
+        mimeType: downloadExportMimeType(job),
+        dialogTitle: '导出下载文件',
+      );
+      if (uri == null || !context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('已导出「$fileName」')));
+    } on ApiException catch (exception) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(onlineErrorText(exception.code, exception.message)),
+        ),
+      );
+    } catch (exception) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('导出失败：$exception')));
+    }
   }
 
   Future<void> _openFolder(BuildContext context, DownloadJob job) async {
@@ -272,6 +306,12 @@ class DownloadsCard extends StatelessWidget {
                   tooltip: '复制文件路径',
                   onPressed: () => _copyPath(context, job),
                   icon: const Icon(Icons.copy_rounded),
+                ),
+              if (job.isCompleted && job.filePath.isNotEmpty)
+                IconButton(
+                  tooltip: '导出文件',
+                  onPressed: () => _export(context, online, job),
+                  icon: const Icon(Icons.save_alt_rounded),
                 ),
               if (job.isCompleted &&
                   job.filePath.isNotEmpty &&

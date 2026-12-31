@@ -3,7 +3,9 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"mime"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -118,6 +120,33 @@ func (s *Server) deleteDownload(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": true, "id": id})
 }
 
+func (s *Server) downloadFile(w http.ResponseWriter, r *http.Request) {
+	if !s.downloadsAvailable(w) {
+		return
+	}
+	job, file, err := s.downloads.OpenFile(r.PathValue("id"))
+	if err != nil {
+		writeDownloadError(w, err)
+		return
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		writeDownloadError(w, downloads.ErrFileMissing)
+		return
+	}
+	name := filepath.Base(job.FilePath)
+	contentType := mime.TypeByExtension(filepath.Ext(name))
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", contentType)
+	if disposition := mime.FormatMediaType("attachment", map[string]string{"filename": name}); disposition != "" {
+		w.Header().Set("Content-Disposition", disposition)
+	}
+	http.ServeContent(w, r, name, info.ModTime(), file)
+}
+
 func writeDownloadError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, downloads.ErrNotFound):
@@ -128,6 +157,10 @@ func writeDownloadError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "download_not_paused", err.Error())
 	case errors.Is(err, downloads.ErrNotResumable):
 		writeError(w, http.StatusConflict, "download_not_resumable", err.Error())
+	case errors.Is(err, downloads.ErrNotCompleted):
+		writeError(w, http.StatusConflict, "download_not_completed", err.Error())
+	case errors.Is(err, downloads.ErrFileMissing):
+		writeError(w, http.StatusNotFound, "download_file_missing", err.Error())
 	default:
 		writeError(w, http.StatusBadRequest, "download_failed", err.Error())
 	}
