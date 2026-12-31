@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -230,6 +231,18 @@ func parseM3UPaths(content string) []string {
 		line = strings.TrimSpace(strings.TrimPrefix(line, "\ufeff"))
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
+		}
+		if strings.HasPrefix(strings.ToLower(line), "file://") {
+			if parsed, err := url.Parse(line); err == nil && parsed.Path != "" {
+				path := parsed.Path
+				if unescaped, err := url.PathUnescape(parsed.Path); err == nil {
+					path = unescaped
+				}
+				if len(path) >= 3 && path[0] == '/' && path[2] == ':' {
+					path = path[1:]
+				}
+				line = path
+			}
 		}
 		paths = append(paths, line)
 	}
