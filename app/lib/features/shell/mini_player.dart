@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart';
-import '../../theme/app_theme.dart';
 import '../shared/cover_art.dart';
 
 /// Floating mobile mini player with swipe-to-switch-track gestures.
@@ -82,6 +81,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     final track = widget.track;
     final total = widget.duration > Duration.zero
         ? widget.duration
@@ -91,6 +92,19 @@ class _MiniPlayerState extends State<MiniPlayer> {
         ? 0.0
         : (widget.position.inMilliseconds / totalMs).clamp(0.0, 1.0);
     final visualDx = _dragDx.clamp(-24.0, 24.0);
+    final cardColor = dark
+        ? theme.colorScheme.surfaceContainer
+        : theme.colorScheme.surface;
+    final foreground = dark ? Colors.white : theme.colorScheme.onSurface;
+    final secondary = dark
+        ? Colors.white.withValues(alpha: .62)
+        : theme.colorScheme.onSurfaceVariant;
+    final queueBackground = dark
+        ? Colors.white.withValues(alpha: .12)
+        : theme.colorScheme.surfaceContainerHigh;
+    final queueForeground = dark
+        ? Colors.white.withValues(alpha: .86)
+        : theme.colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
       child: GestureDetector(
@@ -106,11 +120,16 @@ class _MiniPlayerState extends State<MiniPlayer> {
           curve: Curves.easeOutCubic,
           transform: Matrix4.translationValues(visualDx, 0, 0),
           child: Material(
-            color: QilvColors.ink,
-            borderRadius: BorderRadius.circular(19),
+            color: cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(19),
+              side: dark
+                  ? BorderSide.none
+                  : BorderSide(color: theme.dividerColor),
+            ),
             clipBehavior: Clip.antiAlias,
-            elevation: 3,
-            shadowColor: Colors.black.withValues(alpha: .28),
+            elevation: dark ? 3 : 1,
+            shadowColor: Colors.black.withValues(alpha: dark ? .28 : .10),
             child: Stack(
               children: [
                 SizedBox(
@@ -122,7 +141,12 @@ class _MiniPlayerState extends State<MiniPlayer> {
                           onTap: widget.onOpen,
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
-                            child: _trackInfo(context, track),
+                            child: _trackInfo(
+                              context,
+                              track,
+                              foreground: foreground,
+                              secondary: secondary,
+                            ),
                           ),
                         ),
                       ),
@@ -130,8 +154,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
                         tooltip: widget.playing ? '暂停' : '播放',
                         onPressed: widget.onToggle,
                         style: IconButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: QilvColors.ink,
+                          backgroundColor: theme.colorScheme.primary,
+                          foregroundColor: theme.colorScheme.onPrimary,
                           fixedSize: const Size.square(38),
                           padding: EdgeInsets.zero,
                         ),
@@ -147,7 +171,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                         tooltip: '下一首',
                         onPressed: widget.onNext,
                         style: IconButton.styleFrom(
-                          foregroundColor: Colors.white.withValues(alpha: .9),
+                          foregroundColor: foreground.withValues(alpha: .9),
                           fixedSize: const Size.square(36),
                           minimumSize: const Size.square(36),
                           padding: EdgeInsets.zero,
@@ -158,7 +182,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: Material(
-                          color: Colors.white.withValues(alpha: .12),
+                          color: queueBackground,
                           borderRadius: BorderRadius.circular(14),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
@@ -171,7 +195,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                               child: Icon(
                                 Icons.queue_music_rounded,
                                 size: 19,
-                                color: Colors.white.withValues(alpha: .86),
+                                color: queueForeground,
                               ),
                             ),
                           ),
@@ -187,8 +211,14 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   child: LinearProgressIndicator(
                     value: progress.toDouble(),
                     minHeight: 2,
-                    backgroundColor: Colors.white.withValues(alpha: .1),
-                    color: const Color(0xFF73D0BE),
+                    backgroundColor: dark
+                        ? Colors.white.withValues(alpha: .1)
+                        : theme.colorScheme.outlineVariant.withValues(
+                            alpha: .45,
+                          ),
+                    color: dark
+                        ? const Color(0xFF73D0BE)
+                        : theme.colorScheme.primary,
                   ),
                 ),
               ],
@@ -199,7 +229,12 @@ class _MiniPlayerState extends State<MiniPlayer> {
     );
   }
 
-  Widget _trackInfo(BuildContext context, LocalTrack track) {
+  Widget _trackInfo(
+    BuildContext context,
+    LocalTrack track, {
+    required Color foreground,
+    required Color secondary,
+  }) {
     return Semantics(
       label:
           '当前播放：${track.title}'
@@ -218,8 +253,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     track.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: foreground,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                       height: 1.2,
@@ -231,7 +266,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: .62),
+                      color: secondary,
                       fontSize: 11.5,
                       height: 1.2,
                     ),
