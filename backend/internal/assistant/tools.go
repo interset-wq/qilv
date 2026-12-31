@@ -836,3 +836,50 @@ func (a *auditLogger) Append(entry map[string]any) {
 	defer file.Close()
 	_, _ = file.Write(append(payload, '\n'))
 }
+
+func (a *auditLogger) List(limit int) ([]map[string]any, error) {
+	if a == nil || a.path == "" {
+		return []map[string]any{}, nil
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	data, err := os.ReadFile(a.path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return []map[string]any{}, nil
+		}
+		return nil, err
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	entries := make([]map[string]any, 0, len(lines))
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		var entry map[string]any
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			continue
+		}
+		entries = append(entries, entry)
+	}
+	if limit > 0 && len(entries) > limit {
+		entries = entries[len(entries)-limit:]
+	}
+	for i, j := 0, len(entries)-1; i < j; i, j = i+1, j-1 {
+		entries[i], entries[j] = entries[j], entries[i]
+	}
+	return entries, nil
+}
+
+func (a *auditLogger) Clear() error {
+	if a == nil || a.path == "" {
+		return nil
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(a.path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(a.path, nil, 0o600)
+}

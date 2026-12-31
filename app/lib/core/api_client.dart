@@ -755,6 +755,17 @@ class ApiClient {
     return AssistantConfirmOutcome.fromJson(data);
   }
 
+  Future<List<Map<String, dynamic>>> assistantAudit() async {
+    final data = await _request('GET', '/api/v1/assistant/audit');
+    return _list(
+      data,
+      'entries',
+    ).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> clearAssistantAudit() =>
+      _request('POST', '/api/v1/assistant/audit/clear');
+
   /// Streams typed assistant events (deltas, tool statuses, confirmations).
   Stream<AssistantEvent> chatStream({
     required String baseUrl,

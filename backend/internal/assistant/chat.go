@@ -103,6 +103,22 @@ func (s *Service) audit() *auditLogger {
 	return s.toolbox.audit
 }
 
+func (s *Service) AuditEntries(limit int) ([]map[string]any, error) {
+	audit := s.ensureToolbox().audit
+	if audit == nil {
+		return []map[string]any{}, nil
+	}
+	return audit.List(limit)
+}
+
+func (s *Service) ClearAudit() error {
+	audit := s.ensureToolbox().audit
+	if audit == nil {
+		return nil
+	}
+	return audit.Clear()
+}
+
 func (s *Service) newConfirmationID() (string, error) {
 	buffer := make([]byte, 12)
 	if _, err := rand.Read(buffer); err != nil {

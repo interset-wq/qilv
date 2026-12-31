@@ -120,6 +120,23 @@ func (s *Server) assistantConfirm(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
+func (s *Server) assistantAudit(w http.ResponseWriter, r *http.Request) {
+	entries, err := s.assistant.AuditEntries(100)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "audit_read_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"entries": entries})
+}
+
+func (s *Server) assistantAuditClear(w http.ResponseWriter, r *http.Request) {
+	if err := s.assistant.ClearAudit(); err != nil {
+		writeError(w, http.StatusInternalServerError, "audit_clear_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 func (s *Server) assistantTest(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Config assistant.Config `json:"config"`

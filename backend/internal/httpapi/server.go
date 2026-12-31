@@ -139,6 +139,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/assistant/test", s.assistantTest)
 	mux.HandleFunc("POST /api/v1/assistant/confirm", s.assistantConfirm)
 	mux.HandleFunc("POST /api/v1/assistant/chat/stream", s.chatStream)
+	mux.HandleFunc("GET /api/v1/assistant/audit", s.assistantAudit)
+	mux.HandleFunc("POST /api/v1/assistant/audit/clear", s.assistantAuditClear)
 	return s.securityHeaders(s.authenticate(mux))
 }
 

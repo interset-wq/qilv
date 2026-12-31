@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/api_client.dart';
 import '../../core/assistant_controller.dart';
 import '../../core/models.dart';
 import 'safe_markdown.dart';
@@ -179,6 +180,78 @@ class _AssistantPageState extends State<AssistantPage> {
     );
   }
 
+  Future<void> _showAuditLog(BuildContext context) async {
+    final api = context.read<ApiClient>();
+    try {
+      final entries = await api.assistantAudit();
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('写入审计日志'),
+          content: SizedBox(
+            width: 560,
+            child: entries.isEmpty
+                ? const Text('暂无审计记录。')
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 420),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: entries.length,
+                      separatorBuilder: (_, _) => const Divider(height: 12),
+                      itemBuilder: (context, index) {
+                        final e = entries[index];
+                        final time = '${e['time'] ?? ''}';
+                        final tool = '${e['tool'] ?? ''}';
+                        final decision = '${e['decision'] ?? ''}';
+                        final result = '${e['result'] ?? ''}';
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '$time  $tool  [$decision]',
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              result,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+          ),
+          actions: [
+            if (entries.isNotEmpty)
+              TextButton(
+                onPressed: () async {
+                  await api.clearAssistantAudit();
+                  if (dialogContext.mounted) {
+                    Navigator.of(dialogContext).pop();
+                  }
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(this.context)
+                      .showSnackBar(const SnackBar(content: Text('审计日志已清空')));
+                },
+                child: const Text('清空'),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('关闭'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('读取审计日志失败：$e')),
+      );
+    }
+  }
+
   Future<void> _openSettingsSheet(
     BuildContext context,
     AssistantController assistant,
@@ -342,6 +415,15 @@ class _AssistantPageState extends State<AssistantPage> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _showAuditLog(context),
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: const Text('查看写入审计日志'),
+              ),
             ),
             if (assistant.testStatus != null) ...[
               const SizedBox(height: 6),
