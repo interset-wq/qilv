@@ -303,7 +303,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     ];
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final isArtist = kind == PlaylistKind.artist;
-    final artSize = isArtist ? (wide ? 132.0 : 108.0) : (wide ? 154.0 : 128.0);
+    final artSize = isArtist ? (wide ? 56.0 : 52.0) : (wide ? 154.0 : 128.0);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,

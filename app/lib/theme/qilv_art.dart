@@ -209,7 +209,7 @@ class QilvCoverTile extends StatelessWidget {
 
 /// Circular artist avatar showing the first character of the artist name.
 class QilvArtistAvatar extends StatelessWidget {
-  const QilvArtistAvatar({super.key, required this.name, this.size = 72});
+  const QilvArtistAvatar({super.key, required this.name, this.size = 52});
 
   final String name;
   final double size;

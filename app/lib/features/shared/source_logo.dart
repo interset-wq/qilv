@@ -39,6 +39,8 @@ const _sourceLogoKeys = <String, String>{
   '本地': 'local',
 };
 
+const _qilvMarkAsset = 'assets/brand/qilv-mark.svg';
+
 String _normalizeSourceKey(String value) =>
     value.trim().toLowerCase().replaceAll(RegExp(r'[\s_-]+'), '');
 
@@ -50,6 +52,7 @@ String? sourceLogoAsset(String sourceOrLabel) {
       _sourceLogoKeys[_normalizeSourceKey(trimmed)] ??
       _sourceLogoKeys[trimmed.toLowerCase()];
   if (key == null) return null;
+  if (key == 'local') return _qilvMarkAsset;
   return 'assets/icons/sources/$key.svg';
 }
 
@@ -82,6 +85,14 @@ class QilvSourceLogo extends StatelessWidget {
               fallback ??
               Icon(Icons.music_note_rounded, size: size, color: effectiveColor),
         ),
+      );
+    }
+    if (asset == _qilvMarkAsset) {
+      return SvgPicture.asset(
+        asset,
+        width: size,
+        height: size,
+        semanticsLabel: source,
       );
     }
     return SvgPicture.asset(

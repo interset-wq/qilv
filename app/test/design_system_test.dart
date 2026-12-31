@@ -4,10 +4,17 @@ import 'package:qilv/core/models.dart';
 import 'package:qilv/features/discover/discover_widgets.dart';
 import 'package:qilv/features/library/library_overview.dart';
 import 'package:qilv/features/shared/qilv_layout.dart';
+import 'package:qilv/features/shared/source_logo.dart';
 import 'package:qilv/theme/app_theme.dart';
 import 'package:qilv/theme/qilv_art.dart';
 
 void main() {
+  test('local source logo resolves to the qilv brand mark', () {
+    expect(sourceLogoAsset('local'), 'assets/brand/qilv-mark.svg');
+    expect(sourceLogoAsset('本地'), 'assets/brand/qilv-mark.svg');
+    expect(sourceLogoAsset('netease'), 'assets/icons/sources/netease.svg');
+  });
+
   test('light and dark themes mirror the design tokens', () {
     final light = AppTheme.light();
     expect(light.scaffoldBackgroundColor, QilvColors.canvas);
