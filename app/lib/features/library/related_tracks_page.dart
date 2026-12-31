@@ -540,11 +540,8 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     final resultSources = _resultSources;
     final total = _localTracks.length + _allRemoteTracks.length;
     final generalError = _remoteErrors[''] ?? '';
-    final sourceErrors = [
-      for (final entry in _remoteErrors.entries)
-        if (entry.key.isNotEmpty) '${_sourceName(entry.key)}：${entry.value}',
-    ].join('；');
-    final hasRemoteError = generalError.isNotEmpty || sourceErrors.isNotEmpty;
+    final hasSourceErrors = _remoteErrors.keys.any((key) => key.isNotEmpty);
+    final hasRemoteError = generalError.isNotEmpty || hasSourceErrors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -579,19 +576,19 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
         ],
         const SizedBox(height: 8),
         if (_localError != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: QilvErrorBanner(message: '读取本地曲库失败：$_localError'),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: QilvErrorBanner(message: '本地曲库暂时无法读取，请稍后再试。'),
           ),
         if (generalError.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: QilvErrorBanner(message: '在线查找失败：$generalError'),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: QilvErrorBanner(message: '在线查找暂时不可用，请稍后再试。'),
           ),
-        if (sourceErrors.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: QilvErrorBanner(message: '部分在线音源查找失败：$sourceErrors'),
+        if (hasSourceErrors)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: QilvErrorBanner(message: '部分在线音源暂时无法搜索，请稍后再试。'),
           ),
         if (total == 0)
           Padding(

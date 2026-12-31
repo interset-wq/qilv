@@ -128,7 +128,9 @@ void main() {
 
       expect(find.text('云村歌曲'), findsOneWidget);
       expect(find.text('QQ歌曲'), findsOneWidget);
-      expect(find.textContaining('酷狗音乐：暂时不可用'), findsOneWidget);
+      expect(find.text('部分在线音源暂时无法搜索，请稍后再试。'), findsOneWidget);
+      expect(find.textContaining('酷狗音乐：暂时不可用'), findsNothing);
+      expect(find.textContaining('暂时不可用'), findsNothing);
       expect(find.text('全部'), findsOneWidget);
       final avatar = find.byType(QilvArtistAvatar);
       expect(avatar, findsOneWidget);
