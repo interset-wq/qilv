@@ -15,6 +15,8 @@ QILV wraps `music-lib` behind source adapters in `backend/internal/sources`. The
 | `jamendo` (Jamendo) | Yes | Yes | Yes | Yes | Yes | No login required. | Depends on Jamendo catalog/network access. | Interactive use only; provider may throttle or change endpoints. | Public Jamendo catalog via `music-lib`; respect each track's license before downloading or reuse. |
 | `fivesing` (5sing) | Yes | Yes | Yes | Yes | Yes | Cookie optional. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Unofficial `music-lib` endpoint; use only for content you are authorized to access. No DRM bypass or unauthorized scraping. |
 | `bilibili` (Bilibili) | Yes | Yes | Yes | Yes | Yes | Cookie optional; some content may require login/membership. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Unofficial `music-lib` endpoint; audio comes from Bilibili content and may be restricted. Use only for authorized content. |
+| `joox` (JOOX) | Yes | Yes | Yes | Yes | Yes | Cookie optional. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Unofficial `music-lib` endpoint; use only for content you are authorized to access. No DRM bypass or unauthorized scraping. |
+| `soda` (汽水音乐) | Yes | Yes | Preview only by default | No | Yes | Cookie optional. Unstable QR login is not exposed by QILV. | Provider account/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Preview-first in QILV: metadata/search/rankings/playlists/albums/categories/user playlists/lyrics and authorized preview playback via `music-lib`. Full tracks may require provider signer support configured in `music-lib`; QILV does not bypass provider protections. |
 | `apple` (Apple Music) | Yes | Yes | Preview only | No | Yes | Cookie optional (media-user-token/storefront may be supplied as configured cookie/token). | Storefront/region rules apply. | Interactive use only; provider may throttle or change endpoints. | Preview-only in QILV: metadata/search/rankings/playlists/albums/lyrics and authorized preview playback only. No full-quality stream/download, no DRM bypass. |
 | `spotify` (Spotify) | Yes | Yes | Preview only | No | Yes | Cookie/token optional (client credentials/access/refresh token/market may be required by music-lib config). | Market/account region rules apply. | Interactive use only; provider may throttle or change endpoints. | Preview-only in QILV: metadata/search/rankings/playlists/albums/lyrics and authorized preview playback only. No full-quality stream/download, no DRM bypass. |
 
@@ -36,6 +38,8 @@ matrix is verified by tests in `backend/internal/sources/online_test.go`.
 | `jamendo` | Yes | Yes | Yes | Yes | Yes | No / No | No | No | No | No / No | No |
 | `fivesing` | Yes | No | Yes | No | Yes | No / No | No | No | No | No / No | No |
 | `bilibili` | Yes | No | Yes | No | Yes | No / No | No | No | No | Yes / Yes | No |
+| `joox` | Yes | Yes | Yes | Yes | Yes | No / No | Yes | No | No | No / No | No |
+| `soda` | Yes | Yes | Yes | Yes | Yes | Yes / Yes | Yes | No | Yes | No / No | Yes |
 | `apple` | Yes | Yes | Yes | Yes | Yes | Yes / Yes | Yes | No | No | No / No | Yes |
 | `spotify` | Yes | Yes | Yes | Yes | Yes | Yes / Yes | Yes | Yes | Yes | No / No | Yes |
 
@@ -43,9 +47,10 @@ Provider data is preserved end to end: `model.Song` fields (including provider-s
 
 The runtime capability matrix exposes the implemented feature flags `parseLink`, `searchAlbum`, `searchPlaylist`, `album`, `playlist`, `ranking`, `hotSongs`, `category`, `recommended`, `userPlaylist`, `qrLogin`, `accountStatus`, and `previewOnly`. QILV only sets flags backed by an adapter and UI flow:
 
-- `netease`, `qq`, `kugou`, `bilibili`: QR login and account/VIP status; `netease`, `qq`, `kugou`, and `spotify` support user playlist browsing when a valid Cookie/token is supplied.
-- `kuwo`, `migu`, `qianqian`, `jamendo`, `fivesing`: browser Cookie entry only (no QR login or VIP probe); `kuwo`/`migu`/`qianqian` have no user playlist support in `music-lib`.
-- `fivesing` has no album search/detail; `bilibili` has no album or chart support in `music-lib`.
+- `netease`, `qq`, `kugou`, `bilibili`: QR login and account/VIP status; `netease`, `qq`, `kugou`, `spotify`, and `soda` support user playlist browsing when a valid Cookie/token is supplied (where supported by music-lib).
+- `kuwo`, `migu`, `qianqian`, `jamendo`, `fivesing`, `joox`: browser Cookie entry only (no QR login or VIP probe); `kuwo`/`migu`/`qianqian`/`joox` have no user playlist support in `music-lib`.
+- `fivesing` has no album search/detail; `bilibili` has no album or chart support in `music-lib`; `joox` has no ranking/hot-song/recommendation/user-playlist support in `music-lib`.
+- `soda` is exposed as `previewOnly=true` with `download=false`; its unstable QR login is not exposed. Full-track playback may require provider signer support configured in `music-lib`.
 - `apple` and `spotify` are `previewOnly=true` with `download=false`.
 
 ### Typed discovery endpoints
@@ -115,11 +120,11 @@ The API maps provider failures to stable codes with actionable messages:
 
 ## Preview-only compliance (Phase 6)
 
-- `apple` and `spotify` are marked `previewOnly=true` and `download=false`.
+- `soda`, `apple`, and `spotify` are marked `previewOnly=true` and `download=false`.
 - QILV rejects non-preview full-quality stream requests with explicit `preview_only` errors. No DRM bypass, no external DRM removal tools, and no full-stream misrepresentation.
+- Soda full-track playback may require provider signer support configured in `music-lib` (cookie and/or signer). QILV exposes Soda as preview-first and does not expose Soda's unstable QR login flow.
 - Spotify may require credentials/tokens (`client_id`/`client_secret`/`access_token`/`refresh_token`/`market`) depending on music-lib behavior; provide them only through source settings/secure storage.
 - Apple may require storefront/media-user-token context for some catalog operations; unavailable/unauthorized data is reported as provider errors.
-- `soda` is **deferred** for now: it is preview-oriented and signer/API limitations make stable full integration risky; if added later it must remain preview-only with explicit signer limitation notes.
 
 ## FAQ / known issues
 

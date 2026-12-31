@@ -4,6 +4,7 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Wired `joox` and preview-first `soda` music-lib providers (capabilities, link detection/parsing, catalog/docs/tests) so QILV exposes more of music-lib's source coverage while keeping unstable Soda QR login hidden and preview-only policy enforced.
 - Added M3U/M3U8 playlist import in the toolbox: importing a playlist file creates a local playlist and matches entries to tracks already in the local library by exact path, reporting imported and unmatched entries.
 - Polished playback UI: the full-screen now-playing page now uses a blurred ambient backdrop derived from the current track cover behind the dark gradient, the mobile mini player shows both artist and album when available, and the desktop player bar track info is interactive (cover/title open the full player, artist and album open their related-tracks pages).
 - Made now-playing metadata interactive and complete: the song title, artist, and album are now separate tappable lines; tapping the title opens a song-information sheet (artist, album, source, format, duration, size, ID/filename), tapping the artist or album opens a full-screen related-tracks page that gathers matching local library tracks plus same-source remote tracks with play-all/shuffle, loading/empty/partial-error states, and remote track sheets.

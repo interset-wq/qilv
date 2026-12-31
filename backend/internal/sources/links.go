@@ -59,6 +59,10 @@ func (s *Service) DetectSource(link string) (string, string) {
 		return "bilibili", "bilibili"
 	case strings.Contains(l, "jamendo.com"):
 		return "jamendo", "jamendo"
+	case strings.Contains(l, "joox.com"):
+		return "joox", "joox"
+	case strings.Contains(l, "qishui.douyin.com"), strings.Contains(l, "qishui.com"), strings.Contains(l, "luna.douyin.com"):
+		return "soda", "soda"
 	case strings.Contains(l, "music.apple.com"), strings.Contains(l, "itunes.apple.com"):
 		return "apple", "apple"
 	case strings.Contains(l, "open.spotify.com"), strings.Contains(l, "spotify.com"):

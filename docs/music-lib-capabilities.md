@@ -2,13 +2,13 @@
 
 Exploration date: 2026-12-28. Inspected dependency `github.com/guohuiyuan/music-lib v1.1.2` (local reference clone `cd52402`, 2026-12-23). QILV depends on this exact module version.
 
-> This document records the original exploration. The current wired-provider matrix and runtime behavior are documented in [`provider-capabilities.md`](provider-capabilities.md). All eleven provider packages listed below are now wired behind QILV adapters, including typed album/playlist search and shared-link parsing.
+> This document records the original exploration. The current wired-provider matrix and runtime behavior are documented in [`provider-capabilities.md`](provider-capabilities.md). Thirteen provider packages from `music-lib` v1.1.2 are wired behind QILV adapters (including `joox` and preview-first `soda`), with typed album/playlist search and shared-link parsing.
 
 ## What QILV uses today
 
-QILV wires all eleven reviewed providers (`netease`, `qq`, `kugou`, `kuwo`,
-`migu`, `qianqian`, `jamendo`, `fivesing`, `bilibili`, `apple`, `spotify`)
-behind `backend/internal/sources/adapters.go` and uses:
+QILV wires thirteen providers (`netease`, `qq`, `kugou`, `kuwo`,
+`migu`, `qianqian`, `jamendo`, `fivesing`, `bilibili`, `joox`, `soda`,
+`apple`, `spotify`) behind `backend/internal/sources/adapters.go` and uses:
 
 - `Search`, `SearchAlbum`, `SearchPlaylist` for typed online search
 - `AvailableQualityOptions()` and `GetDownloadURLWithQuality` for exact-quality

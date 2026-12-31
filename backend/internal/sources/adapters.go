@@ -8,6 +8,7 @@ import (
 	"github.com/guohuiyuan/music-lib/bilibili"
 	"github.com/guohuiyuan/music-lib/fivesing"
 	"github.com/guohuiyuan/music-lib/jamendo"
+	"github.com/guohuiyuan/music-lib/joox"
 	"github.com/guohuiyuan/music-lib/kugou"
 	"github.com/guohuiyuan/music-lib/kuwo"
 	"github.com/guohuiyuan/music-lib/migu"
@@ -15,6 +16,7 @@ import (
 	"github.com/guohuiyuan/music-lib/netease"
 	"github.com/guohuiyuan/music-lib/qianqian"
 	"github.com/guohuiyuan/music-lib/qq"
+	"github.com/guohuiyuan/music-lib/soda"
 	"github.com/guohuiyuan/music-lib/spotify"
 )
 
@@ -448,3 +450,69 @@ func (a *spotifyAdapter) Lyrics(song *model.Song, cookie string) (string, error)
 	return a.client(cookie).GetLyrics(song)
 }
 func (a *spotifyAdapter) nativeClient(cookie string) any { return a.client(cookie) }
+
+type jooxAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*joox.Joox
+}
+
+func (a *jooxAdapter) client(cookie string) *joox.Joox {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*joox.Joox{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := joox.New(cookie)
+	a.clients[key] = client
+	return client
+}
+func (a *jooxAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
+}
+func (a *jooxAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	return a.client(cookie).AvailableQualityOptions()
+}
+func (a *jooxAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	return a.client(cookie).GetDownloadURLWithQuality(song, quality)
+}
+func (a *jooxAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
+}
+func (a *jooxAdapter) nativeClient(cookie string) any { return a.client(cookie) }
+
+type sodaAdapter struct {
+	mu      sync.Mutex
+	clients map[string]*soda.Soda
+}
+
+func (a *sodaAdapter) client(cookie string) *soda.Soda {
+	key := cookieFingerprint(cookie)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clients == nil {
+		a.clients = map[string]*soda.Soda{}
+	}
+	if client, ok := a.clients[key]; ok {
+		return client
+	}
+	client := soda.New(cookie)
+	a.clients[key] = client
+	return client
+}
+func (a *sodaAdapter) Search(query, cookie string) ([]model.Song, error) {
+	return a.client(cookie).Search(query)
+}
+func (a *sodaAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
+	return a.client(cookie).AvailableQualityOptions()
+}
+func (a *sodaAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
+	return a.client(cookie).GetDownloadURLWithQuality(song, quality)
+}
+func (a *sodaAdapter) Lyrics(song *model.Song, cookie string) (string, error) {
+	return a.client(cookie).GetLyrics(song)
+}
+func (a *sodaAdapter) nativeClient(cookie string) any { return a.client(cookie) }

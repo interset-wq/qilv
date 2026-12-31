@@ -57,8 +57,8 @@ func fullCapability(id, name string) *Capability {
 
 func TestCapabilityMatrixListsTruthfulProviderRequirements(t *testing.T) {
 	catalog := NewService().Catalog()
-	if len(catalog) != 11 {
-		t.Fatalf("catalog length = %d, want 11", len(catalog))
+	if len(catalog) != 13 {
+		t.Fatalf("catalog length = %d, want 13", len(catalog))
 	}
 	byID := map[string]SourceInfo{}
 	for _, info := range catalog {
@@ -87,12 +87,12 @@ func TestCapabilityMatrixListsTruthfulProviderRequirements(t *testing.T) {
 	if byID["jamendo"].Capabilities.Login != "none" {
 		t.Fatalf("jamendo login requirement = %q", byID["jamendo"].Capabilities.Login)
 	}
-	for _, id := range []string{"migu", "qianqian", "jamendo", "fivesing", "bilibili", "apple", "spotify"} {
+	for _, id := range []string{"migu", "qianqian", "jamendo", "fivesing", "bilibili", "joox", "soda", "apple", "spotify"} {
 		if _, ok := byID[id]; !ok {
 			t.Fatalf("missing provider %s", id)
 		}
 	}
-	for _, id := range []string{"apple", "spotify"} {
+	for _, id := range []string{"soda", "apple", "spotify"} {
 		if !byID[id].Capabilities.PreviewOnly {
 			t.Fatalf("%s must be previewOnly", id)
 		}
@@ -290,6 +290,8 @@ func TestCatalogExposesTruthfulMusicLibCapabilities(t *testing.T) {
 		"jamendo":  {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": false, "HotSongs": false, "Category": false, "Recommended": false, "UserPlaylist": false, "QRLogin": false, "AccountStatus": false},
 		"fivesing": {"ParseLink": true, "SearchAlbum": false, "SearchPlaylist": true, "Album": false, "Playlist": true, "Ranking": false, "HotSongs": false, "Category": false, "Recommended": false, "UserPlaylist": false, "QRLogin": false, "AccountStatus": false},
 		"bilibili": {"ParseLink": true, "SearchAlbum": false, "SearchPlaylist": true, "Album": false, "Playlist": true, "Ranking": false, "HotSongs": false, "Category": false, "Recommended": false, "UserPlaylist": false, "QRLogin": true, "AccountStatus": true},
+		"joox":     {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": false, "HotSongs": false, "Category": true, "Recommended": false, "UserPlaylist": false, "QRLogin": false, "AccountStatus": false},
+		"soda":     {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": true, "HotSongs": true, "Category": true, "Recommended": false, "UserPlaylist": true, "QRLogin": false, "AccountStatus": false},
 		"apple":    {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": true, "HotSongs": true, "Category": true, "Recommended": false, "UserPlaylist": false, "QRLogin": false, "AccountStatus": false},
 		"spotify":  {"ParseLink": true, "SearchAlbum": true, "SearchPlaylist": true, "Album": true, "Playlist": true, "Ranking": true, "HotSongs": true, "Category": true, "Recommended": true, "UserPlaylist": true, "QRLogin": false, "AccountStatus": false},
 	}
@@ -333,7 +335,7 @@ func TestCatalogExposesTruthfulMusicLibCapabilities(t *testing.T) {
 			}
 		}
 	}
-	for _, id := range []string{"apple", "spotify"} {
+	for _, id := range []string{"soda", "apple", "spotify"} {
 		if byID[id].Capabilities.Download {
 			t.Fatalf("preview-only source %s must not advertise download", id)
 		}

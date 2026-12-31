@@ -23,6 +23,8 @@ func TestDetectSource(t *testing.T) {
 		{"https://5sing.kugou.com/yc/1.html", "fivesing"},
 		{"https://www.jamendo.com/track/1", "jamendo"},
 		{"https://music.91q.com/song/abc", "qianqian"},
+		{"https://www.joox.com/hk/single/abc", "joox"},
+		{"https://qishui.douyin.com/s/abc", "soda"},
 		{"https://music.apple.com/us/album/1", "apple"},
 		{"https://open.spotify.com/track/abc", "spotify"},
 		{"https://example.com/nope", ""},
