@@ -6,6 +6,7 @@ import 'package:qilv/core/models.dart';
 import 'package:qilv/core/online_controller.dart';
 import 'package:qilv/features/shared/qilv_layout.dart';
 import 'package:qilv/features/shell/now_playing_metadata.dart';
+import 'package:qilv/theme/qilv_art.dart';
 
 class _RelatedApi extends ApiClient {
   _RelatedApi() : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
@@ -129,6 +130,13 @@ void main() {
       expect(find.text('QQ歌曲'), findsOneWidget);
       expect(find.textContaining('酷狗音乐：暂时不可用'), findsOneWidget);
       expect(find.text('全部'), findsOneWidget);
+      final avatar = find.byType(QilvArtistAvatar);
+      expect(avatar, findsOneWidget);
+      expect(
+        find.descendant(of: avatar, matching: find.text('测')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('通过搜索 API'), findsNothing);
 
       await tester.tap(
         find.byWidgetPredicate(

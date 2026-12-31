@@ -132,6 +132,15 @@ const _coverPalettes = <_CoverPalette>[
   _CoverPalette(Color(0xFF647B7A), Color(0xFF283C44), Color(0xFFCF9A85)),
 ];
 
+int _paletteIndex(Object seed) {
+  if (seed is int) return seed.abs() % _coverPalettes.length;
+  var hash = 0;
+  for (final unit in seed.toString().codeUnits) {
+    hash = (hash * 31 + unit) & 0x7fffffff;
+  }
+  return hash % _coverPalettes.length;
+}
+
 /// Deterministic gradient cover tile used for local and remote tracks.
 class QilvCoverTile extends StatelessWidget {
   const QilvCoverTile({
@@ -149,19 +158,9 @@ class QilvCoverTile extends StatelessWidget {
   final IconData icon;
   final double? radius;
 
-  int get _variant {
-    final value = seed;
-    if (value is int) return value.abs() % _coverPalettes.length;
-    var hash = 0;
-    for (final unit in value.toString().codeUnits) {
-      hash = (hash * 31 + unit) & 0x7fffffff;
-    }
-    return hash % _coverPalettes.length;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final palette = _coverPalettes[_variant];
+    final palette = _coverPalettes[_paletteIndex(seed)];
     final cornerRadius = radius ?? size * 0.25;
     return ExcludeSemantics(
       child: ClipRRect(
@@ -201,6 +200,60 @@ class QilvCoverTile extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Circular artist avatar showing the first character of the artist name.
+class QilvArtistAvatar extends StatelessWidget {
+  const QilvArtistAvatar({super.key, required this.name, this.size = 72});
+
+  final String name;
+  final double size;
+
+  String get _initial {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '?';
+    return String.fromCharCode(trimmed.runes.first);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = _coverPalettes[_paletteIndex(name.trim())];
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [palette.start, palette.end],
+          ),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: .22),
+            width: 2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: .30),
+              blurRadius: size * 0.20,
+              offset: Offset(0, size * 0.10),
+            ),
+          ],
+        ),
+        child: Text(
+          _initial,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: size * 0.42,
+            fontWeight: FontWeight.w800,
+            height: 1,
           ),
         ),
       ),

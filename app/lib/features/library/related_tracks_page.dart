@@ -9,6 +9,7 @@ import '../../core/models.dart';
 import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
 import '../../core/player_controller.dart';
+import '../../theme/qilv_art.dart';
 import '../discover/discover_widgets.dart';
 import '../discover/remote_track_sheet.dart';
 import '../online/online_common.dart';
@@ -301,7 +302,8 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
       if (resultSources.length > 1) '${resultSources.length} 个音源',
     ];
     final wide = MediaQuery.sizeOf(context).width >= 700;
-    final artSize = wide ? 154.0 : 128.0;
+    final isArtist = kind == PlaylistKind.artist;
+    final artSize = isArtist ? (wide ? 132.0 : 108.0) : (wide ? 154.0 : 128.0);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -352,92 +354,101 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                      crossAxisAlignment: isArtist
+                                          ? CrossAxisAlignment.center
+                                          : CrossAxisAlignment.start,
                                       children: [
-                                        Container(
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(
-                                              24,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black.withValues(
-                                                  alpha: .34,
-                                                ),
-                                                blurRadius: 28,
-                                                offset: const Offset(0, 14),
-                                              ),
-                                            ],
-                                          ),
-                                          child: QilvCoverArt(
-                                            seed: seedKey,
+                                        if (isArtist)
+                                          QilvArtistAvatar(
+                                            name: widget.playlist.title,
                                             size: artSize,
-                                            radius: 24,
-                                            coverUrl: coverUrl,
-                                            source: seed.remoteSource,
-                                            icon: kindIcon,
+                                          )
+                                        else
+                                          Container(
+                                            decoration: BoxDecoration(
+                                              borderRadius:
+                                                  BorderRadius.circular(24),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.black
+                                                      .withValues(alpha: .34),
+                                                  blurRadius: 28,
+                                                  offset: const Offset(0, 14),
+                                                ),
+                                              ],
+                                            ),
+                                            child: QilvCoverArt(
+                                              seed: seedKey,
+                                              size: artSize,
+                                              radius: 24,
+                                              coverUrl: coverUrl,
+                                              source: seed.remoteSource,
+                                              icon: kindIcon,
+                                            ),
                                           ),
-                                        ),
                                         const SizedBox(width: 16),
                                         Expanded(
                                           child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 9,
-                                                      vertical: 5,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.white
-                                                      .withValues(alpha: .15),
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Icon(
-                                                      kindIcon,
-                                                      size: 14,
-                                                      color: Colors.white
-                                                          .withValues(
-                                                            alpha: .9,
+                                              if (!isArtist) ...[
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 9,
+                                                        vertical: 5,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white
+                                                        .withValues(alpha: .15),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          12,
+                                                        ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        kindIcon,
+                                                        size: 14,
+                                                        color: Colors.white
+                                                            .withValues(
+                                                              alpha: .9,
+                                                            ),
+                                                      ),
+                                                      const SizedBox(width: 5),
+                                                      Flexible(
+                                                        child: Text(
+                                                          '$kindLabel · $originLabel',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: TextStyle(
+                                                            color: Colors.white
+                                                                .withValues(
+                                                                  alpha: .88,
+                                                                ),
+                                                            fontSize: 10.5,
+                                                            fontWeight:
+                                                                FontWeight.w700,
                                                           ),
-                                                    ),
-                                                    const SizedBox(width: 5),
-                                                    Flexible(
-                                                      child: Text(
-                                                        '$kindLabel · $originLabel',
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: TextStyle(
-                                                          color: Colors.white
-                                                              .withValues(
-                                                                alpha: .88,
-                                                              ),
-                                                          fontSize: 10.5,
-                                                          fontWeight:
-                                                              FontWeight.w700,
                                                         ),
                                                       ),
-                                                    ),
-                                                  ],
+                                                    ],
+                                                  ),
                                                 ),
-                                              ),
-                                              const SizedBox(height: 10),
+                                                const SizedBox(height: 10),
+                                              ],
                                               Text(
                                                 widget.playlist.title,
                                                 maxLines: 3,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   color: Colors.white,
-                                                  fontSize: 23,
+                                                  fontSize: isArtist ? 26 : 23,
                                                   fontWeight: FontWeight.w800,
                                                   height: 1.18,
                                                   letterSpacing: -.5,
@@ -448,7 +459,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                         ),
                                       ],
                                     ),
-                                    if (tags.isNotEmpty) ...[
+                                    if (!isArtist && tags.isNotEmpty) ...[
                                       const SizedBox(height: 14),
                                       Wrap(
                                         spacing: 6,
@@ -459,19 +470,23 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                         ],
                                       ),
                                     ],
-                                    const SizedBox(height: 13),
-                                    Text(
-                                      widget.playlist.description,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: Colors.white.withValues(
-                                          alpha: .68,
+                                    if (widget.playlist.description
+                                        .trim()
+                                        .isNotEmpty) ...[
+                                      const SizedBox(height: 13),
+                                      Text(
+                                        widget.playlist.description,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(
+                                            alpha: .68,
+                                          ),
+                                          fontSize: 12.5,
+                                          height: 1.55,
                                         ),
-                                        fontSize: 12.5,
-                                        height: 1.55,
                                       ),
-                                    ),
+                                    ],
                                     const SizedBox(height: 18),
                                     _HeaderActions(
                                       enabled: !_loading && total > 0,
@@ -584,9 +599,9 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
             child: QilvEmptyState(
               icon: _RelatedKindExt.iconFor(widget.playlist.kind),
               title: '没有找到相关曲目',
-              message: _localError == null && !hasRemoteError
-                  ? '曲库和在线音源中没有更多匹配的${_RelatedKindExt.labelFor(widget.playlist.kind)}曲目。'
-                  : '部分来源暂时不可用，可以稍后重试。',
+              message: _localError != null || hasRemoteError
+                  ? '部分来源暂时不可用，可以稍后重试。'
+                  : null,
             ),
           ),
         if (_localTracks.isNotEmpty && remote.isNotEmpty) ...[
