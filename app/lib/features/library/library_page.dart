@@ -7,6 +7,7 @@ import '../../core/api_client.dart';
 import '../../core/apple_library_bridge.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
+import '../../core/music_playlist.dart';
 import '../../core/player_controller.dart';
 import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
@@ -521,15 +522,24 @@ class _LibraryPageState extends State<LibraryPage> {
     BuildContext context,
     List<LocalTrack> tracks, {
     required bool shuffle,
+    MusicPlaylist? playlist,
   }) {
     if (tracks.isEmpty) return;
     final player = context.read<PlayerController>();
-    if (player.shuffle != shuffle) player.toggleShuffle();
-    player.playTrack(tracks.first, from: tracks);
+    final source =
+        playlist ??
+        (_showRecent
+            ? MusicPlaylist.recent(tracks)
+            : _showFavorites
+            ? MusicPlaylist.favorites(tracks)
+            : MusicPlaylist.allTracks(tracks));
+    player.playPlaylist(source, shuffle: shuffle);
   }
 
   Future<void> _playPlaylist(BuildContext context, int id) async {
     try {
+      final library = context.read<LibraryController>();
+      final info = library.playlists.where((item) => item.id == id).firstOrNull;
       final tracks = await context.read<ApiClient>().playlistTracks(id);
       if (!context.mounted) return;
       if (tracks.isEmpty) {
@@ -537,7 +547,16 @@ class _LibraryPageState extends State<LibraryPage> {
             .showSnackBar(const SnackBar(content: Text('这个歌单还是空的')));
         return;
       }
-      _playAll(context, tracks, shuffle: false);
+      final playlist = info != null
+          ? MusicPlaylist.local(info, tracks: tracks)
+          : MusicPlaylist(
+              id: 'local:$id',
+              title: '本地歌单',
+              kind: PlaylistKind.local,
+              tracks: tracks,
+              trackCount: tracks.length,
+            );
+      _playAll(context, tracks, shuffle: false, playlist: playlist);
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)

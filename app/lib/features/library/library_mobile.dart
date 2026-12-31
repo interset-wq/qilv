@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/android_library_bridge.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
+import '../../core/music_playlist.dart';
 import '../../core/player_controller.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/state_views.dart';
@@ -248,8 +249,18 @@ class MobileLibraryView extends StatelessWidget {
                       ? '播放过的曲目会保存在本机'
                       : '${tracks.length} 首 · 最近播放优先',
                   showPlay: tracks.isNotEmpty,
-                  onPlayAll: () => _playAll(context, tracks, shuffle: false),
-                  onShuffle: () => _playAll(context, tracks, shuffle: true),
+                  onPlayAll: () => _playAll(
+                    context,
+                    tracks,
+                    shuffle: false,
+                    kind: PlaylistKind.recent,
+                  ),
+                  onShuffle: () => _playAll(
+                    context,
+                    tracks,
+                    shuffle: true,
+                    kind: PlaylistKind.recent,
+                  ),
                 ),
                 if (tracks.isNotEmpty)
                   Align(
@@ -326,8 +337,18 @@ class MobileLibraryView extends StatelessWidget {
                   title: '我的收藏',
                   meta: '${favorites.length} 首歌曲',
                   showPlay: favorites.isNotEmpty,
-                  onPlayAll: () => _playAll(context, favorites, shuffle: false),
-                  onShuffle: () => _playAll(context, favorites, shuffle: true),
+                  onPlayAll: () => _playAll(
+                    context,
+                    favorites,
+                    shuffle: false,
+                    kind: PlaylistKind.favorites,
+                  ),
+                  onShuffle: () => _playAll(
+                    context,
+                    favorites,
+                    shuffle: true,
+                    kind: PlaylistKind.favorites,
+                  ),
                 ),
                 if (library.error != null)
                   Padding(
@@ -412,11 +433,16 @@ class MobileLibraryView extends StatelessWidget {
     BuildContext context,
     List<LocalTrack> tracks, {
     required bool shuffle,
+    PlaylistKind kind = PlaylistKind.allTracks,
   }) {
     if (tracks.isEmpty) return;
     final player = context.read<PlayerController>();
-    if (player.shuffle != shuffle) player.toggleShuffle();
-    player.playTrack(tracks.first, from: tracks);
+    final playlist = switch (kind) {
+      PlaylistKind.recent => MusicPlaylist.recent(tracks),
+      PlaylistKind.favorites => MusicPlaylist.favorites(tracks),
+      _ => MusicPlaylist.allTracks(tracks),
+    };
+    player.playPlaylist(playlist, shuffle: shuffle);
   }
 
   Future<void> _openActions(BuildContext context) async {

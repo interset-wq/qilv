@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/models.dart';
+import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
 import '../../core/player_controller.dart';
 import '../discover/discover_widgets.dart';
@@ -262,8 +263,18 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     final queue = _playQueue;
     if (queue.isEmpty) return;
     final player = context.read<PlayerController>();
-    if (player.shuffle != shuffle) player.toggleShuffle();
-    player.playTrack(queue.first, from: queue);
+    final playlist =
+        (widget.kind == _RelatedKind.artist
+                ? MusicPlaylist.artist(
+                    widget.query,
+                    seedTrack: widget.seedTrack,
+                  )
+                : MusicPlaylist.album(
+                    widget.query,
+                    seedTrack: widget.seedTrack,
+                  ))
+            .copyWith(tracks: queue, trackCount: queue.length, loaded: true);
+    player.playPlaylist(playlist, shuffle: shuffle);
   }
 
   @override

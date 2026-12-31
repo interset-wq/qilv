@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/models.dart';
+import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
 import '../discover/discover_widgets.dart';
 import '../discover/remote_track_sheet.dart';
@@ -407,6 +408,12 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                       songs: _songs,
                                       loading: _loading,
                                       title: title,
+                                      sourceId: widget.sourceId,
+                                      kind: ranking
+                                          ? PlaylistKind.chart
+                                          : widget.album
+                                          ? PlaylistKind.album
+                                          : PlaylistKind.remotePlaylist,
                                     ),
                                     const SizedBox(height: 22),
                                   ],
@@ -752,11 +759,15 @@ class _HeaderActions extends StatelessWidget {
     required this.songs,
     required this.loading,
     required this.title,
+    required this.sourceId,
+    required this.kind,
   });
 
   final List<RemoteTrack> songs;
   final bool loading;
   final String title;
+  final String sourceId;
+  final PlaylistKind kind;
 
   @override
   Widget build(BuildContext context) {
@@ -768,7 +779,13 @@ class _HeaderActions extends StatelessWidget {
             height: 46,
             child: FilledButton.icon(
               onPressed: enabled
-                  ? () => playRemoteTracks(context, songs)
+                  ? () => playRemoteTracks(
+                      context,
+                      songs,
+                      title: title,
+                      sourceId: sourceId,
+                      kind: kind,
+                    )
                   : null,
               style: FilledButton.styleFrom(
                 backgroundColor: Colors.white,

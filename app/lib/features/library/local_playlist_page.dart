@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
+import '../../core/music_playlist.dart';
 import '../../core/player_controller.dart';
 import '../shared/cover_art.dart';
 import '../shared/state_views.dart';
@@ -297,6 +298,7 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                     _HeaderActions(
                                       tracks: _tracks,
                                       loading: _loading,
+                                      playlist: playlist,
                                     ),
                                     const SizedBox(height: 22),
                                   ],
@@ -617,16 +619,23 @@ class _HeaderTag extends StatelessWidget {
 }
 
 class _HeaderActions extends StatelessWidget {
-  const _HeaderActions({required this.tracks, required this.loading});
+  const _HeaderActions({
+    required this.tracks,
+    required this.loading,
+    required this.playlist,
+  });
 
   final List<LocalTrack> tracks;
   final bool loading;
+  final PlaylistInfo playlist;
 
   void _play(BuildContext context, {required bool shuffle}) {
     if (tracks.isEmpty) return;
     final player = context.read<PlayerController>();
-    if (player.shuffle != shuffle) player.toggleShuffle();
-    player.playTrack(tracks.first, from: tracks);
+    player.playPlaylist(
+      MusicPlaylist.local(playlist, tracks: tracks),
+      shuffle: shuffle,
+    );
   }
 
   @override

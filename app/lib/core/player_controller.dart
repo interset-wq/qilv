@@ -10,6 +10,7 @@ import 'android_library_bridge.dart';
 import 'api_client.dart';
 import 'audio_handler.dart';
 import 'models.dart';
+import 'music_playlist.dart';
 import 'settings_controller.dart';
 
 enum PlaybackRepeat { off, all, one }
@@ -53,6 +54,7 @@ class PlayerController extends ChangeNotifier {
   final Random _random = Random();
   Timer? _saveTimer;
   List<LocalTrack> queue = const [];
+  MusicPlaylist? _queueMeta;
   int index = -1;
   bool playing = false;
   String resolvedQuality = '';
@@ -72,6 +74,12 @@ class PlayerController extends ChangeNotifier {
 
   LocalTrack? get current =>
       index >= 0 && index < queue.length ? queue[index] : null;
+
+  /// The current playback queue exposed as a playlist aggregate.
+  MusicPlaylist get queuePlaylist {
+    final meta = _queueMeta ?? MusicPlaylist.queue(queue);
+    return meta.copyWith(tracks: queue, trackCount: queue.length, loaded: true);
+  }
 
   bool get sleepActive => sleepAt != null || sleepAfterCurrent;
 
@@ -123,13 +131,53 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> playTrack(LocalTrack track, {List<LocalTrack>? from}) async {
     final tracks = from ?? [track];
-    final found = tracks.indexWhere((item) => item.path == track.path);
+    final found = tracks.indexWhere(
+      (item) => _sameTrack(item, track) || item.path == track.path,
+    );
+    await _startQueue(
+      tracks,
+      startIndex: found < 0 ? 0 : found,
+      meta: MusicPlaylist.queue(tracks),
+    );
+  }
+
+  /// Starts playback from any playlist-like collection and keeps its metadata
+  /// as the active queue source.
+  Future<void> playPlaylist(
+    MusicPlaylist playlist, {
+    int startIndex = 0,
+    bool? shuffle,
+  }) async {
+    if (playlist.tracks.isEmpty) return;
+    if (shuffle != null && this.shuffle != shuffle) {
+      this.shuffle = shuffle;
+      _notify();
+    }
+    final clamped = startIndex.clamp(0, playlist.tracks.length - 1);
+    await _startQueue(playlist.tracks, startIndex: clamped, meta: playlist);
+  }
+
+  Future<void> _startQueue(
+    List<LocalTrack> tracks, {
+    required int startIndex,
+    required MusicPlaylist meta,
+  }) async {
     queue = List.unmodifiable(tracks);
-    index = found < 0 ? 0 : found;
+    index = startIndex;
+    _queueMeta = meta.copyWith(
+      tracks: queue,
+      trackCount: queue.length,
+      loaded: true,
+    );
     error = null;
     _notify();
     await _openCurrent();
     await _saveSnapshot();
+  }
+
+  /// Appends a playlist's tracks to the current playback queue.
+  Future<void> enqueuePlaylist(MusicPlaylist playlist) async {
+    await addToQueue(playlist.tracks);
   }
 
   /// Appends remote or local tracks to the current playback queue. When the
@@ -137,10 +185,11 @@ class PlayerController extends ChangeNotifier {
   Future<void> addToQueue(List<LocalTrack> tracks) async {
     if (tracks.isEmpty) return;
     if (queue.isEmpty || current == null) {
-      await playTrack(tracks.first, from: tracks);
+      await playPlaylist(MusicPlaylist.queue(tracks));
       return;
     }
     queue = List.unmodifiable([...queue, ...tracks]);
+    _queueMeta = _queueMeta?.copyWith(tracks: queue, trackCount: queue.length);
     _notify();
     await _saveSnapshot();
   }
@@ -587,6 +636,15 @@ class PlayerController extends ChangeNotifier {
           'positionMs': position.inMilliseconds,
           'shuffle': shuffle,
           'repeat': repeat.name,
+          if (_queueMeta != null)
+            'playlist': {
+              'id': _queueMeta!.id,
+              'title': _queueMeta!.title,
+              'kind': _queueMeta!.kind.name,
+              'description': _queueMeta!.description,
+              'sourceId': _queueMeta!.sourceId,
+              'coverUrl': _queueMeta!.coverUrl,
+            },
         }),
       );
     } catch (_) {
@@ -611,6 +669,26 @@ class PlayerController extends ChangeNotifier {
           .toList();
       if (restored.isEmpty) return;
       queue = List.unmodifiable(restored);
+      final rawPlaylist = data['playlist'];
+      if (rawPlaylist is Map) {
+        final playlist = Map<String, dynamic>.from(rawPlaylist);
+        final kind = PlaylistKind.values
+            .where((value) => value.name == playlist['kind'])
+            .firstOrNull;
+        _queueMeta = MusicPlaylist(
+          id: '${playlist['id'] ?? 'queue'}',
+          title: '${playlist['title'] ?? '播放队列'}',
+          kind: kind ?? PlaylistKind.queue,
+          description: '${playlist['description'] ?? ''}',
+          sourceId: '${playlist['sourceId'] ?? ''}',
+          coverUrl: '${playlist['coverUrl'] ?? ''}',
+          tracks: queue,
+          trackCount: queue.length,
+          loaded: true,
+        );
+      } else {
+        _queueMeta = MusicPlaylist.queue(queue);
+      }
       index = ((data['index'] as num?)?.toInt() ?? 0).clamp(
         0,
         queue.length - 1,

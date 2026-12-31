@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/models.dart';
+import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
 import '../../core/player_controller.dart';
 import '../shared/mobile_ui.dart';
@@ -52,12 +53,26 @@ Future<void> playRemoteTracks(
   BuildContext context,
   List<RemoteTrack> tracks, {
   String quality = 'auto',
+  String title = '',
+  String sourceId = '',
+  PlaylistKind kind = PlaylistKind.remotePlaylist,
 }) async {
   if (tracks.isEmpty || !_onlineReady(context)) return;
   final items = [
     for (final track in tracks) remoteQueueTrack(track, quality: quality),
   ];
-  await context.read<PlayerController>().playTrack(items.first, from: items);
+  final resolvedSource = sourceId.trim().isNotEmpty
+      ? sourceId.trim()
+      : tracks.first.source;
+  final playlist = MusicPlaylist(
+    id: '$resolvedSource:${kind.name}:${title.trim().isEmpty ? 'collection' : title.trim()}',
+    title: title.trim().isEmpty ? kind.label : title.trim(),
+    kind: kind,
+    sourceId: resolvedSource,
+    trackCount: items.length,
+    tracks: items,
+  );
+  await context.read<PlayerController>().playPlaylist(playlist);
 }
 
 Future<void> enqueueRemoteTracks(
@@ -310,7 +325,15 @@ class RemoteCollectionHero extends StatelessWidget {
                     expanded: true,
                     onPressed: tracks.isEmpty
                         ? null
-                        : () => playRemoteTracks(context, tracks),
+                        : () => playRemoteTracks(
+                            context,
+                            tracks,
+                            title: title,
+                            sourceId: sourceId,
+                            kind: album
+                                ? PlaylistKind.album
+                                : PlaylistKind.remotePlaylist,
+                          ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -442,7 +465,15 @@ class RemoteCollectionHero extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: tracks.isEmpty
                           ? null
-                          : () => playRemoteTracks(context, tracks),
+                          : () => playRemoteTracks(
+                              context,
+                              tracks,
+                              title: title,
+                              sourceId: sourceId,
+                              kind: album
+                                  ? PlaylistKind.album
+                                  : PlaylistKind.remotePlaylist,
+                            ),
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 36),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
