@@ -23,8 +23,8 @@ extension on _RelatedKind {
   IconData get icon =>
       this == _RelatedKind.artist ? Icons.person_rounded : Icons.album_rounded;
   String get description => this == _RelatedKind.artist
-      ? '汇集本地曲库与多个在线音源中的同歌手曲目。'
-      : '汇集本地曲库与多个在线音源中的同专辑曲目。';
+      ? '通过搜索 API 汇集本地曲库与多个在线音源中的同歌手曲目。'
+      : '通过搜索 API 汇集本地曲库与多个在线音源中的同专辑曲目。';
 }
 
 Future<void> openArtistTracksPage(BuildContext context, LocalTrack track) {

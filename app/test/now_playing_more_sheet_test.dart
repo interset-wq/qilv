@@ -1,0 +1,137 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:qilv/core/api_client.dart';
+import 'package:qilv/core/library_controller.dart';
+import 'package:qilv/core/models.dart';
+import 'package:qilv/core/online_controller.dart';
+import 'package:qilv/features/shell/now_playing_more_sheet.dart';
+
+class _MoreApi extends ApiClient {
+  _MoreApi() : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
+
+  String? downloadedSource;
+  String? downloadedQuality;
+
+  @override
+  Future<List<DownloadJob>> downloads() async => const [];
+
+  @override
+  Future<DownloadJob> createDownload({
+    required String source,
+    required RemoteTrack track,
+    required String quality,
+    String cookie = '',
+  }) async {
+    downloadedSource = source;
+    downloadedQuality = quality;
+    return DownloadJob.fromJson({
+      'id': 'job-1',
+      'source': source,
+      'songId': track.id,
+      'name': track.name,
+      'artist': track.artist,
+      'album': track.album,
+      'quality': quality,
+      'format': 'mp3',
+      'status': 'queued',
+      'bytes': 0,
+      'total': 0,
+      'resumable': false,
+    });
+  }
+}
+
+SourceCapability _capability() => const SourceCapability(
+  id: 'mock',
+  name: 'Mock',
+  search: true,
+  metadata: true,
+  stream: true,
+  download: true,
+  lyrics: true,
+  login: 'none',
+  region: '',
+  rateLimit: '',
+  authorization: '',
+  notes: [],
+);
+
+final _remoteTrack = LocalTrack(
+  path: 'https://stream.example/song.mp3',
+  title: '测试在线歌曲',
+  artist: '测试歌手',
+  album: '测试专辑',
+  format: 'mp3',
+  size: 0,
+  duration: 200,
+  favorite: false,
+  remoteSource: 'mock',
+  remoteId: 'song-1',
+  remoteQuality: 'high',
+  remotePayload: const {
+    'id': 'song-1',
+    'name': '测试在线歌曲',
+    'artist': '测试歌手',
+    'album': '测试专辑',
+    'source': 'mock',
+    'duration': 200,
+  },
+);
+
+void main() {
+  testWidgets(
+    'now playing more sheet offers info, artist/album pages and download',
+    (tester) async {
+      final api = _MoreApi();
+      final online = OnlineController(api)
+        ..sources = [
+          MusicSource(
+            id: 'mock',
+            name: 'Mock',
+            search: true,
+            capabilities: _capability(),
+          ),
+        ]
+        ..online = const OnlineState(enabled: true, acceptedAt: '', notice: '');
+      final library = LibraryController(api);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ApiClient>.value(value: api),
+            ChangeNotifierProvider<LibraryController>.value(value: library),
+            ChangeNotifierProvider<OnlineController>.value(value: online),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: FilledButton(
+                    onPressed: () =>
+                        showNowPlayingMoreSheet(context, _remoteTrack),
+                    child: const Text('打开更多'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开更多'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('下载歌曲'), findsOneWidget);
+      expect(find.text('歌曲信息'), findsOneWidget);
+      expect(find.text('查看歌手'), findsOneWidget);
+      expect(find.text('查看专辑'), findsOneWidget);
+      expect(find.text('音源与音质'), findsOneWidget);
+
+      await tester.tap(find.text('下载歌曲'));
+      await tester.pumpAndSettle();
+      expect(api.downloadedSource, 'mock');
+      expect(api.downloadedQuality, 'high');
+      expect(find.textContaining('已加入下载队列'), findsOneWidget);
+    },
+  );
+}

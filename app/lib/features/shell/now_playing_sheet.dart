@@ -5,10 +5,13 @@ import 'package:provider/provider.dart';
 
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
+import '../../core/online_controller.dart';
 import '../../core/player_controller.dart';
 import '../library/track_actions.dart';
 import 'now_playing_lyrics.dart';
 import 'now_playing_metadata.dart';
+import 'now_playing_more_sheet.dart';
+import 'playback_actions.dart';
 import 'player_source_sheet.dart';
 import 'sleep_timer_sheet.dart';
 import '../shared/cover_art.dart';
@@ -137,6 +140,16 @@ class _NowPlayingViewState extends State<NowPlayingView> {
                               color: player.sleepActive
                                   ? const Color(0xFF7CD5C2)
                                   : Colors.white,
+                              size: 24,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: '更多',
+                            onPressed: () =>
+                                showNowPlayingMoreSheet(context, track),
+                            icon: const Icon(
+                              Icons.more_horiz_rounded,
+                              color: Colors.white,
                               size: 24,
                             ),
                           ),
@@ -403,8 +416,16 @@ class _NowPlayingActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final library = context.watch<LibraryController>();
+    OnlineController? online;
+    try {
+      online = context.watch<OnlineController>();
+    } catch (_) {
+      online = null;
+    }
     final isFavorite =
         !track.isRemote && library.favorites.any((t) => t.path == track.path);
+    final canDownload =
+        online != null && canDownloadPlaybackTrack(online, track);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
@@ -423,6 +444,12 @@ class _NowPlayingActions extends StatelessWidget {
             icon: Icons.playlist_add_rounded,
             label: '歌单',
             onPressed: () => addTrackToPlaylist(context, track),
+          ),
+        if (canDownload)
+          _SheetAction(
+            icon: Icons.download_rounded,
+            label: '下载',
+            onPressed: () => downloadPlaybackTrack(context, track),
           ),
         _SheetAction(
           icon: showLyrics ? Icons.album_outlined : Icons.lyrics_outlined,
