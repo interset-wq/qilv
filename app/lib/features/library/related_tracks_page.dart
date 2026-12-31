@@ -23,8 +23,8 @@ extension on _RelatedKind {
   IconData get icon =>
       this == _RelatedKind.artist ? Icons.person_rounded : Icons.album_rounded;
   String get description => this == _RelatedKind.artist
-      ? '汇集本地曲库与当前音源中的同歌手曲目。'
-      : '汇集本地曲库与当前音源中的同专辑曲目。';
+      ? '汇集本地曲库与多个在线音源中的同歌手曲目。'
+      : '汇集本地曲库与多个在线音源中的同专辑曲目。';
 }
 
 Future<void> openArtistTracksPage(BuildContext context, LocalTrack track) {
@@ -99,11 +99,44 @@ class _RelatedTracksPage extends StatefulWidget {
 }
 
 class _RelatedTracksPageState extends State<_RelatedTracksPage> {
+  static const _maxPerSource = 12;
+
   List<LocalTrack> _localTracks = const [];
-  List<RemoteTrack> _remoteTracks = const [];
+  List<MusicSource> _onlineSources = const [];
+  final Map<String, List<RemoteTrack>> _remoteBySource = {};
+  final Map<String, String> _remoteErrors = {};
+  String _sourceFilter = 'all';
   bool _loading = true;
   String? _localError;
-  String? _remoteError;
+
+  List<RemoteTrack> get _allRemoteTracks => [
+    for (final source in _onlineSources)
+      ...(_remoteBySource[source.id] ?? const []),
+  ];
+
+  List<RemoteTrack> get _visibleRemoteTracks => _sourceFilter == 'all'
+      ? _allRemoteTracks
+      : (_remoteBySource[_sourceFilter] ?? const []);
+
+  List<MusicSource> get _resultSources => [
+    for (final source in _onlineSources)
+      if ((_remoteBySource[source.id] ?? const []).isNotEmpty) source,
+  ];
+
+  OnlineController? _maybeOnline() {
+    try {
+      return context.read<OnlineController>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _sourceName(String sourceId) {
+    for (final source in _onlineSources) {
+      if (source.id == sourceId) return source.name;
+    }
+    return _maybeOnline()?.sourceById(sourceId)?.name ?? sourceId;
+  }
 
   @override
   void initState() {
@@ -114,15 +147,31 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
   Future<void> _load() async {
     if (!mounted) return;
     setState(() {
-      if (_localTracks.isEmpty && _remoteTracks.isEmpty) _loading = true;
+      if (_localTracks.isEmpty && _allRemoteTracks.isEmpty) _loading = true;
       _localError = null;
-      _remoteError = null;
+      _remoteErrors.clear();
     });
     final api = context.read<ApiClient>();
     final seed = widget.seedTrack;
-    final online = seed.isRemote && seed.remoteSource.isNotEmpty
-        ? context.read<OnlineController>()
-        : null;
+    final online = _maybeOnline();
+    var onlineSources = const <MusicSource>[];
+    if (online != null && online.online.enabled) {
+      final candidates = [
+        for (final source in online.sources)
+          if (source.supportsSearchKind(SearchKind.song) &&
+              (source.capabilities?.previewOnly != true ||
+                  source.id == seed.remoteSource))
+            source,
+      ];
+      if (seed.isRemote && seed.remoteSource.isNotEmpty) {
+        candidates.sort((a, b) {
+          if (a.id == seed.remoteSource) return -1;
+          if (b.id == seed.remoteSource) return 1;
+          return 0;
+        });
+      }
+      onlineSources = candidates;
+    }
     List<LocalTrack> local = const [];
     String? localError;
     try {
@@ -134,29 +183,54 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
       localError = '$error';
     }
 
-    List<RemoteTrack> remote = const [];
-    String? remoteError;
-    if (online != null) {
-      if (online.online.enabled) {
-        try {
-          final songs = await online.searchTracksOnSource(
-            seed.remoteSource,
-            widget.query,
-          );
-          remote = songs.where(_matchesRemote).toList();
-        } on ApiException catch (error) {
-          remoteError = error.friendlyMessage;
-        } catch (error) {
-          remoteError = '$error';
+    final remoteBySource = <String, List<RemoteTrack>>{};
+    final remoteErrors = <String, String>{};
+    if (online != null && onlineSources.isNotEmpty) {
+      try {
+        final result = await online.api.searchOnline(widget.query, [
+          for (final source in onlineSources) source.id,
+        ], credentials: online.nonEmptyCredentials);
+        final rawGroups = result['groups'];
+        if (rawGroups is List) {
+          for (final raw in rawGroups.whereType<Map>()) {
+            final group = Map<String, dynamic>.from(raw);
+            final sourceId = '${group['source'] ?? ''}';
+            final message = '${group['error'] ?? ''}'.trim();
+            if (message.isNotEmpty) remoteErrors[sourceId] = message;
+            final songs = group['songs'];
+            if (songs is! List) continue;
+            final matches = songs
+                .whereType<Map>()
+                .map(
+                  (song) => RemoteTrack.fromJson(
+                    Map<String, dynamic>.from(song),
+                    fallbackSource: sourceId,
+                  ),
+                )
+                .where(_matchesRemote)
+                .take(_maxPerSource)
+                .toList();
+            if (matches.isNotEmpty) remoteBySource[sourceId] = matches;
+          }
         }
+      } on ApiException catch (error) {
+        remoteErrors[''] = error.friendlyMessage;
+      } catch (error) {
+        remoteErrors[''] = '$error';
       }
     }
     if (!mounted) return;
     setState(() {
       _localTracks = local;
-      _remoteTracks = remote;
+      _onlineSources = onlineSources;
+      _remoteBySource
+        ..clear()
+        ..addAll(remoteBySource);
+      _remoteErrors
+        ..clear()
+        ..addAll(remoteErrors);
+      _sourceFilter = 'all';
       _localError = localError;
-      _remoteError = remoteError;
       _loading = false;
     });
   }
@@ -181,7 +255,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
 
   List<LocalTrack> get _playQueue => [
     ..._localTracks,
-    for (final song in _remoteTracks) remoteQueueTrack(song),
+    for (final song in _visibleRemoteTracks) remoteQueueTrack(song),
   ];
 
   void _play({required bool shuffle}) {
@@ -202,22 +276,20 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
         : seed.path;
     final coverUrl = trackCoverUrl(seed);
     final sourceId = seed.isRemote ? seed.remoteSource : '';
-    String sourceName = sourceId;
-    if (sourceId.isNotEmpty) {
-      try {
-        sourceName =
-            context.watch<OnlineController>().sourceById(sourceId)?.name ??
-            sourceId;
-      } catch (_) {
-        // Header previews can render without online state.
-      }
-    }
-    final total = _localTracks.length + _remoteTracks.length;
+    final sourceName = sourceId.isEmpty ? '' : _sourceName(sourceId);
+    final remoteTracks = _allRemoteTracks;
+    final resultSources = _resultSources;
+    final originLabel = sourceId.isEmpty
+        ? (resultSources.isNotEmpty ? '本地曲库 · 在线音源' : '本地曲库')
+        : (resultSources.length > 1
+              ? '${resultSources.length} 个在线音源'
+              : sourceName);
+    final total = _localTracks.length + remoteTracks.length;
     final tags = <String>[
       if (total > 0) '$total 首',
       if (_localTracks.isNotEmpty) '${_localTracks.length} 首本地',
-      if (_remoteTracks.isNotEmpty && sourceName.isNotEmpty)
-        '${_remoteTracks.length} 首$sourceName',
+      if (remoteTracks.isNotEmpty) '${remoteTracks.length} 首在线',
+      if (resultSources.length > 1) '${resultSources.length} 个音源',
     ];
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final artSize = wide ? 154.0 : 128.0;
@@ -331,7 +403,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                                     const SizedBox(width: 5),
                                                     Flexible(
                                                       child: Text(
-                                                        '${kind.label} · ${sourceId.isEmpty ? '本地曲库' : sourceName}',
+                                                        '${kind.label} · $originLabel',
                                                         maxLines: 1,
                                                         overflow: TextOverflow
                                                             .ellipsis,
@@ -414,7 +486,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                   16,
                                   36,
                                 ),
-                                child: _songsBody(context, theme, sourceName),
+                                child: _songsBody(context, theme),
                               ),
                             ],
                           ),
@@ -431,14 +503,22 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     );
   }
 
-  Widget _songsBody(BuildContext context, ThemeData theme, String sourceName) {
+  Widget _songsBody(BuildContext context, ThemeData theme) {
     if (_loading) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 32),
         child: QilvLoadingView(label: '正在查找${widget.kind.label}曲目…'),
       );
     }
-    final total = _localTracks.length + _remoteTracks.length;
+    final remote = _visibleRemoteTracks;
+    final resultSources = _resultSources;
+    final total = _localTracks.length + _allRemoteTracks.length;
+    final generalError = _remoteErrors[''] ?? '';
+    final sourceErrors = [
+      for (final entry in _remoteErrors.entries)
+        if (entry.key.isNotEmpty) '${_sourceName(entry.key)}：${entry.value}',
+    ].join('；');
+    final hasRemoteError = generalError.isNotEmpty || sourceErrors.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -463,16 +543,29 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
             ),
           ],
         ),
+        if (resultSources.length > 1) ...[
+          const SizedBox(height: 8),
+          DiscoverSourceFilter(
+            sources: resultSources,
+            selectedSourceId: _sourceFilter,
+            onSelected: (id) => setState(() => _sourceFilter = id),
+          ),
+        ],
         const SizedBox(height: 8),
         if (_localError != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: QilvErrorBanner(message: '读取本地曲库失败：$_localError'),
           ),
-        if (_remoteError != null)
+        if (generalError.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: QilvErrorBanner(message: '在线查找失败：$_remoteError'),
+            child: QilvErrorBanner(message: '在线查找失败：$generalError'),
+          ),
+        if (sourceErrors.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: QilvErrorBanner(message: '部分在线音源查找失败：$sourceErrors'),
           ),
         if (total == 0)
           Padding(
@@ -480,12 +573,12 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
             child: QilvEmptyState(
               icon: widget.kind.icon,
               title: '没有找到相关曲目',
-              message: _localError == null && _remoteError == null
-                  ? '曲库和当前音源中没有更多匹配的${widget.kind.titleHint}曲目。'
+              message: _localError == null && !hasRemoteError
+                  ? '曲库和在线音源中没有更多匹配的${widget.kind.titleHint}曲目。'
                   : '部分来源暂时不可用，可以稍后重试。',
             ),
           ),
-        if (_localTracks.isNotEmpty && _remoteTracks.isNotEmpty) ...[
+        if (_localTracks.isNotEmpty && remote.isNotEmpty) ...[
           const SizedBox(height: 4),
           _GroupLabel(label: '本地曲库 · ${_localTracks.length} 首'),
           const SizedBox(height: 4),
@@ -499,18 +592,19 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
             ),
           TrackRow(track: _localTracks[i], queue: _localTracks, index: i + 1),
         ],
-        if (_remoteTracks.isNotEmpty) ...[
+        if (remote.isNotEmpty) ...[
           if (_localTracks.isNotEmpty) const SizedBox(height: 14),
           _GroupLabel(
-            label:
-                '${sourceName.isEmpty ? '在线音源' : sourceName} · ${_remoteTracks.length} 首',
+            label: _sourceFilter == 'all'
+                ? '在线音源 · ${remote.length} 首'
+                : '${_sourceName(_sourceFilter)} · ${remote.length} 首',
           ),
           const SizedBox(height: 4),
-          for (var i = 0; i < _remoteTracks.length; i++)
+          for (var i = 0; i < remote.length; i++)
             RemoteTrackRow(
-              track: _remoteTracks[i],
-              sourceLabel: sourceName,
-              onTap: () => showRemoteTrackSheet(context, _remoteTracks[i]),
+              track: remote[i],
+              sourceLabel: _sourceName(remote[i].source),
+              onTap: () => showRemoteTrackSheet(context, remote[i]),
             ),
         ],
       ],

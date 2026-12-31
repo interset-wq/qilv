@@ -5,6 +5,7 @@ import '../../core/api_client.dart';
 import '../../core/lyrics.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
 import '../../theme/qilv_art.dart';
 import '../shared/qilv_layout.dart';
@@ -57,6 +58,7 @@ class _LyricsPageState extends State<LyricsPage> {
   Future<void> _loadLyrics(
     LocalTrack track, {
     required bool preferLocal,
+    String preferredSource = '',
   }) async {
     setState(() {
       _loading = true;
@@ -70,7 +72,11 @@ class _LyricsPageState extends State<LyricsPage> {
       if (preferLocal) {
         raw = await api.trackLyrics(track.path);
       } else {
-        final remote = await _resolveRemoteTrack(track, online);
+        final remote = await _resolveRemoteTrack(
+          track,
+          online,
+          preferredSource: preferredSource,
+        );
         if (remote == null) {
           throw const ApiException('当前曲目没有可用的在线歌词来源。');
         }
@@ -115,41 +121,60 @@ class _LyricsPageState extends State<LyricsPage> {
 
   Future<RemoteTrack?> _resolveRemoteTrack(
     LocalTrack track,
-    OnlineController online,
-  ) async {
+    OnlineController online, {
+    String preferredSource = '',
+  }) async {
     final payload = track.remotePayload;
-    if (track.isRemote && payload != null) {
+    if (track.isRemote &&
+        payload != null &&
+        (preferredSource.isEmpty || preferredSource == track.remoteSource)) {
       return RemoteTrack.fromJson(
         Map<String, dynamic>.from(payload),
         fallbackSource: track.remoteSource,
       );
     }
     if (track.path.startsWith('http')) return null;
-    for (final source in online.sources) {
-      final capability = source.capabilities;
-      if (capability == null || !capability.lyrics || !capability.search) {
-        continue;
-      }
-      final result = await online.api.searchOnline(
-        [track.title, track.artist].where((v) => v.trim().isNotEmpty).join(' '),
-        [source.id],
-        credentials: online.nonEmptyCredentials,
-      );
-      final groups = result['groups'];
-      if (groups is! List) continue;
-      for (final group in groups.whereType<Map>()) {
-        final songs = group['songs'];
-        if (songs is! List) continue;
-        for (final song in songs.whereType<Map>()) {
-          final remote = RemoteTrack.fromJson(
-            Map<String, dynamic>.from(song),
-            fallbackSource: source.id,
-          );
-          if (remote.id.isNotEmpty) return remote;
-        }
+    final preferred = preferredSource.trim();
+    final sources = [
+      for (final source in online.sources)
+        if (source.capabilities?.lyrics == true &&
+            source.capabilities?.search == true &&
+            (preferred.isNotEmpty
+                ? source.id == preferred
+                : (source.capabilities?.previewOnly != true ||
+                      (track.isRemote && source.id == track.remoteSource))))
+          source,
+    ];
+    if (sources.isEmpty) return null;
+    final result = await online.api.searchOnline(
+      [track.title, track.artist].where((v) => v.trim().isNotEmpty).join(' '),
+      [for (final source in sources) source.id],
+      credentials: online.nonEmptyCredentials,
+    );
+    final groups = result['groups'];
+    if (groups is! List) return null;
+    final candidates = <RemoteTrack>[];
+    for (final group in groups.whereType<Map>()) {
+      final sourceId = '${group['source'] ?? ''}';
+      final songs = group['songs'];
+      if (songs is! List) continue;
+      for (final song in songs.whereType<Map>()) {
+        final remote = RemoteTrack.fromJson(
+          Map<String, dynamic>.from(song),
+          fallbackSource: sourceId,
+        );
+        if (remote.id.isNotEmpty) candidates.add(remote);
       }
     }
-    return null;
+    if (candidates.isEmpty) return null;
+    return bestSourceMatch(
+          candidates,
+          title: track.title,
+          artist: track.artist,
+          duration: track.duration,
+          sourceId: preferred,
+        ) ??
+        candidates.first;
   }
 
   Future<void> _changeSource(LocalTrack track) async {
@@ -162,60 +187,89 @@ class _LyricsPageState extends State<LyricsPage> {
         () => _loadLyrics(track, preferLocal: true),
       ));
     }
+    var hasOnlineOption = false;
     if (online.online.enabled) {
-      final sourceName =
-          online.sourceById(track.remoteSource)?.name ??
-          (online.sources
-                  .where((s) => s.capabilities?.lyrics == true)
-                  .map((s) => s.name)
-                  .firstOrNull ??
-              '在线音源');
-      options.add((
-        track.isRemote ? '在线音源 · $sourceName' : '在线音源搜索 · $sourceName',
-        track.isRemote ? '通过当前曲目所属音源读取歌词' : '按曲名与歌手搜索并读取第一个匹配结果的歌词',
-        () => _loadLyrics(track, preferLocal: false),
-      ));
+      if (track.isRemote && track.remoteSource.isNotEmpty) {
+        final sourceName =
+            online.sourceById(track.remoteSource)?.name ?? track.remoteSource;
+        options.add((
+          '$sourceName · 当前音源',
+          '直接读取当前曲目所属音源的歌词',
+          () => _loadLyrics(track, preferLocal: false),
+        ));
+        hasOnlineOption = true;
+      }
+      for (final source in online.sources) {
+        final capability = source.capabilities;
+        if (capability == null || !capability.lyrics || !capability.search) {
+          continue;
+        }
+        if (track.isRemote && source.id == track.remoteSource) continue;
+        options.add((
+          '${source.name} · 跨音源匹配',
+          '按曲名与歌手在 ${source.name} 搜索最匹配的曲目歌词',
+          () => _loadLyrics(
+            track,
+            preferLocal: false,
+            preferredSource: source.id,
+          ),
+        ));
+        hasOnlineOption = true;
+      }
     }
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '更换歌词来源',
-                style: Theme.of(sheetContext).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '只展示来源实际提供的歌词与时间信息。',
-                style: Theme.of(sheetContext).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              for (final (title, subtitle, action) in options)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.lyrics_outlined),
-                  title: Text(title),
-                  subtitle: Text(subtitle),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    action();
-                  },
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * .72,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '更换歌词来源',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
                 ),
-              if (options.length == 1 && !online.online.enabled)
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.lock_outline_rounded),
-                  title: Text('在线歌词未开启'),
-                  subtitle: Text('请在「音源与账号」中开启在线功能并同意使用说明。'),
+                const SizedBox(height: 4),
+                Text(
+                  '只展示来源实际提供的歌词与时间信息；跨音源会按曲名、歌手与时长选择最匹配的曲目。',
+                  style: Theme.of(sheetContext).textTheme.bodySmall,
                 ),
-            ],
+                const SizedBox(height: 8),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final (title, subtitle, action) in options)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.lyrics_outlined),
+                          title: Text(title),
+                          subtitle: Text(subtitle),
+                          onTap: () {
+                            Navigator.of(sheetContext).pop();
+                            action();
+                          },
+                        ),
+                      if (!hasOnlineOption)
+                        const ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.lock_outline_rounded),
+                          title: Text('在线歌词未开启'),
+                          subtitle: Text('请在「音源与账号」中开启在线功能并同意使用说明。'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -1,0 +1,143 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:qilv/core/api_client.dart';
+import 'package:qilv/core/models.dart';
+import 'package:qilv/core/online_controller.dart';
+import 'package:qilv/features/shared/qilv_layout.dart';
+import 'package:qilv/features/shell/now_playing_metadata.dart';
+
+class _RelatedApi extends ApiClient {
+  _RelatedApi() : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
+
+  @override
+  Future<List<LocalTrack>> tracks({String query = ''}) async => const [];
+
+  @override
+  Future<Map<String, dynamic>> searchOnline(
+    String query,
+    List<String> sourceIds, {
+    Map<String, String> credentials = const {},
+  }) async => {
+    'query': query,
+    'groups': [
+      {
+        'source': 'netease',
+        'name': '网易云音乐',
+        'songs': [
+          {
+            'id': 'n1',
+            'name': '云村歌曲',
+            'artist': '测试歌手',
+            'album': '测试专辑',
+            'source': 'netease',
+            'duration': 210,
+          },
+        ],
+      },
+      {
+        'source': 'qq',
+        'name': 'QQ 音乐',
+        'songs': [
+          {
+            'id': 'q1',
+            'name': 'QQ歌曲',
+            'artist': '测试歌手',
+            'album': '测试专辑',
+            'source': 'qq',
+            'duration': 220,
+          },
+        ],
+      },
+      {'source': 'kugou', 'name': '酷狗音乐', 'songs': [], 'error': '暂时不可用'},
+    ],
+  };
+}
+
+SourceCapability _capability(String id, String name) => SourceCapability(
+  id: id,
+  name: name,
+  search: true,
+  metadata: true,
+  stream: true,
+  download: true,
+  lyrics: true,
+  login: 'none',
+  region: '',
+  rateLimit: '',
+  authorization: '',
+  notes: const [],
+);
+
+const _track = LocalTrack(
+  path: '/music/seed.flac',
+  title: '种子歌曲',
+  artist: '测试歌手',
+  album: '测试专辑',
+  format: 'flac',
+  size: 1024,
+  duration: 180,
+  favorite: false,
+);
+
+void main() {
+  testWidgets(
+    'related artist page searches multiple online sources and filters',
+    (tester) async {
+      final api = _RelatedApi();
+      final online = OnlineController(api)
+        ..sources = [
+          MusicSource(
+            id: 'netease',
+            name: '网易云音乐',
+            search: true,
+            capabilities: _capability('netease', '网易云音乐'),
+          ),
+          MusicSource(
+            id: 'qq',
+            name: 'QQ 音乐',
+            search: true,
+            capabilities: _capability('qq', 'QQ 音乐'),
+          ),
+          MusicSource(
+            id: 'kugou',
+            name: '酷狗音乐',
+            search: true,
+            capabilities: _capability('kugou', '酷狗音乐'),
+          ),
+        ]
+        ..online = const OnlineState(enabled: true, acceptedAt: '', notice: '');
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ApiClient>.value(value: api),
+            ChangeNotifierProvider<OnlineController>.value(value: online),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              backgroundColor: const Color(0xFF152530),
+              body: Center(child: NowPlayingMetadata(track: _track)),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('测试歌手'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('云村歌曲'), findsOneWidget);
+      expect(find.text('QQ歌曲'), findsOneWidget);
+      expect(find.textContaining('酷狗音乐：暂时不可用'), findsOneWidget);
+      expect(find.text('全部'), findsOneWidget);
+
+      await tester.tap(
+        find.byWidgetPredicate(
+          (widget) => widget is QilvSourcePill && widget.label == 'QQ 音乐',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('QQ歌曲'), findsOneWidget);
+      expect(find.text('云村歌曲'), findsNothing);
+    },
+  );
+}

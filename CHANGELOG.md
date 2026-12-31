@@ -5,6 +5,7 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 ## Unreleased
 
 - Added assistant write-audit visibility: backend endpoints and assistant settings can view/clear the local append-only audit log.
+- Expanded cross-source music-lib discovery: the artist/album related-tracks page now searches all enabled non-preview online sources in one capability-aware request, filters results by source with per-source partial-error reporting, and plays the filtered queue; online lyrics lookup now searches multiple lyric-capable sources at once, selects the best title/artist/duration match, and lets users switch between local lyrics, the current source, and any other online source's matched lyrics.
 - Added download export: completed online downloads can be saved to a user-chosen location through the platform file picker using original provider bytes without rewriting tags, backed by a token-protected `GET /api/v1/downloads/{id}/file` endpoint that only serves completed files inside the download directory.
 - Added download file actions in the toolbox: completed downloads can copy the file path, and desktop builds can open the containing folder.
 - Added safe duplicate cleanup in the toolbox: duplicate candidates can be removed from the QILV library index (and related playlist entries) with confirmation, without deleting files on disk.
