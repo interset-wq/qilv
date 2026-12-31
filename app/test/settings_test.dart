@@ -9,6 +9,7 @@ import 'package:qilv/core/online_controller.dart';
 import 'package:qilv/core/play_history.dart';
 import 'package:qilv/core/settings_controller.dart';
 import 'package:qilv/features/settings/settings_page.dart';
+import 'package:qilv/features/shell/shell_navigation.dart';
 import 'package:qilv/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -44,6 +45,12 @@ class _FakeSettingsApiClient extends ApiClient {
 }
 
 void main() {
+  test('settings is the fifth primary bottom tab', () {
+    expect(ShellScreen.settings.isPrimary, isTrue);
+    expect(ShellScreen.settings.primaryIndex, 4);
+    expect(ShellScreen.settings.label, '设置');
+  });
+
   test(
     'settings controller loads and persists appearance and playback',
     () async {
@@ -102,5 +109,34 @@ void main() {
     expect(settings.themeMode, ThemeMode.dark);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(settingsThemeModeKey), 'dark');
+
+    var openedToolbox = 0;
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: api),
+          ChangeNotifierProvider<SettingsController>.value(value: settings),
+          ChangeNotifierProvider<LibraryController>.value(value: library),
+          ChangeNotifierProvider<OnlineController>.value(value: online),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: SettingsPage(
+            embedded: true,
+            onOpenToolbox: () => openedToolbox++,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byTooltip('返回'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('工具箱与备份'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('工具箱与备份'));
+    await tester.pump();
+    expect(openedToolbox, 1);
   });
 }

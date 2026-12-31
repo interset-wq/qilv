@@ -34,6 +34,12 @@ class _NavItem {
   final ShellScreen screen;
 }
 
+const _settingsItem = _NavItem(
+  icon: Icons.settings_outlined,
+  label: '设置',
+  screen: ShellScreen.settings,
+);
+
 const _primaryItems = <_NavItem>[
   _NavItem(
     icon: Icons.library_music_outlined,
@@ -51,6 +57,7 @@ const _primaryItems = <_NavItem>[
     label: '栖律助手',
     screen: ShellScreen.assistant,
   ),
+  _settingsItem,
 ];
 
 const _onlineItems = <_NavItem>[
@@ -75,12 +82,6 @@ const _onlineItems = <_NavItem>[
     screen: ShellScreen.sources,
   ),
 ];
-
-const _settingsItem = _NavItem(
-  icon: Icons.settings_outlined,
-  label: '设置',
-  screen: ShellScreen.library,
-);
 
 const _playlistDots = <Color>[
   Color(0xFFE9B477),
@@ -168,6 +169,11 @@ class _AppShellState extends State<AppShell> {
     ShellScreen.collections => const CollectionsPage(),
     ShellScreen.lyrics => const LyricsPage(),
     ShellScreen.sources => const SourcesPage(),
+    ShellScreen.settings => SettingsPage(
+      embedded: true,
+      onOpenSources: () => _navigate(ShellScreen.sources),
+      onOpenToolbox: () => _navigate(ShellScreen.toolbox),
+    ),
   };
 
   @override
@@ -260,7 +266,8 @@ class _AppShellState extends State<AppShell> {
                                 child: Column(
                                   children: [
                                     if (!(narrow &&
-                                        _screen == ShellScreen.assistant))
+                                            _screen == ShellScreen.assistant) &&
+                                        _screen != ShellScreen.settings)
                                       const QilvTopBar(),
                                     Expanded(
                                       child: AnimatedSwitcher(
@@ -355,6 +362,7 @@ class _AppShellState extends State<AppShell> {
       ShellScreen.discover: '发现',
       ShellScreen.toolbox: '工具箱',
       ShellScreen.assistant: '助手',
+      ShellScreen.settings: '设置',
     };
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -482,16 +490,19 @@ class _AppShellState extends State<AppShell> {
                   children: [
                     _navLabel(context, '你的音乐空间'),
                     for (var index = 0; index < _primaryItems.length; index++)
-                      _sideItem(
-                        context,
-                        _primaryItems[index],
-                        selected: _screen == _primaryItems[index].screen,
-                        count: index == 0 && library.tracks.isNotEmpty
-                            ? library.tracks.length
-                            : null,
-                        onTap: () =>
-                            _navigate(_primaryItems[index].screen, root: true),
-                      ),
+                      if (_primaryItems[index].screen != ShellScreen.settings)
+                        _sideItem(
+                          context,
+                          _primaryItems[index],
+                          selected: _screen == _primaryItems[index].screen,
+                          count: index == 0 && library.tracks.isNotEmpty
+                              ? library.tracks.length
+                              : null,
+                          onTap: () => _navigate(
+                            _primaryItems[index].screen,
+                            root: true,
+                          ),
+                        ),
                     const SizedBox(height: 16),
                     _navLabel(context, '在线音乐'),
                     for (final item in _onlineItems)
@@ -514,12 +525,8 @@ class _AppShellState extends State<AppShell> {
                     _sideItem(
                       context,
                       _settingsItem,
-                      selected: false,
-                      onTap: () => openSettingsPage(
-                        context,
-                        onOpenSources: () => _navigate(ShellScreen.sources),
-                        onOpenToolbox: () => _navigate(ShellScreen.toolbox),
-                      ),
+                      selected: _screen == ShellScreen.settings,
+                      onTap: () => _navigate(ShellScreen.settings, root: true),
                     ),
                   ],
                 ),

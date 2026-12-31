@@ -12,7 +12,7 @@ bool isTextEditingFocused() {
 
 /// Global desktop keyboard shortcuts for QILV:
 /// - Space / media keys: play/pause, next, previous
-/// - Ctrl/Cmd + 1..4: switch main sections
+/// - Ctrl/Cmd + 1..5: switch main sections
 /// - Ctrl/Cmd + Left/Right: seek backward/forward by five seconds
 class QilvKeyboardShortcuts extends StatelessWidget {
   const QilvKeyboardShortcuts({
@@ -54,6 +54,7 @@ class QilvKeyboardShortcuts extends StatelessWidget {
         LogicalKeyboardKey.digit2,
         LogicalKeyboardKey.digit3,
         LogicalKeyboardKey.digit4,
+        LogicalKeyboardKey.digit5,
       ];
       final index = tabs.indexOf(key);
       if (index >= 0) {

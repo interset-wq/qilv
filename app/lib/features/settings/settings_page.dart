@@ -46,10 +46,16 @@ Future<void> openSettingsPage(
 }
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, this.onOpenSources, this.onOpenToolbox});
+  const SettingsPage({
+    super.key,
+    this.onOpenSources,
+    this.onOpenToolbox,
+    this.embedded = false,
+  });
 
   final VoidCallback? onOpenSources;
   final VoidCallback? onOpenToolbox;
+  final bool embedded;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -139,7 +145,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   void _openShellPage(VoidCallback callback) {
-    Navigator.of(context).maybePop();
+    if (!widget.embedded) Navigator.of(context).maybePop();
     callback();
   }
 
@@ -158,16 +164,23 @@ class _SettingsPageState extends State<SettingsPage> {
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 16, 6),
+                  padding: EdgeInsets.fromLTRB(
+                    widget.embedded ? 16 : 12,
+                    6,
+                    16,
+                    6,
+                  ),
                   child: Row(
                     children: [
-                      QilvMobileIconButton(
-                        icon: Icons.arrow_back_rounded,
-                        tooltip: '返回',
-                        size: 40,
-                        onPressed: () => Navigator.of(context).maybePop(),
-                      ),
-                      const SizedBox(width: 6),
+                      if (!widget.embedded) ...[
+                        QilvMobileIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          tooltip: '返回',
+                          size: 40,
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

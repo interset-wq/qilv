@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/library_controller.dart';
-import '../settings/settings_page.dart';
 import '../shared/mobile_ui.dart';
 import 'shell_navigation.dart';
 
@@ -75,7 +74,7 @@ class QilvTopBar extends StatelessWidget {
           const SizedBox(width: 8),
           IconButton.outlined(
             tooltip: '设置',
-            onPressed: () => _openSettings(context, scope),
+            onPressed: () => scope.navigate(ShellScreen.settings, root: true),
             style: IconButton.styleFrom(
               fixedSize: const Size(38, 38),
               padding: EdgeInsets.zero,
@@ -131,26 +130,12 @@ class QilvTopBar extends StatelessWidget {
     }
     if (scope.current == ShellScreen.library) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 2, 12, 0),
-        child: Row(
-          children: [
-            Expanded(
-              child: QilvElasticTabs(
-                labels: [
-                  for (final section in LibrarySection.values) section.label,
-                ],
-                selectedIndex: scope.librarySection.index,
-                onSelected: (index) =>
-                    scope.selectLibrarySection(LibrarySection.values[index]),
-              ),
-            ),
-            const SizedBox(width: 6),
-            _MobileCircleButton(
-              icon: Icons.settings_outlined,
-              tooltip: '设置',
-              onPressed: () => _openSettings(context, scope),
-            ),
-          ],
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+        child: QilvElasticTabs(
+          labels: [for (final section in LibrarySection.values) section.label],
+          selectedIndex: scope.librarySection.index,
+          onSelected: (index) =>
+              scope.selectLibrarySection(LibrarySection.values[index]),
         ),
       );
     }
@@ -189,12 +174,6 @@ class QilvTopBar extends StatelessWidget {
                 ),
               ),
             ),
-            if (!secondary)
-              _MobileCircleButton(
-                icon: Icons.settings_outlined,
-                tooltip: '设置',
-                onPressed: () => _openSettings(context, scope),
-              ),
           ],
         ),
       ),
@@ -203,14 +182,6 @@ class QilvTopBar extends StatelessWidget {
         ? ColoredBox(color: const Color(0xFF172833), child: bar)
         : bar;
   }
-}
-
-void _openSettings(BuildContext context, ShellScope scope) {
-  openSettingsPage(
-    context,
-    onOpenSources: () => scope.navigate(ShellScreen.sources),
-    onOpenToolbox: () => scope.navigate(ShellScreen.toolbox),
-  );
 }
 
 class _MobileCircleButton extends StatelessWidget {

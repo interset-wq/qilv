@@ -9,6 +9,7 @@ enum ShellScreen {
   collections,
   lyrics,
   sources,
+  settings,
 }
 
 extension ShellScreenInfo on ShellScreen {
@@ -21,13 +22,15 @@ extension ShellScreenInfo on ShellScreen {
     ShellScreen.collections => '歌单与专辑',
     ShellScreen.lyrics => '同步歌词',
     ShellScreen.sources => '音源与账号',
+    ShellScreen.settings => '设置',
   };
 
   bool get isPrimary =>
       this == ShellScreen.library ||
       this == ShellScreen.discover ||
       this == ShellScreen.toolbox ||
-      this == ShellScreen.assistant;
+      this == ShellScreen.assistant ||
+      this == ShellScreen.settings;
 
   bool get isOnlineContext =>
       this == ShellScreen.discover ||
@@ -42,6 +45,7 @@ extension ShellScreenInfo on ShellScreen {
     ShellScreen.discover => 1,
     ShellScreen.toolbox => 2,
     ShellScreen.assistant => 3,
+    ShellScreen.settings => 4,
     _ => null,
   };
 }
