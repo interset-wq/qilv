@@ -56,6 +56,68 @@ class PlaylistRowLocator {
     );
   }
 
+  /// Locates a row in a lazily built list by first estimating its offset from
+  /// fixed row extents, then fine-tuning with [Scrollable.ensureVisible].
+  Future<void> locateInList(
+    Object id, {
+    required int index,
+    required int itemCount,
+    required double itemExtent,
+    double leadingExtent = 0,
+    double trailingExtent = 0,
+    double separatorExtent = 0,
+    double alignment = .28,
+  }) async {
+    var target = _rowKeys[id]?.currentContext;
+    if (target != null && target.mounted) {
+      await Scrollable.ensureVisible(
+        target,
+        alignment: alignment,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
+    if (!scroll.hasClients ||
+        itemCount <= 0 ||
+        index < 0 ||
+        index >= itemCount) {
+      await locate(id);
+      return;
+    }
+    final position = scroll.position;
+    if (position.hasContentDimensions && position.hasViewportDimension) {
+      final contentExtent =
+          itemCount * itemExtent +
+          (itemCount - 1) * separatorExtent +
+          leadingExtent +
+          trailingExtent;
+      final topExtent =
+          (position.maxScrollExtent +
+                  position.viewportDimension -
+                  contentExtent)
+              .clamp(0.0, double.infinity);
+      final targetTop =
+          topExtent + leadingExtent + index * (itemExtent + separatorExtent);
+      final offset = (targetTop - position.viewportDimension * alignment)
+          .clamp(position.minScrollExtent, position.maxScrollExtent)
+          .toDouble();
+      scroll.jumpTo(offset);
+      await WidgetsBinding.instance.endOfFrame;
+      target = _rowKeys[id]?.currentContext;
+    }
+    if (target == null || !target.mounted) {
+      await locate(id);
+      return;
+    }
+    await Scrollable.ensureVisible(
+      target,
+      alignment: alignment,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   void dispose() {
     scroll.dispose();
   }

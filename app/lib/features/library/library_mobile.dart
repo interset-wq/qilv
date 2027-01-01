@@ -79,6 +79,7 @@ class _MobileLibraryViewState extends State<MobileLibraryView> {
 
   Widget _withLocator(Widget child, List<LocalTrack> tracks) {
     if (tracks.isEmpty) return child;
+    final rowHeight = MediaQuery.sizeOf(context).width - 24 < 560 ? 72.0 : 61.0;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -88,7 +89,17 @@ class _MobileLibraryViewState extends State<MobileLibraryView> {
           bottom: 16,
           child: PlaylistLocateButton(
             keyForCurrent: (player) => localTrackLocateKey(player, tracks),
-            onLocate: _locator.locate,
+            onLocate: (key) {
+              final index = tracks.indexWhere((track) => track.path == key);
+              if (index < 0) return;
+              _locator.locateInList(
+                key,
+                index: index,
+                itemCount: tracks.length,
+                itemExtent: rowHeight,
+                trailingExtent: 84,
+              );
+            },
           ),
         ),
       ],

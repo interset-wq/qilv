@@ -209,7 +209,22 @@ class _LibraryPageState extends State<LibraryPage> {
                 child: PlaylistLocateButton(
                   keyForCurrent: (player) =>
                       localTrackLocateKey(player, tracks),
-                  onLocate: _locator.locate,
+                  onLocate: (key) {
+                    final index = tracks.indexWhere(
+                      (track) => track.path == key,
+                    );
+                    if (index < 0) return;
+                    final compactList = contentWidth < 560;
+                    _locator.locateInList(
+                      key,
+                      index: index,
+                      itemCount: tracks.length,
+                      itemExtent: compactList ? 72 : 61,
+                      separatorExtent: compactList ? 1 : 0,
+                      leadingExtent: compactList ? 0 : 37,
+                      trailingExtent: 84,
+                    );
+                  },
                 ),
               ),
           ],

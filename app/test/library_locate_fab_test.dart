@@ -239,7 +239,7 @@ void main() {
           Provider<ApiClient>.value(value: api),
           ChangeNotifierProvider<LibraryController>.value(value: library),
           ChangeNotifierProvider<PlayerController>.value(
-            value: _CurrentTrackPlayer(_tracks.last),
+            value: _CurrentTrackPlayer(_tracks[9]),
           ),
         ],
         child: MaterialApp(
@@ -262,10 +262,10 @@ void main() {
 
     expect(find.byType(FloatingActionButton), findsOneWidget);
     expect(find.byTooltip('定位当前播放'), findsOneWidget);
-    expect(find.text('第二十首'), findsNothing);
+    expect(find.text('第十首'), findsNothing);
     await tester.tap(find.byTooltip('定位当前播放'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('第二十首'), findsOneWidget);
+    expect(find.text('第十首'), findsOneWidget);
   });
 }
