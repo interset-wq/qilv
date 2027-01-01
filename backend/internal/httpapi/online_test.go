@@ -80,7 +80,11 @@ func newOnlineTestServer(t *testing.T, provider *httpTestProvider) http.Handler 
 			},
 		},
 	})
-	return NewServerWithServices(store, "secret", library.NewScanner(store), service, assistant.NewService(store)).Handler()
+	server := NewServerWithServices(store, "secret", library.NewScanner(store), service, assistant.NewService(store))
+	if server.downloads != nil {
+		t.Cleanup(server.downloads.Close)
+	}
+	return server.Handler()
 }
 
 func onlineRequest(t *testing.T, handler http.Handler, method, path, body string) *httptest.ResponseRecorder {

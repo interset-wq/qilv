@@ -246,9 +246,8 @@ class _AssistantPageState extends State<AssistantPage> {
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('读取审计日志失败：$e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('读取审计日志失败：$e')));
     }
   }
 

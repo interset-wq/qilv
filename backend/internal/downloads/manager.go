@@ -392,6 +392,28 @@ func (m *Manager) Remove(id string) error {
 	return nil
 }
 
+// Close cancels active transfers and waits for their workers to finish.
+func (m *Manager) Close() {
+	m.mu.Lock()
+	cancels := make([]context.CancelFunc, 0, len(m.cancels))
+	for _, cancel := range m.cancels {
+		cancels = append(cancels, cancel)
+	}
+	done := make([]chan struct{}, 0, len(m.done))
+	for _, ch := range m.done {
+		done = append(done, ch)
+	}
+	m.mu.Unlock()
+	for _, cancel := range cancels {
+		if cancel != nil {
+			cancel()
+		}
+	}
+	for _, ch := range done {
+		<-ch
+	}
+}
+
 func (m *Manager) insideDir(path string) bool {
 	rel, err := filepath.Rel(m.dir, filepath.Clean(path))
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
