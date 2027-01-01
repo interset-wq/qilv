@@ -130,6 +130,9 @@ void main() {
     );
     await tester.tap(find.byType(Checkbox).at(1));
     await tester.pump();
+    final selectAll = tester.widget<Checkbox>(find.byType(Checkbox).first);
+    expect(selectAll.tristate, isTrue);
+    expect(selectAll.value, isNull);
     expect(find.text('已选择 1 / 2 首'), findsOneWidget);
     expect(find.text('将对已勾选的 1 首曲目执行操作'), findsOneWidget);
     expect(

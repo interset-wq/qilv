@@ -223,11 +223,20 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addToPlaylist(PlaylistInfo playlist, LocalTrack track) async {
-    await _api.addToPlaylist(playlist.id, [track.path]);
+  Future<void> addTracksToPlaylist(
+    PlaylistInfo playlist,
+    List<LocalTrack> tracks,
+  ) async {
+    if (tracks.isEmpty) return;
+    await _api.addToPlaylist(playlist.id, [
+      for (final track in tracks) track.path,
+    ]);
     playlists = await _api.playlists();
     notifyListeners();
   }
+
+  Future<void> addToPlaylist(PlaylistInfo playlist, LocalTrack track) =>
+      addTracksToPlaylist(playlist, [track]);
 
   Future<void> renamePlaylist(PlaylistInfo playlist, String name) async {
     await _api.renamePlaylist(playlist.id, name);
@@ -241,12 +250,21 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<int> removeFromPlaylist(int playlistId, LocalTrack track) async {
-    final removed = await _api.removeFromPlaylist(playlistId, [track.path]);
+  Future<int> removeTracksFromPlaylist(
+    int playlistId,
+    List<LocalTrack> tracks,
+  ) async {
+    if (tracks.isEmpty) return 0;
+    final removed = await _api.removeFromPlaylist(playlistId, [
+      for (final track in tracks) track.path,
+    ]);
     playlists = await _api.playlists();
     notifyListeners();
     return removed;
   }
+
+  Future<int> removeFromPlaylist(int playlistId, LocalTrack track) =>
+      removeTracksFromPlaylist(playlistId, [track]);
 
   Future<void> refreshPlaylists() async {
     playlists = await _api.playlists();

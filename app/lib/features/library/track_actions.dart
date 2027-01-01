@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
+import 'playlist_actions.dart';
 
 /// Lets the user add a local [track] to one of their playlists.
 Future<void> addTrackToPlaylist(BuildContext context, LocalTrack track) async {
@@ -12,25 +13,7 @@ Future<void> addTrackToPlaylist(BuildContext context, LocalTrack track) async {
         .showSnackBar(const SnackBar(content: Text('先创建一个歌单')));
     return;
   }
-  final selected = await showModalBottomSheet<PlaylistInfo>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheetContext) => SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          const ListTile(title: Text('添加到歌单')),
-          for (final playlist in library.playlists)
-            ListTile(
-              leading: const Icon(Icons.queue_music_rounded),
-              title: Text(playlist.name),
-              subtitle: Text('${playlist.trackCount} 首曲目'),
-              onTap: () => Navigator.pop(sheetContext, playlist),
-            ),
-        ],
-      ),
-    ),
-  );
+  final selected = await showPlaylistPicker(context);
   if (selected == null || !context.mounted) return;
   try {
     await library.addToPlaylist(selected, track);

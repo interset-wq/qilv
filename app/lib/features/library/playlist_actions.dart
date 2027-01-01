@@ -122,6 +122,73 @@ Future<bool> removeTrackFromPlaylistAction(
   }
 }
 
+/// Shows a reusable playlist picker. Pass [excludePlaylistId] when moving
+/// tracks out of the current playlist.
+Future<PlaylistInfo?> showPlaylistPicker(
+  BuildContext context, {
+  String title = '添加到歌单',
+  int? excludePlaylistId,
+}) {
+  final library = context.read<LibraryController>();
+  final available = [
+    for (final playlist in library.playlists)
+      if (playlist.id != excludePlaylistId) playlist,
+  ];
+  if (available.isEmpty) return Future.value(null);
+  return showModalBottomSheet<PlaylistInfo>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          ListTile(title: Text(title)),
+          for (final playlist in available)
+            ListTile(
+              leading: const Icon(Icons.queue_music_rounded),
+              title: Text(playlist.name),
+              subtitle: Text('${playlist.trackCount} 首曲目'),
+              onTap: () => Navigator.pop(sheetContext, playlist),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Adds the selected local tracks to another playlist after explicit choice.
+Future<bool> addTracksToPlaylistAction(
+  BuildContext context, {
+  required List<LocalTrack> tracks,
+  int? excludePlaylistId,
+}) async {
+  if (tracks.isEmpty) return false;
+  final library = context.read<LibraryController>();
+  final available = library.playlists.where(
+    (playlist) => playlist.id != excludePlaylistId,
+  );
+  if (available.isEmpty) {
+    _toast(context, excludePlaylistId == null ? '先创建一个歌单' : '还没有其他歌单，请先新建歌单');
+    return false;
+  }
+  final selected = await showPlaylistPicker(
+    context,
+    title: '添加 ${tracks.length} 首曲目到歌单',
+    excludePlaylistId: excludePlaylistId,
+  );
+  if (selected == null || !context.mounted) return false;
+  try {
+    await library.addTracksToPlaylist(selected, tracks);
+    if (context.mounted) {
+      _toast(context, '已将 ${tracks.length} 首曲目加入「${selected.name}」');
+    }
+    return true;
+  } catch (error) {
+    if (context.mounted) _toast(context, '加入歌单失败：$error');
+    return false;
+  }
+}
+
 class _PlaylistNameDialog extends StatefulWidget {
   const _PlaylistNameDialog({
     required this.title,

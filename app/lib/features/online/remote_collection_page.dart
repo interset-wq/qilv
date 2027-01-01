@@ -13,6 +13,7 @@ import '../../core/player_controller.dart';
 import '../discover/discover_widgets.dart';
 import '../shared/cover_art.dart';
 import '../shared/expandable_description.dart';
+import '../shared/playlist_header_actions.dart';
 import '../shared/playlist_locate.dart';
 import '../shared/source_logo.dart';
 import '../shared/state_views.dart';
@@ -775,38 +776,22 @@ class _HeaderActions extends StatelessWidget {
       children: [
         if (caps.canPlay) ...[
           Expanded(
-            child: SizedBox(
-              height: 46,
-              child: FilledButton.icon(
-                onPressed: enabled
-                    ? () => playRemoteTracks(
-                        context,
-                        songs,
-                        title: playlist.title,
-                        sourceId: playlist.sourceId,
-                        kind: playlist.kind,
-                      )
-                    : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF152530),
-                  disabledBackgroundColor: Colors.white.withValues(alpha: .35),
-                  disabledForegroundColor: Colors.white.withValues(alpha: .65),
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                ),
-                icon: const Icon(Icons.play_arrow_rounded, size: 24),
-                label: const Text(
-                  '播放全部',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
-                ),
-              ),
+            child: PlaylistPlayAllButton(
+              onPressed: enabled
+                  ? () => playRemoteTracks(
+                      context,
+                      songs,
+                      title: playlist.title,
+                      sourceId: playlist.sourceId,
+                      kind: playlist.kind,
+                    )
+                  : null,
             ),
           ),
           const SizedBox(width: 10),
         ],
         if (caps.canEnqueue || caps.canImport || caps.canDownload)
-          _HeaderAction(
+          PlaylistHeaderAction(
             icon: Icons.playlist_add_check_rounded,
             label: '批量操作',
             onTap: enabled
@@ -818,69 +803,6 @@ class _HeaderActions extends StatelessWidget {
                 : null,
           ),
       ],
-    );
-  }
-}
-
-class _HeaderAction extends StatelessWidget {
-  const _HeaderAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 54,
-      child: Tooltip(
-        message: label,
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .16),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      icon,
-                      size: 21,
-                      color: Colors.white.withValues(
-                        alpha: onTap == null ? .34 : .94,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: Colors.white.withValues(
-                        alpha: onTap == null ? .38 : .76,
-                      ),
-                      fontSize: 10.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -11,9 +11,11 @@ import '../../core/music_playlist.dart';
 import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
 import '../shared/cover_art.dart';
+import '../shared/playlist_header_actions.dart';
 import '../shared/playlist_locate.dart';
 import '../shared/state_views.dart';
 import '../shell/player_bar.dart';
+import 'local_playlist_batch_page.dart';
 import 'playlist_actions.dart';
 import 'track_row.dart';
 
@@ -121,6 +123,20 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
       track,
     );
     if (removed) await _load();
+  }
+
+  Future<void> _openBatch(
+    PlaylistInfo playlist,
+    MusicPlaylist viewPlaylist,
+  ) async {
+    if (_tracks.isEmpty) return;
+    final changed = await openLocalPlaylistBatchPage(
+      context,
+      playlist: playlist,
+      viewPlaylist: viewPlaylist,
+      tracks: _tracks,
+    );
+    if (changed == true) await _load();
   }
 
   Future<void> _deletePlaylist(PlaylistInfo playlist) async {
@@ -327,6 +343,8 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                       tracks: _tracks,
                                       loading: _loading,
                                       playlist: viewPlaylist,
+                                      onBatch: () =>
+                                          _openBatch(playlist, viewPlaylist),
                                     ),
                                     const SizedBox(height: 22),
                                   ],
@@ -655,11 +673,13 @@ class _HeaderActions extends StatelessWidget {
     required this.tracks,
     required this.loading,
     required this.playlist,
+    required this.onBatch,
   });
 
   final List<LocalTrack> tracks;
   final bool loading;
   final MusicPlaylist playlist;
+  final VoidCallback onBatch;
 
   void _play(BuildContext context, {required bool shuffle}) {
     if (tracks.isEmpty) return;
@@ -677,85 +697,24 @@ class _HeaderActions extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: SizedBox(
-            height: 46,
-            child: FilledButton.icon(
-              onPressed: enabled ? () => _play(context, shuffle: false) : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: const Color(0xFF152530),
-                disabledBackgroundColor: Colors.white.withValues(alpha: .35),
-                disabledForegroundColor: Colors.white.withValues(alpha: .65),
-                shape: const StadiumBorder(),
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-              ),
-              icon: const Icon(Icons.play_arrow_rounded, size: 24),
-              label: const Text(
-                '播放全部',
-                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
-              ),
-            ),
+          child: PlaylistPlayAllButton(
+            onPressed: enabled ? () => _play(context, shuffle: false) : null,
           ),
         ),
         const SizedBox(width: 10),
-        _HeaderAction(
+        PlaylistHeaderAction(
           icon: Icons.shuffle_rounded,
           label: '随机',
           onTap: enabled && caps.canShuffle
               ? () => _play(context, shuffle: true)
               : null,
         ),
+        PlaylistHeaderAction(
+          icon: Icons.playlist_add_check_rounded,
+          label: '批量操作',
+          onTap: enabled && (caps.canEnqueue || caps.canEdit) ? onBatch : null,
+        ),
       ],
-    );
-  }
-}
-
-class _HeaderAction extends StatelessWidget {
-  const _HeaderAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 47,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Material(
-            color: Colors.white.withValues(alpha: .16),
-            shape: const CircleBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: SizedBox.square(
-                dimension: 44,
-                child: Icon(
-                  icon,
-                  size: 21,
-                  color: Colors.white.withValues(
-                    alpha: onTap == null ? .34 : .94,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: onTap == null ? .38 : .76),
-              fontSize: 10.5,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
