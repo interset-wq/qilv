@@ -212,6 +212,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     children: [
                       const _SectionLabel('外观'),
                       _appearanceCard(context, settings),
+                      const _SectionLabel('导航'),
+                      _navigationCard(context, settings),
                       const _SectionLabel('播放'),
                       _playbackCard(context, settings),
                       const _SectionLabel('曲库'),
@@ -222,8 +224,10 @@ class _SettingsPageState extends State<SettingsPage> {
                         const _SectionLabel('存储'),
                         _cacheCard(context),
                       ],
-                      const _SectionLabel('工具与数据'),
-                      _toolsCard(context),
+                      if (settings.showToolbox) ...[
+                        const _SectionLabel('工具与数据'),
+                        _toolsCard(context),
+                      ],
                       const _SectionLabel('关于'),
                       _aboutCard(context),
                     ],
@@ -282,6 +286,68 @@ class _SettingsPageState extends State<SettingsPage> {
             onChanged: (index) => settings.setThemeMode(modes[index]),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _navigationCard(BuildContext context, SettingsController settings) {
+    final theme = Theme.of(context);
+    return QilvMobileCard(
+      padding: EdgeInsets.zero,
+      radius: 22,
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            SwitchListTile(
+              secondary: const _SettingIcon(Icons.build_outlined),
+              title: Text(
+                '显示工具箱',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                '在底部导航和侧边栏显示工具箱',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+              ),
+              value: settings.showToolbox,
+              onChanged: settings.setShowToolbox,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 2,
+              ),
+            ),
+            Divider(
+              height: 1,
+              indent: 62,
+              color: theme.dividerColor.withValues(alpha: .7),
+            ),
+            SwitchListTile(
+              secondary: const _SettingIcon(Icons.forum_outlined),
+              title: Text(
+                '显示栖律助手',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                '在底部导航和侧边栏显示栖律助手',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+              ),
+              value: settings.showAssistant,
+              onChanged: settings.setShowAssistant,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 2,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

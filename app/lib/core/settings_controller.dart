@@ -4,11 +4,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const settingsThemeModeKey = 'app.themeMode.v1';
 const settingsRestoreQueueKey = 'app.restorePlaybackQueue.v1';
+const settingsShowToolboxKey = 'app.showToolbox.v1';
+const settingsShowAssistantKey = 'app.showAssistant.v1';
 
 /// Persists app-level preferences such as appearance and playback behavior.
 class SettingsController extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
   bool restorePlaybackQueue = true;
+  bool showToolbox = true;
+  bool showAssistant = true;
   bool loaded = false;
 
   Future<void> load() async {
@@ -20,6 +24,8 @@ class SettingsController extends ChangeNotifier {
         orElse: () => ThemeMode.system,
       );
       restorePlaybackQueue = prefs.getBool(settingsRestoreQueueKey) ?? true;
+      showToolbox = prefs.getBool(settingsShowToolboxKey) ?? true;
+      showAssistant = prefs.getBool(settingsShowAssistantKey) ?? true;
     } catch (_) {
       // Preferences are best-effort; defaults remain usable.
     } finally {
@@ -47,6 +53,30 @@ class SettingsController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(settingsRestoreQueueKey, value);
+    } catch (_) {
+      // Keep the in-memory preference for this session.
+    }
+  }
+
+  Future<void> setShowToolbox(bool value) async {
+    if (showToolbox == value) return;
+    showToolbox = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(settingsShowToolboxKey, value);
+    } catch (_) {
+      // Keep the in-memory preference for this session.
+    }
+  }
+
+  Future<void> setShowAssistant(bool value) async {
+    if (showAssistant == value) return;
+    showAssistant = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(settingsShowAssistantKey, value);
     } catch (_) {
       // Keep the in-memory preference for this session.
     }

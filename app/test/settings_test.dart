@@ -57,17 +57,25 @@ void main() {
       SharedPreferences.setMockInitialValues({
         settingsThemeModeKey: 'dark',
         settingsRestoreQueueKey: false,
+        settingsShowToolboxKey: false,
+        settingsShowAssistantKey: true,
       });
       final controller = SettingsController();
       await controller.load();
       expect(controller.themeMode, ThemeMode.dark);
       expect(controller.restorePlaybackQueue, isFalse);
+      expect(controller.showToolbox, isFalse);
+      expect(controller.showAssistant, isTrue);
 
       await controller.setThemeMode(ThemeMode.light);
       await controller.setRestorePlaybackQueue(true);
+      await controller.setShowToolbox(true);
+      await controller.setShowAssistant(false);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(settingsThemeModeKey), 'light');
       expect(prefs.getBool(settingsRestoreQueueKey), isTrue);
+      expect(prefs.getBool(settingsShowToolboxKey), isTrue);
+      expect(prefs.getBool(settingsShowAssistantKey), isFalse);
     },
   );
 
@@ -98,6 +106,8 @@ void main() {
     await tester.pump();
     expect(find.text('设置'), findsOneWidget);
     expect(find.text('主题模式'), findsOneWidget);
+    expect(find.text('显示工具箱'), findsOneWidget);
+    expect(find.text('显示栖律助手'), findsOneWidget);
     expect(find.text('音乐曲库'), findsOneWidget);
     expect(find.text('重新扫描曲库'), findsOneWidget);
     expect(find.text('管理音源与账号'), findsOneWidget);
@@ -109,6 +119,13 @@ void main() {
     expect(settings.themeMode, ThemeMode.dark);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(settingsThemeModeKey), 'dark');
+
+    await tester.tap(find.widgetWithText(SwitchListTile, '显示工具箱'));
+    await tester.pump();
+    expect(settings.showToolbox, isFalse);
+    expect(find.text('工具箱与备份'), findsNothing);
+    await settings.setShowToolbox(true);
+    await tester.pump();
 
     var openedToolbox = 0;
     await tester.pumpWidget(

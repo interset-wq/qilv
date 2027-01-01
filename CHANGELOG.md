@@ -4,6 +4,7 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Added navigation visibility settings: users can hide the 工具箱 and 栖律助手 tabs from mobile bottom navigation and desktop sidebar in Settings; visibility choices persist locally, hidden toolbox also hides its settings shortcut, and keyboard tab shortcuts follow the remaining tabs.
 - Fixed the playlist locate button and current-row highlight after automatic or manual source switching: remote track matching now prefers the exact provider id and falls back to recording title/artist/duration metadata when playback has moved to another source.
 - Fixed playlist sequence numbers wrapping for three-digit indexes (for example 222) by introducing a shared fixed-width, single-line index label with shrink-to-fit behavior across library, local playlist, chart, and hot-song lists.
 - Simplified local and remote playlist detail track surfaces by removing the redundant “歌曲 / 数量” header row and moving the track count into the primary button label (`播放全部（N）`).

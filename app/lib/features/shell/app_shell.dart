@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
+import '../../core/settings_controller.dart';
 import '../assistant/assistant_page.dart';
 import '../discover/discover_page.dart';
 import '../library/library_page.dart';
@@ -138,8 +139,28 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _selectPrimary(int index) {
-    if (index < 0 || index >= _primaryItems.length) return;
-    _navigate(_primaryItems[index].screen, root: true);
+    final items = _visiblePrimaryItems(_settingsOrNull());
+    if (index < 0 || index >= items.length) return;
+    _navigate(items[index].screen, root: true);
+  }
+
+  SettingsController? _settingsOrNull() {
+    try {
+      return context.read<SettingsController>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<_NavItem> _visiblePrimaryItems(SettingsController? settings) {
+    final showToolbox = settings?.showToolbox ?? true;
+    final showAssistant = settings?.showAssistant ?? true;
+    return [
+      for (final item in _primaryItems)
+        if ((item.screen != ShellScreen.toolbox || showToolbox) &&
+            (item.screen != ShellScreen.assistant || showAssistant))
+          item,
+    ];
   }
 
   void _selectLibrarySection(LibrarySection section) {
@@ -181,6 +202,8 @@ class _AppShellState extends State<AppShell> {
     final darkChrome = lyricsDark || nowPlaying;
     final theme = Theme.of(context);
     final library = context.watch<LibraryController>();
+    final settings = context.watch<SettingsController>();
+    final visiblePrimary = _visiblePrimaryItems(settings);
     final shortcuts = QilvKeyboardShortcuts(
       onSelectTab: _selectPrimary,
       onPlayPause: () {
@@ -256,7 +279,8 @@ class _AppShellState extends State<AppShell> {
                           bottom: false,
                           child: Row(
                             children: [
-                              if (wide) _sidebar(context, library),
+                              if (wide)
+                                _sidebar(context, library, visiblePrimary),
                               Expanded(
                                 child: Column(
                                   children: [
@@ -296,7 +320,10 @@ class _AppShellState extends State<AppShell> {
                                     if (!wide && _screen != ShellScreen.lyrics)
                                       SafeArea(
                                         top: false,
-                                        child: _bottomNav(context),
+                                        child: _bottomNav(
+                                          context,
+                                          visiblePrimary,
+                                        ),
                                       ),
                                   ],
                                 ),
@@ -349,11 +376,13 @@ class _AppShellState extends State<AppShell> {
     return shortcuts;
   }
 
-  Widget _bottomNav(BuildContext context) {
+  Widget _bottomNav(BuildContext context, List<_NavItem> items) {
     final theme = Theme.of(context);
-    final selected = _screen == ShellScreen.sources
-        ? 4
-        : (_screen.primaryIndex ?? 1);
+    final target = _screen == ShellScreen.sources
+        ? ShellScreen.settings
+        : _screen;
+    final selected = items.indexWhere((item) => item.screen == target);
+    final selectedIndex = selected < 0 ? 0 : selected;
     final labels = {
       ShellScreen.library: '曲库',
       ShellScreen.discover: '发现',
@@ -375,12 +404,12 @@ class _AppShellState extends State<AppShell> {
           height: 62,
           child: Row(
             children: [
-              for (var index = 0; index < _primaryItems.length; index++)
+              for (var index = 0; index < items.length; index++)
                 Expanded(
                   child: Semantics(
                     button: true,
-                    selected: selected == index,
-                    label: labels[_primaryItems[index].screen],
+                    selected: selectedIndex == index,
+                    label: labels[items[index].screen],
                     child: ExcludeSemantics(
                       child: InkWell(
                         onTap: () => _selectPrimary(index),
@@ -392,28 +421,28 @@ class _AppShellState extends State<AppShell> {
                               width: 48,
                               height: 28,
                               decoration: BoxDecoration(
-                                color: selected == index
+                                color: selectedIndex == index
                                     ? theme.colorScheme.primaryContainer
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Icon(
-                                _primaryItems[index].icon,
+                                items[index].icon,
                                 size: 23,
-                                color: selected == index
+                                color: selectedIndex == index
                                     ? theme.colorScheme.primary
                                     : theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              labels[_primaryItems[index].screen] ?? '',
+                              labels[items[index].screen] ?? '',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 fontSize: 10.5,
-                                fontWeight: selected == index
+                                fontWeight: selectedIndex == index
                                     ? FontWeight.w700
                                     : FontWeight.w500,
-                                color: selected == index
+                                color: selectedIndex == index
                                     ? theme.colorScheme.primary
                                     : theme.colorScheme.onSurfaceVariant,
                               ),
@@ -431,7 +460,11 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  Widget _sidebar(BuildContext context, LibraryController library) {
+  Widget _sidebar(
+    BuildContext context,
+    LibraryController library,
+    List<_NavItem> items,
+  ) {
     final theme = Theme.of(context);
     return Container(
       width: 228,
@@ -486,19 +519,18 @@ class _AppShellState extends State<AppShell> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _navLabel(context, '你的音乐空间'),
-                    for (var index = 0; index < _primaryItems.length; index++)
-                      if (_primaryItems[index].screen != ShellScreen.settings)
+                    for (final item in items)
+                      if (item.screen != ShellScreen.settings)
                         _sideItem(
                           context,
-                          _primaryItems[index],
-                          selected: _screen == _primaryItems[index].screen,
-                          count: index == 0 && library.tracks.isNotEmpty
+                          item,
+                          selected: _screen == item.screen,
+                          count:
+                              item.screen == ShellScreen.library &&
+                                  library.tracks.isNotEmpty
                               ? library.tracks.length
                               : null,
-                          onTap: () => _navigate(
-                            _primaryItems[index].screen,
-                            root: true,
-                          ),
+                          onTap: () => _navigate(item.screen, root: true),
                         ),
                     const SizedBox(height: 16),
                     _navLabel(context, '在线音乐'),
