@@ -134,17 +134,6 @@ class _NowPlayingViewState extends State<NowPlayingView> {
                               ),
                             ),
                             IconButton(
-                              tooltip: '定时关闭',
-                              onPressed: () => showSleepTimerSheet(context),
-                              icon: Icon(
-                                Icons.bedtime_outlined,
-                                color: player.sleepActive
-                                    ? const Color(0xFF7CD5C2)
-                                    : Colors.white,
-                                size: 24,
-                              ),
-                            ),
-                            IconButton(
                               tooltip: '更多',
                               onPressed: () =>
                                   showNowPlayingMoreSheet(context, track),
@@ -159,178 +148,100 @@ class _NowPlayingViewState extends State<NowPlayingView> {
                       ),
                       Expanded(
                         child: LayoutBuilder(
-                          builder: (context, viewport) => SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(28, 10, 28, 20),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: (viewport.maxHeight - 30).clamp(
-                                  0.0,
-                                  double.infinity,
-                                ),
+                          builder: (context, viewport) {
+                            final lyrics = NowPlayingLyrics(
+                              key: ValueKey(
+                                track.isRemote
+                                    ? '${track.remoteSource}:${track.remoteId}'
+                                    : track.path,
                               ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  LayoutBuilder(
-                                    builder: (context, constraints) {
-                                      final size = (constraints.maxWidth).clamp(
-                                        180.0,
-                                        300.0,
-                                      );
-                                      if (_showLyrics) {
-                                        return SizedBox(
-                                          width: size,
-                                          height: size,
-                                          child: NowPlayingLyrics(
-                                            key: ValueKey(
-                                              track.isRemote
-                                                  ? '${track.remoteSource}:${track.remoteId}'
-                                                  : track.path,
+                              track: track,
+                            );
+                            if (_showLyrics) {
+                              return Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  8,
+                                  20,
+                                  20,
+                                ),
+                                child: Column(
+                                  children: [
+                                    Expanded(child: lyrics),
+                                    const SizedBox(height: 10),
+                                    _bottomControls(
+                                      context,
+                                      player,
+                                      track,
+                                      total,
+                                      totalMs,
+                                      progress,
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
+                            return SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(
+                                28,
+                                10,
+                                28,
+                                20,
+                              ),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: (viewport.maxHeight - 30).clamp(
+                                    0.0,
+                                    double.infinity,
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    LayoutBuilder(
+                                      builder: (context, constraints) {
+                                        final size = (constraints.maxWidth)
+                                            .clamp(180.0, 300.0);
+                                        return GestureDetector(
+                                          onTap: _toggleLyrics,
+                                          child: Container(
+                                            decoration: BoxDecoration(
+                                              borderRadius:
+                                                  BorderRadius.circular(30),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.black
+                                                      .withValues(alpha: .42),
+                                                  blurRadius: 40,
+                                                  offset: const Offset(0, 20),
+                                                ),
+                                              ],
                                             ),
-                                            track: track,
+                                            child: QilvTrackCover(
+                                              track: track,
+                                              size: size,
+                                              radius: 28,
+                                            ),
                                           ),
                                         );
-                                      }
-                                      return GestureDetector(
-                                        onTap: _toggleLyrics,
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(
-                                              30,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black.withValues(
-                                                  alpha: .42,
-                                                ),
-                                                blurRadius: 40,
-                                                offset: const Offset(0, 20),
-                                              ),
-                                            ],
-                                          ),
-                                          child: QilvTrackCover(
-                                            track: track,
-                                            size: size,
-                                            radius: 28,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(height: 24),
-                                  NowPlayingMetadata(track: track),
-                                  const SizedBox(height: 18),
-                                  SliderTheme(
-                                    data: SliderTheme.of(context).copyWith(
-                                      trackHeight: 4,
-                                      activeTrackColor: const Color(0xFF74D2BF),
-                                      inactiveTrackColor: Colors.white
-                                          .withValues(alpha: .18),
-                                      thumbColor: Colors.white,
-                                      overlayColor: Colors.white.withValues(
-                                        alpha: .12,
-                                      ),
-                                      thumbShape: const RoundSliderThumbShape(
-                                        enabledThumbRadius: 6,
-                                      ),
-                                      overlayShape:
-                                          const RoundSliderOverlayShape(
-                                            overlayRadius: 14,
-                                          ),
+                                      },
                                     ),
-                                    child: Slider(
-                                      value: progress.toDouble(),
-                                      onChanged: totalMs <= 0
-                                          ? null
-                                          : (value) => player.seek(
-                                              Duration(
-                                                milliseconds: (value * totalMs)
-                                                    .round(),
-                                              ),
-                                            ),
+                                    const SizedBox(height: 24),
+                                    NowPlayingMetadata(track: track),
+                                    const SizedBox(height: 18),
+                                    _bottomControls(
+                                      context,
+                                      player,
+                                      track,
+                                      total,
+                                      totalMs,
+                                      progress,
                                     ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Text(
-                                          _duration(player.position),
-                                          style: TextStyle(
-                                            color: Colors.white.withValues(
-                                              alpha: .6,
-                                            ),
-                                            fontSize: 11.5,
-                                          ),
-                                        ),
-                                        const Spacer(),
-                                        Text(
-                                          _duration(total),
-                                          style: TextStyle(
-                                            color: Colors.white.withValues(
-                                              alpha: .6,
-                                            ),
-                                            fontSize: 11.5,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceEvenly,
-                                    children: [
-                                      _SheetControl(
-                                        icon: Icons.shuffle_rounded,
-                                        tooltip: player.shuffle
-                                            ? '关闭随机播放'
-                                            : '随机播放',
-                                        active: player.shuffle,
-                                        onPressed: player.toggleShuffle,
-                                      ),
-                                      _SheetControl(
-                                        icon: Icons.skip_previous_rounded,
-                                        tooltip: '上一首',
-                                        size: 34,
-                                        onPressed: player.previous,
-                                      ),
-                                      _SheetPlayButton(player: player),
-                                      _SheetControl(
-                                        icon: Icons.skip_next_rounded,
-                                        tooltip: '下一首',
-                                        size: 34,
-                                        onPressed: player.next,
-                                      ),
-                                      _SheetControl(
-                                        icon: switch (player.repeat) {
-                                          PlaybackRepeat.off =>
-                                            Icons.repeat_rounded,
-                                          PlaybackRepeat.all =>
-                                            Icons.repeat_rounded,
-                                          PlaybackRepeat.one =>
-                                            Icons.repeat_one_rounded,
-                                        },
-                                        tooltip: '循环播放',
-                                        active:
-                                            player.repeat != PlaybackRepeat.off,
-                                        onPressed: player.cycleRepeat,
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 16),
-                                  _NowPlayingActions(
-                                    track: track,
-                                    showLyrics: _showLyrics,
-                                    onToggleLyrics: _toggleLyrics,
-                                    onOpenQueue: widget.onOpenQueue,
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
                       ),
                     ],
@@ -341,6 +252,105 @@ class _NowPlayingViewState extends State<NowPlayingView> {
           ),
         );
       },
+    );
+  }
+
+  Widget _bottomControls(
+    BuildContext context,
+    PlayerController player,
+    LocalTrack track,
+    Duration total,
+    int totalMs,
+    double progress,
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 4,
+            activeTrackColor: const Color(0xFF74D2BF),
+            inactiveTrackColor: Colors.white.withValues(alpha: .18),
+            thumbColor: Colors.white,
+            overlayColor: Colors.white.withValues(alpha: .12),
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+          ),
+          child: Slider(
+            value: progress.toDouble(),
+            onChanged: totalMs <= 0
+                ? null
+                : (value) => player.seek(
+                    Duration(milliseconds: (value * totalMs).round()),
+                  ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            children: [
+              Text(
+                _duration(player.position),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .6),
+                  fontSize: 11.5,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                _duration(total),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .6),
+                  fontSize: 11.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            _SheetControl(
+              icon: Icons.shuffle_rounded,
+              tooltip: player.shuffle ? '关闭随机播放' : '随机播放',
+              active: player.shuffle,
+              onPressed: player.toggleShuffle,
+            ),
+            _SheetControl(
+              icon: Icons.skip_previous_rounded,
+              tooltip: '上一首',
+              size: 34,
+              onPressed: player.previous,
+            ),
+            _SheetPlayButton(player: player),
+            _SheetControl(
+              icon: Icons.skip_next_rounded,
+              tooltip: '下一首',
+              size: 34,
+              onPressed: player.next,
+            ),
+            _SheetControl(
+              icon: switch (player.repeat) {
+                PlaybackRepeat.off => Icons.repeat_rounded,
+                PlaybackRepeat.all => Icons.repeat_rounded,
+                PlaybackRepeat.one => Icons.repeat_one_rounded,
+              },
+              tooltip: '循环播放',
+              active: player.repeat != PlaybackRepeat.off,
+              onPressed: player.cycleRepeat,
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _NowPlayingActions(
+          track: track,
+          showLyrics: _showLyrics,
+          sleepActive: player.sleepActive,
+          onToggleLyrics: _toggleLyrics,
+          onOpenQueue: widget.onOpenQueue,
+        ),
+      ],
     );
   }
 
@@ -406,12 +416,14 @@ class _NowPlayingActions extends StatelessWidget {
   const _NowPlayingActions({
     required this.track,
     required this.showLyrics,
+    required this.sleepActive,
     required this.onToggleLyrics,
     required this.onOpenQueue,
   });
 
   final LocalTrack track;
   final bool showLyrics;
+  final bool sleepActive;
   final VoidCallback onToggleLyrics;
   final VoidCallback onOpenQueue;
 
@@ -428,8 +440,11 @@ class _NowPlayingActions extends StatelessWidget {
         !track.isRemote && library.favorites.any((t) => t.path == track.path);
     final canDownload =
         online != null && canDownloadPlaybackTrack(online, track);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    return Wrap(
+      alignment: WrapAlignment.spaceEvenly,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      runSpacing: 4,
       children: [
         if (!track.isRemote)
           _SheetAction(
@@ -458,6 +473,12 @@ class _NowPlayingActions extends StatelessWidget {
           label: showLyrics ? '封面' : '歌词',
           active: showLyrics,
           onPressed: onToggleLyrics,
+        ),
+        _SheetAction(
+          icon: Icons.bedtime_outlined,
+          label: '定时',
+          active: sleepActive,
+          onPressed: () => showSleepTimerSheet(context),
         ),
         _SheetAction(
           icon: Icons.queue_music_rounded,

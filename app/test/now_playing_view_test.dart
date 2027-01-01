@@ -20,6 +20,13 @@ const _track = LocalTrack(
   favorite: false,
 );
 
+class _EmptyLyricsApi extends ApiClient {
+  _EmptyLyricsApi() : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
+
+  @override
+  Future<String> trackLyrics(String path) async => '';
+}
+
 class _FakePlayerController extends ChangeNotifier implements PlayerController {
   @override
   LocalTrack? get current => _track;
@@ -82,7 +89,7 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(420, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final api = ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test');
+    final api = _EmptyLyricsApi();
     final online = OnlineController(api);
     final library = LibraryController(api);
     final player = _FakePlayerController();
@@ -104,7 +111,18 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('测试歌曲'), findsOneWidget);
     expect(find.byTooltip('收起播放器'), findsOneWidget);
+    expect(find.byTooltip('定时关闭'), findsNothing);
+    expect(find.text('定时'), findsOneWidget);
     expect(find.text('队列'), findsOneWidget);
     expect(find.text('喜欢'), findsOneWidget);
+
+    await tester.tap(find.text('歌词'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('测试歌曲'), findsNothing);
+    expect(find.text('测试歌手'), findsNothing);
+    expect(find.text('专辑 · 测试专辑'), findsNothing);
+    expect(find.text('封面'), findsOneWidget);
+    expect(find.text('定时'), findsOneWidget);
   });
 }
