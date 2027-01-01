@@ -123,6 +123,64 @@ func TestScanParsesArtistFromFilenameWhenTagsMissing(t *testing.T) {
 	}
 }
 
+func TestRepairMetadataTextHandlesLegacyEncodings(t *testing.T) {
+	gbkBytes := string([]byte{0xC7, 0xE7, 0xCC, 0xEC}) // 晴天 in GBK
+	latin1Gbk := "\u00C7\u00E7\u00CC\u00EC"
+	tests := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{"raw GBK bytes", gbkBytes, "晴天"},
+		{"GBK decoded as Latin-1", latin1Gbk, "晴天"},
+		{"UTF-16 BOM mismatch title", "ཡᙙ", "意外"},
+		{"UTF-16 BOM mismatch artist", "鮅䭎⚌", "薛之谦"},
+		{"UTF-16 BOM mismatch title two", "ᅎ歑⩠", "丑八怪"},
+		{"valid metadata unchanged", "发如雪 (Live)", "发如雪 (Live)"},
+		{"ASCII metadata unchanged", "Masked Heroes", "Masked Heroes"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := RepairMetadataText(test.raw); got != test.want {
+				t.Fatalf("RepairMetadataText(%q) = %q, want %q", test.raw, got, test.want)
+			}
+		})
+	}
+}
+
+func TestImportNormalizesGarbledLegacyTags(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	scanner := NewScanner(store)
+	_, err = scanner.Import(context.Background(),
+		"content://media/external/audio/media",
+		[]storage.Track{{
+			Path:     "content://media/external/audio/media/117778",
+			Title:    "ᅎ歑⩠",
+			Artist:   "鮅䭎⚌",
+			Album:    "ཡᙙ",
+			Filename: "薛之谦 - 丑八怪 [mqms2].mp3",
+			Format:   "mp3",
+			Size:     1024,
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := store.Tracks(context.Background(), "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 {
+		t.Fatalf("tracks = %#v", tracks)
+	}
+	if tracks[0].Title != "丑八怪" || tracks[0].Artist != "薛之谦" || tracks[0].Album != "意外" {
+		t.Fatalf("repaired import metadata = %#v", tracks[0])
+	}
+}
+
 func TestImportNormalizesAndroidMetadataWithFilenameHint(t *testing.T) {
 	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
 	if err != nil {

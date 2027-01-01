@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/interset-wq/qilv/backend/internal/covers"
+	"github.com/interset-wq/qilv/backend/internal/library"
 	"github.com/interset-wq/qilv/backend/internal/storage"
 )
 
@@ -31,6 +32,9 @@ func (s *Server) withCovers(tracks []storage.Track) []storage.Track {
 		return tracks
 	}
 	for i := range tracks {
+		tracks[i].Title = library.RepairMetadataText(tracks[i].Title)
+		tracks[i].Artist = library.RepairMetadataText(tracks[i].Artist)
+		tracks[i].Album = library.RepairMetadataText(tracks[i].Album)
 		if s.covers.HasLocal(tracks[i].Path) {
 			tracks[i].Cover = versionedTrackCoverURL(
 				tracks[i].Path, tracks[i].UpdatedAt,

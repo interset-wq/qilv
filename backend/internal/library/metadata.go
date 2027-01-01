@@ -37,10 +37,11 @@ var placeholderMetadata = map[string]bool{
 	"none":           true,
 }
 
-// CleanMetadataValue trims a tag value, strips trailing site suffixes, and
-// filters common placeholder values so the library does not show them.
+// CleanMetadataValue trims a tag value, repairs legacy encodings, strips
+// trailing site suffixes, and filters common placeholder values so the library
+// does not show them.
 func CleanMetadataValue(value string) string {
-	cleaned := strings.TrimSpace(value)
+	cleaned := strings.TrimSpace(RepairMetadataText(value))
 	for {
 		next := strings.TrimSpace(trailingSiteTag.ReplaceAllString(cleaned, ""))
 		if next == cleaned {
@@ -62,10 +63,19 @@ func NormalizeTrackMetadata(title, artist, album, filename string) (string, stri
 	cleanArtist := CleanMetadataValue(artist)
 	cleanAlbum := CleanMetadataValue(album)
 
-	rawBase := filenameBase(filename)
+	rawBase := RepairMetadataText(filenameBase(filename))
 	base := CleanMetadataValue(rawBase)
 	fileArtist, fileTitle := splitFilenameArtistTitle(base)
 
+	if strings.ContainsRune(cleanTitle, '\uFFFD') {
+		cleanTitle = ""
+	}
+	if strings.ContainsRune(cleanArtist, '\uFFFD') {
+		cleanArtist = ""
+	}
+	if strings.ContainsRune(cleanAlbum, '\uFFFD') {
+		cleanAlbum = ""
+	}
 	titleFromFilename := cleanTitle == "" ||
 		strings.EqualFold(cleanTitle, rawBase) ||
 		strings.EqualFold(cleanTitle, base)
