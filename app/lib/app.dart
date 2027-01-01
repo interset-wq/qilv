@@ -52,6 +52,8 @@ class QilvApp extends StatelessWidget {
             return PlayerController(
               audioHandler: audioHandler,
               onPlayed: library.recordPlay,
+              crossfadeEnabled: () =>
+                  context.read<SettingsController>().crossfadeEnabled,
               remoteResolver: (track) async {
                 final payload = track.remotePayload;
                 if (payload == null) return const RemoteStream(url: '');

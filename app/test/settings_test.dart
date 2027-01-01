@@ -60,6 +60,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         settingsThemeModeKey: 'dark',
         settingsRestoreQueueKey: false,
+        settingsCrossfadeKey: true,
         settingsShowToolboxKey: false,
         settingsShowAssistantKey: true,
       });
@@ -67,16 +68,19 @@ void main() {
       await controller.load();
       expect(controller.themeMode, ThemeMode.dark);
       expect(controller.restorePlaybackQueue, isFalse);
+      expect(controller.crossfadeEnabled, isTrue);
       expect(controller.showToolbox, isFalse);
       expect(controller.showAssistant, isTrue);
 
       await controller.setThemeMode(ThemeMode.light);
       await controller.setRestorePlaybackQueue(true);
+      await controller.setCrossfadeEnabled(false);
       await controller.setShowToolbox(true);
       await controller.setShowAssistant(false);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(settingsThemeModeKey), 'light');
       expect(prefs.getBool(settingsRestoreQueueKey), isTrue);
+      expect(prefs.getBool(settingsCrossfadeKey), isFalse);
       expect(prefs.getBool(settingsShowToolboxKey), isTrue);
       expect(prefs.getBool(settingsShowAssistantKey), isFalse);
     },
@@ -93,7 +97,7 @@ void main() {
     await settings.load();
     final library = LibraryController(api);
     final online = OnlineController(api);
-    await tester.binding.setSurfaceSize(const Size(420, 1200));
+    await tester.binding.setSurfaceSize(const Size(420, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MultiProvider(
@@ -173,7 +177,7 @@ void main() {
     final online = OnlineController(api);
     final opened = <Uri>[];
     var updateChecks = 0;
-    await tester.binding.setSurfaceSize(const Size(420, 1000));
+    await tester.binding.setSurfaceSize(const Size(420, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MultiProvider(
@@ -219,6 +223,8 @@ void main() {
     expect(find.text('开源许可证'), findsOneWidget);
     expect(find.text('依赖许可证'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('GitHub 仓库'));
+    await tester.pump();
     await tester.tap(find.text('GitHub 仓库'));
     await tester.pump();
     expect(opened.last.toString(), qilvRepositoryUrl);
@@ -228,6 +234,8 @@ void main() {
       180,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('检查更新'));
+    await tester.pump();
     await tester.tap(find.text('检查更新'));
     await tester.pumpAndSettle();
     expect(updateChecks, 1);
@@ -244,6 +252,8 @@ void main() {
       180,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('开源许可证'));
+    await tester.pump();
     await tester.tap(find.text('开源许可证'));
     await tester.pumpAndSettle();
     expect(find.byType(LegalDocumentPage), findsOneWidget);

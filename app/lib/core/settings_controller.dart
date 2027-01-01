@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const settingsThemeModeKey = 'app.themeMode.v1';
 const settingsRestoreQueueKey = 'app.restorePlaybackQueue.v1';
+const settingsCrossfadeKey = 'app.crossfade.v1';
 const settingsShowToolboxKey = 'app.showToolbox.v1';
 const settingsShowAssistantKey = 'app.showAssistant.v1';
 
@@ -11,6 +12,7 @@ const settingsShowAssistantKey = 'app.showAssistant.v1';
 class SettingsController extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
   bool restorePlaybackQueue = true;
+  bool crossfadeEnabled = false;
   bool showToolbox = true;
   bool showAssistant = true;
   bool loaded = false;
@@ -24,6 +26,7 @@ class SettingsController extends ChangeNotifier {
         orElse: () => ThemeMode.system,
       );
       restorePlaybackQueue = prefs.getBool(settingsRestoreQueueKey) ?? true;
+      crossfadeEnabled = prefs.getBool(settingsCrossfadeKey) ?? false;
       showToolbox = prefs.getBool(settingsShowToolboxKey) ?? true;
       showAssistant = prefs.getBool(settingsShowAssistantKey) ?? true;
     } catch (_) {
@@ -53,6 +56,18 @@ class SettingsController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(settingsRestoreQueueKey, value);
+    } catch (_) {
+      // Keep the in-memory preference for this session.
+    }
+  }
+
+  Future<void> setCrossfadeEnabled(bool value) async {
+    if (crossfadeEnabled == value) return;
+    crossfadeEnabled = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(settingsCrossfadeKey, value);
     } catch (_) {
       // Keep the in-memory preference for this session.
     }

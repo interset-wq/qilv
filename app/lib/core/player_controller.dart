@@ -13,6 +13,9 @@ import 'models.dart';
 import 'music_playlist.dart';
 import 'settings_controller.dart';
 
+part 'player_controller_snapshot.dart';
+part 'player_controller_crossfade.dart';
+
 enum PlaybackRepeat { off, all, one }
 
 /// Resolved remote audio stream and the provider quality that produced it.
@@ -30,6 +33,8 @@ class PlayerController extends ChangeNotifier {
     this.remoteResolver,
     this.sourceSwitchResolver,
     this.onPlayed,
+    this.crossfadeEnabled,
+    this.crossfadeDuration = const Duration(seconds: 4),
   }) : _player = Player() {
     audioHandler?.attach(
       _player,
@@ -43,8 +48,22 @@ class PlayerController extends ChangeNotifier {
 
   static const _snapshotKey = 'player.session.v1';
 
-  final Player _player;
+  Player _player;
   final QilvAudioHandler? audioHandler;
+
+  /// Optional switch/provider for the crossfade setting, plus the fade length.
+  final bool Function()? crossfadeEnabled;
+  final Duration crossfadeDuration;
+  Player? _standbyPlayer;
+  Timer? _crossfadeTimer;
+  bool _preparingCrossfade = false;
+  bool _crossfadeActive = false;
+  int? _crossfadeTargetIndex;
+  int _crossfadeGeneration = 0;
+  int _crossfadeElapsedMs = 0;
+  LocalTrack? _crossfadeResolvedTrack;
+  String _crossfadeQuality = '';
+  String _crossfadeFormat = '';
 
   /// Resolves a fresh stream URL for a remote queue item. Used on first open
   /// and whenever a provider stream URL expires or playback reports an error.
@@ -112,46 +131,47 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
-    _subscriptions
-      ..add(
-        _player.stream.playing.listen((value) {
-          playing = value;
-          _notify();
-          if (!value) _scheduleSave();
-        }),
-      )
-      ..add(
-        _player.stream.position.listen((value) {
-          position = value;
-          _notify();
-          _scheduleSave();
-        }),
-      )
-      ..add(
-        _player.stream.duration.listen((value) {
-          duration = value;
-          _notify();
-        }),
-      )
-      ..add(
-        _player.stream.completed.listen((completed) {
-          if (completed && !_opening && !_recovering) {
-            unawaited(_handleCompleted());
-          }
-        }),
-      )
-      ..add(
-        _player.stream.error.listen((message) {
-          final trimmed = message.trim();
-          if (trimmed.isEmpty) return;
-          if (_opening) {
-            _pendingStreamError = trimmed;
-            return;
-          }
-          _requestRecovery();
-        }),
-      );
+    _listenToActivePlayer();
     await _restoreSnapshot();
+  }
+
+  void _listenToActivePlayer() {
+    for (final subscription in _subscriptions) {
+      subscription.cancel();
+    }
+    _subscriptions.clear();
+    _subscriptions.addAll([
+      _player.stream.playing.listen((value) {
+        if (_crossfadeActive && !value) return;
+        playing = value;
+        _notify();
+        if (!value) _scheduleSave();
+      }),
+      _player.stream.position.listen((value) {
+        position = value;
+        _maybeStartCrossfade();
+        _notify();
+        _scheduleSave();
+      }),
+      _player.stream.duration.listen((value) {
+        duration = value;
+        _notify();
+      }),
+      _player.stream.completed.listen((completed) {
+        if (completed && !_opening && !_recovering) {
+          unawaited(_handleCompleted());
+        }
+      }),
+      _player.stream.error.listen((message) {
+        final trimmed = message.trim();
+        if (trimmed.isEmpty) return;
+        if (_opening) {
+          _pendingStreamError = trimmed;
+          return;
+        }
+        _requestRecovery();
+      }),
+    ]);
   }
 
   Future<void> playTrack(LocalTrack track, {List<LocalTrack>? from}) async {
@@ -187,6 +207,7 @@ class PlayerController extends ChangeNotifier {
     required int startIndex,
     required MusicPlaylist meta,
   }) async {
+    _cancelCrossfade();
     queue = List.unmodifiable(tracks);
     index = startIndex;
     _queueMeta = meta.copyWith(
@@ -222,6 +243,7 @@ class PlayerController extends ChangeNotifier {
 
   /// Moves or inserts [track] directly after the current track.
   Future<void> playNext(LocalTrack track) async {
+    _cancelCrossfade();
     if (queue.isEmpty || current == null) {
       await playTrack(track);
       return;
@@ -244,6 +266,7 @@ class PlayerController extends ChangeNotifier {
   /// and paused/playing state. Returns an error message and restores the
   /// previous track when the replacement cannot be opened.
   Future<String?> replaceCurrent(LocalTrack replacement) async {
+    _cancelCrossfade();
     final previous = current;
     if (previous == null || index < 0 || index >= queue.length) {
       await playTrack(replacement);
@@ -401,12 +424,33 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> _stopForSleep() async {
+    _cancelCrossfade();
     _resetSleepState();
     await _player.pause();
     position = duration;
     playing = false;
     _notify();
     await _saveSnapshot();
+  }
+
+  Future<({LocalTrack track, String quality, String format})>
+  _resolvePlayableTrack(LocalTrack track, {bool refreshRemote = false}) async {
+    var resolved = track;
+    var quality = '';
+    var format = '';
+    if (resolved.isRemote &&
+        remoteResolver != null &&
+        (refreshRemote || resolved.path.trim().isEmpty)) {
+      final stream = await remoteResolver!(resolved);
+      final url = stream.url.trim();
+      if (url.isEmpty) {
+        throw const ApiException('音源未返回可用的播放地址。');
+      }
+      quality = stream.quality;
+      format = stream.format;
+      resolved = resolved.withPath(url);
+    }
+    return (track: resolved, quality: quality, format: format);
   }
 
   Future<bool> _openCurrent({
@@ -419,6 +463,7 @@ class PlayerController extends ChangeNotifier {
   }) async {
     var track = current;
     if (track == null) return false;
+    _cancelCrossfade();
     _opening = true;
     _pendingStreamError = null;
     resolvedQuality = '';
@@ -426,17 +471,18 @@ class PlayerController extends ChangeNotifier {
     var shouldRecover = false;
     var succeeded = false;
     try {
-      if (track.isRemote &&
+      final needsResolve =
+          track.isRemote &&
           remoteResolver != null &&
-          (refreshRemote || track.path.trim().isEmpty)) {
-        final stream = await remoteResolver!(track);
-        final url = stream.url.trim();
-        if (url.isEmpty) {
-          throw const ApiException('音源未返回可用的播放地址。');
-        }
-        resolvedQuality = stream.quality;
-        resolvedFormat = stream.format;
-        track = track.withPath(url);
+          (refreshRemote || track.path.trim().isEmpty);
+      final resolved = await _resolvePlayableTrack(
+        track,
+        refreshRemote: refreshRemote,
+      );
+      resolvedQuality = resolved.quality;
+      resolvedFormat = resolved.format;
+      track = resolved.track;
+      if (needsResolve) {
         final updated = List<LocalTrack>.from(queue);
         updated[index] = track;
         queue = List.unmodifiable(updated);
@@ -447,6 +493,7 @@ class PlayerController extends ChangeNotifier {
       if (path.trim().isEmpty) {
         throw const ApiException('曲目没有可用的播放地址。');
       }
+      await _player.setVolume(100);
       await _player.open(Media(path), play: false);
       _hasMedia = true;
       _throwPendingStreamError();
@@ -512,6 +559,7 @@ class PlayerController extends ChangeNotifier {
 
   void _requestRecovery() {
     if (_disposed || current == null) return;
+    _cancelCrossfade();
     playing = false;
     if (_recovering) {
       _recoveryPending = true;
@@ -688,6 +736,8 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> _handleCompleted() async {
+    if (_crossfadeActive) return;
+    _cancelCrossfade();
     if (queue.isEmpty) return;
     if (_sleepTimerExpired) {
       await _stopForSleep();
@@ -761,6 +811,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> pause() async {
     if (current == null) return;
+    _cancelCrossfade();
     await _player.pause();
     await _saveSnapshot();
   }
@@ -775,6 +826,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> stopPlayback() async {
+    _cancelCrossfade();
     await _player.pause();
     await _player.seek(Duration.zero);
     position = Duration.zero;
@@ -786,6 +838,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> next() async {
     if (queue.isEmpty) return;
+    _cancelCrossfade();
     final nextIndex = _nextIndex(automatic: false);
     if (nextIndex < 0) return;
     index = nextIndex;
@@ -798,6 +851,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> previous() async {
     if (queue.isEmpty) return;
+    _cancelCrossfade();
     if (position > const Duration(seconds: 3)) {
       await _player.seek(Duration.zero);
       return;
@@ -812,6 +866,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> reorderQueue(int oldIndex, int newIndex) async {
     if (oldIndex < 0 || oldIndex >= queue.length) return;
+    _cancelCrossfade();
     if (newIndex < 0) return;
     if (newIndex >= queue.length) newIndex = queue.length - 1;
     if (newIndex == oldIndex) return;
@@ -832,6 +887,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> jumpTo(int queueIndex) async {
     if (queueIndex < 0 || queueIndex >= queue.length) return;
+    _cancelCrossfade();
     index = queueIndex;
     position = Duration.zero;
     error = null;
@@ -840,7 +896,11 @@ class PlayerController extends ChangeNotifier {
     await _saveSnapshot();
   }
 
-  Future<void> seek(Duration value) => _player.seek(value);
+  Future<void> seek(Duration value) async {
+    _cancelCrossfade();
+    await _player.setVolume(100);
+    await _player.seek(value);
+  }
 
   void toggleShuffle() {
     shuffle = !shuffle;
@@ -874,117 +934,17 @@ class PlayerController extends ChangeNotifier {
     });
   }
 
-  Future<void> _saveSnapshot() async {
-    if (_disposed) return;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (queue.isEmpty) {
-        await prefs.remove(_snapshotKey);
-        return;
-      }
-      await prefs.setString(
-        _snapshotKey,
-        jsonEncode({
-          'queue': queue.map((track) => track.toJson()).toList(),
-          'index': index,
-          'positionMs': position.inMilliseconds,
-          'shuffle': shuffle,
-          'repeat': repeat.name,
-          if (_queueMeta != null)
-            'playlist': {
-              'id': _queueMeta!.id,
-              'title': _queueMeta!.title,
-              'kind': _queueMeta!.kind.name,
-              'description': _queueMeta!.description,
-              'sourceId': _queueMeta!.sourceId,
-              'coverUrl': _queueMeta!.coverUrl,
-            },
-        }),
-      );
-    } catch (_) {
-      // Persistence is best-effort; playback must keep working if storage fails.
-    }
-  }
-
-  Future<void> _restoreSnapshot() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (!(prefs.getBool(settingsRestoreQueueKey) ?? true)) return;
-      final raw = prefs.getString(_snapshotKey);
-      if (raw == null || raw.isEmpty) return;
-      final data = jsonDecode(raw);
-      if (data is! Map) return;
-      final rawQueue = data['queue'];
-      if (rawQueue is! List) return;
-      final restored = rawQueue
-          .whereType<Map>()
-          .map((item) => LocalTrack.fromJson(Map<String, dynamic>.from(item)))
-          .where((track) => track.path.isNotEmpty)
-          .toList();
-      if (restored.isEmpty) return;
-      queue = List.unmodifiable(restored);
-      final rawPlaylist = data['playlist'];
-      if (rawPlaylist is Map) {
-        final playlist = Map<String, dynamic>.from(rawPlaylist);
-        final kind = PlaylistKind.values
-            .where((value) => value.name == playlist['kind'])
-            .firstOrNull;
-        _queueMeta = MusicPlaylist(
-          id: '${playlist['id'] ?? 'queue'}',
-          title: '${playlist['title'] ?? '播放队列'}',
-          kind: kind ?? PlaylistKind.queue,
-          description: '${playlist['description'] ?? ''}',
-          sourceId: '${playlist['sourceId'] ?? ''}',
-          coverUrl: '${playlist['coverUrl'] ?? ''}',
-          tracks: queue,
-          trackCount: queue.length,
-          loaded: true,
-        );
-      } else {
-        _queueMeta = MusicPlaylist.queue(queue);
-      }
-      index = ((data['index'] as num?)?.toInt() ?? 0).clamp(
-        0,
-        queue.length - 1,
-      );
-      resolvedQuality = '';
-      resolvedFormat = '';
-      shuffle = data['shuffle'] == true;
-      repeat =
-          PlaybackRepeat.values
-              .where((mode) => mode.name == data['repeat'])
-              .firstOrNull ??
-          PlaybackRepeat.all;
-      final savedPosition = Duration(
-        milliseconds: (data['positionMs'] as num?)?.toInt() ?? 0,
-      );
-      _notify();
-      final track = current!;
-      final path = track.path.startsWith('content://')
-          ? await const AndroidLibraryBridge().materializeTrack(track.path)
-          : track.path;
-      await _player.open(Media(path), play: false);
-      _hasMedia = true;
-      position = savedPosition;
-      if (savedPosition > Duration.zero) {
-        await _player.seek(savedPosition);
-      }
-      audioHandler?.setTrack(track);
-      _notify();
-    } catch (_) {
-      // A revoked content URI or a corrupt snapshot should not block startup.
-    }
-  }
-
   @override
   void dispose() {
     _disposed = true;
+    _cancelCrossfade();
     _sleepTimer?.cancel();
     _saveTimer?.cancel();
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
     audioHandler?.detach();
+    _standbyPlayer?.dispose();
     _player.dispose();
     super.dispose();
   }

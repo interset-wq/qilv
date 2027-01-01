@@ -506,25 +506,54 @@ class _SettingsPageState extends State<SettingsPage> {
         color: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         clipBehavior: Clip.antiAlias,
-        child: SwitchListTile(
-          secondary: const _SettingIcon(Icons.queue_music_rounded),
-          title: Text(
-            '启动时恢复播放队列',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
+        child: Column(
+          children: [
+            SwitchListTile(
+              secondary: const _SettingIcon(Icons.queue_music_rounded),
+              title: Text(
+                '启动时恢复播放队列',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                '关闭后每次启动从空白队列开始，不自动恢复上次播放进度',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+              ),
+              value: settings.restorePlaybackQueue,
+              onChanged: settings.setRestorePlaybackQueue,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 4,
+              ),
             ),
-          ),
-          subtitle: Text(
-            '关闭后每次启动从空白队列开始，不自动恢复上次播放进度',
-            style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
-          ),
-          value: settings.restorePlaybackQueue,
-          onChanged: settings.setRestorePlaybackQueue,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 4,
-          ),
+            Divider(
+              height: 1,
+              indent: 62,
+              color: theme.dividerColor.withValues(alpha: .7),
+            ),
+            SwitchListTile(
+              secondary: const _SettingIcon(Icons.swap_horiz_rounded),
+              title: Text(
+                '歌曲交叉淡化',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                '歌曲结束前 4 秒淡出并与下一首淡入过渡',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+              ),
+              value: settings.crossfadeEnabled,
+              onChanged: settings.setCrossfadeEnabled,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 4,
+              ),
+            ),
+          ],
         ),
       ),
     );
