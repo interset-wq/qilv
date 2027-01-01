@@ -80,7 +80,9 @@ class PlayerController extends ChangeNotifier {
   Timer? _sleepTimer;
   DateTime? sleepAt;
   Duration? sleepDuration;
-  bool sleepAfterCurrent = false;
+  bool sleepFinishCurrent = false;
+  int sleepTracksRemaining = 0;
+  bool _sleepTimerExpired = false;
   bool _opening = false;
   bool _hasMedia = false;
   bool _disposed = false;
@@ -94,7 +96,13 @@ class PlayerController extends ChangeNotifier {
     return meta.copyWith(tracks: queue, trackCount: queue.length, loaded: true);
   }
 
-  bool get sleepActive => sleepAt != null || sleepAfterCurrent;
+  bool get sleepActive =>
+      sleepAt != null || _sleepTimerExpired || sleepTracksRemaining > 0;
+
+  bool get sleepAfterCurrent => sleepTracksRemaining == 1;
+
+  /// True after a countdown expired with "finish current track" enabled.
+  bool get sleepWaitingForTrack => _sleepTimerExpired;
 
   Duration? get sleepRemaining {
     final at = sleepAt;
@@ -329,50 +337,76 @@ class PlayerController extends ChangeNotifier {
           : a.path == b.path);
 
   /// Sets a countdown that pauses playback when it reaches zero. Passing null
-  /// cancels the countdown.
-  void setSleepTimer(Duration? duration) {
+  /// cancels the countdown. When [finishCurrent] is true, the countdown waits
+  /// for the current track to finish before pausing.
+  void setSleepTimer(Duration? duration, {bool finishCurrent = false}) {
     _sleepTimer?.cancel();
     _sleepTimer = null;
+    _sleepTimerExpired = false;
+    sleepTracksRemaining = 0;
     if (duration == null) {
       sleepAt = null;
       sleepDuration = null;
+      sleepFinishCurrent = false;
       _notify();
       return;
     }
-    sleepAfterCurrent = false;
+    sleepFinishCurrent = finishCurrent;
     sleepDuration = duration;
     sleepAt = DateTime.now().add(duration);
     _sleepTimer = Timer(duration, () async {
       _sleepTimer = null;
       sleepAt = null;
       sleepDuration = null;
-      sleepAfterCurrent = false;
+      if (sleepFinishCurrent && playing && current != null) {
+        _sleepTimerExpired = true;
+        _notify();
+        return;
+      }
+      sleepFinishCurrent = false;
+      _sleepTimerExpired = false;
       await pause();
       _notify();
     });
     _notify();
   }
 
-  /// Pauses after the current track finishes. Enabling this cancels any
-  /// countdown timer so only one sleep mode is active at a time.
-  void setSleepAfterCurrent(bool enabled) {
-    if (enabled) {
-      _sleepTimer?.cancel();
-      _sleepTimer = null;
-      sleepAt = null;
-      sleepDuration = null;
-    }
-    sleepAfterCurrent = enabled;
+  /// Pauses after the current track and [count] total tracks have finished.
+  /// Selecting any sleep mode cancels the previously active mode.
+  void setSleepAfterTracks(int count) {
+    final next = count < 0 ? 0 : count;
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    _sleepTimerExpired = false;
+    sleepAt = null;
+    sleepDuration = null;
+    sleepFinishCurrent = false;
+    sleepTracksRemaining = next;
     _notify();
   }
 
   void clearSleepTimer() {
+    _resetSleepState();
+    _notify();
+  }
+
+  void _resetSleepState() {
     _sleepTimer?.cancel();
     _sleepTimer = null;
+    _sleepTimerExpired = false;
     sleepAt = null;
     sleepDuration = null;
-    sleepAfterCurrent = false;
+    sleepFinishCurrent = false;
+    sleepTracksRemaining = 0;
+  }
+
+  Future<void> _stopForSleep() async {
+    _resetSleepState();
+    await _player.pause();
+    position = duration;
+    playing = false;
     _notify();
+    await _saveSnapshot();
   }
 
   Future<bool> _openCurrent({
@@ -655,18 +689,16 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _handleCompleted() async {
     if (queue.isEmpty) return;
-    if (sleepAfterCurrent) {
-      sleepAfterCurrent = false;
-      _sleepTimer?.cancel();
-      _sleepTimer = null;
-      sleepAt = null;
-      sleepDuration = null;
-      await _player.pause();
-      position = duration;
-      playing = false;
-      _notify();
-      await _saveSnapshot();
+    if (_sleepTimerExpired) {
+      await _stopForSleep();
       return;
+    }
+    if (sleepTracksRemaining > 0) {
+      sleepTracksRemaining -= 1;
+      if (sleepTracksRemaining <= 0) {
+        await _stopForSleep();
+        return;
+      }
     }
     if (repeat == PlaybackRepeat.one) {
       await _openCurrent(seekTo: Duration.zero);
@@ -674,6 +706,7 @@ class PlayerController extends ChangeNotifier {
     }
     final nextIndex = _nextIndex(automatic: true);
     if (nextIndex < 0) {
+      _resetSleepState();
       await _player.pause();
       position = duration;
       playing = false;
