@@ -10,6 +10,7 @@ import '../../core/player_controller.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/cover_art.dart';
+import '../shared/download_quality_sheet.dart';
 
 /// Converts a provider track into a queue entry that resolves its stream URL
 /// on demand through [PlayerController.remoteResolver].
@@ -82,7 +83,16 @@ Future<void> downloadRemoteTracks(
 ) async {
   if (tracks.isEmpty || !_onlineReady(context)) return;
   final online = context.read<OnlineController>();
-  final result = await online.downloadTracks(tracks);
+  final first = tracks.first;
+  final quality = await resolveDownloadQuality(
+    context,
+    online: online,
+    sourceId: first.source,
+    sourceName: online.sourceById(first.source)?.name ?? first.source,
+    title: tracks.length == 1 ? first.name : '${tracks.length} 首曲目',
+  );
+  if (quality == null || !context.mounted) return;
+  final result = await online.downloadTracks(tracks, quality: quality);
   if (!context.mounted) return;
   final extras = <String>[];
   if (result.failed > 0) extras.add('跳过或失败 ${result.failed} 首');
@@ -122,10 +132,20 @@ Future<void> importRemoteCollection(
   );
   if (confirm != true || !context.mounted) return;
   final online = context.read<OnlineController>();
+  final first = tracks.first;
+  final quality = await resolveDownloadQuality(
+    context,
+    online: online,
+    sourceId: first.source,
+    sourceName: online.sourceById(first.source)?.name ?? first.source,
+    title: tracks.length == 1 ? first.name : '${tracks.length} 首曲目',
+  );
+  if (quality == null || !context.mounted) return;
   try {
     final result = await online.importPlaylistFromRemote(
       name: trimmed,
       tracks: tracks,
+      quality: quality,
     );
     if (!context.mounted) return;
     final parts = <String>[

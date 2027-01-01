@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import '../shared/download_quality_sheet.dart';
 
 /// Whether the currently playing track can be queued as a remote download.
 bool canDownloadPlaybackTrack(OnlineController online, LocalTrack track) {
@@ -43,9 +44,9 @@ Future<void> handlePlaybackDownload(
   await downloadPlaybackTrack(context, track);
 }
 
-/// Queues the current remote track for download at its selected quality.
-/// Shows user-facing feedback and returns whether a download job was created
-/// or deduplicated successfully.
+/// Queues the current remote track for download at the global preference or
+/// the user-selected quality. Shows user-facing feedback and returns whether
+/// a download job was created or deduplicated successfully.
 Future<bool> downloadPlaybackTrack(
   BuildContext context,
   LocalTrack track,
@@ -71,9 +72,14 @@ Future<bool> downloadPlaybackTrack(
     Map<String, dynamic>.from(payload),
     fallbackSource: track.remoteSource,
   );
-  final quality = track.remoteQuality.trim().isEmpty
-      ? 'auto'
-      : track.remoteQuality.trim();
+  final quality = await resolveDownloadQuality(
+    context,
+    online: online,
+    sourceId: remote.source,
+    sourceName: online.sourceById(remote.source)?.name ?? remote.source,
+    title: track.title,
+  );
+  if (quality == null || !context.mounted) return false;
   try {
     final job = await online.startDownload(remote, quality);
     showMessage(

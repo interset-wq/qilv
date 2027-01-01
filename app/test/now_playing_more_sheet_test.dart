@@ -2,10 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:qilv/core/api_client.dart';
+import 'package:qilv/core/download_preferences.dart';
 import 'package:qilv/core/library_controller.dart';
 import 'package:qilv/core/models.dart';
 import 'package:qilv/core/online_controller.dart';
 import 'package:qilv/features/shell/now_playing_more_sheet.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MoreApi extends ApiClient {
   _MoreApi() : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
@@ -94,6 +96,10 @@ void main() {
   testWidgets(
     'now playing more sheet offers info, artist/album pages and download',
     (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      DownloadPreferences.instance.resetForTest();
+      addTearDown(DownloadPreferences.instance.resetForTest);
+      await DownloadPreferences.instance.setQuality('high');
       final api = _MoreApi();
       final online = OnlineController(api)
         ..sources = [

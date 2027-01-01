@@ -4,12 +4,14 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/android_library_bridge.dart';
 import '../../core/api_client.dart';
+import '../../core/download_preferences.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import '../../core/project_info.dart';
 import '../../core/settings_controller.dart';
 import '../../core/update_checker.dart';
+import '../shared/download_quality_sheet.dart';
 import '../shared/mobile_ui.dart';
 import 'legal_document_page.dart';
 import 'settings_about_section.dart';
@@ -696,6 +698,32 @@ class _SettingsPageState extends State<SettingsPage> {
                 : () => _openShellPage(widget.onOpenSources!),
             icon: const Icon(Icons.tune_rounded, size: 18),
             label: const Text('管理音源与账号'),
+          ),
+          const SizedBox(height: 6),
+          Divider(height: 1, color: theme.dividerColor.withValues(alpha: .7)),
+          ListenableBuilder(
+            listenable: DownloadPreferences.instance,
+            builder: (context, _) => Material(
+              color: Colors.transparent,
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                leading: const Icon(Icons.high_quality_outlined, size: 22),
+                title: Text(
+                  '下载音质',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  downloadQualityLabel(DownloadPreferences.instance.quality),
+                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                onTap: () => showDownloadQualityPreferenceSheet(context),
+              ),
+            ),
           ),
         ],
       ),
