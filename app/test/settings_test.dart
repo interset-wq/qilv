@@ -7,7 +7,10 @@ import 'package:qilv/core/library_controller.dart';
 import 'package:qilv/core/models.dart';
 import 'package:qilv/core/online_controller.dart';
 import 'package:qilv/core/play_history.dart';
+import 'package:qilv/core/project_info.dart';
 import 'package:qilv/core/settings_controller.dart';
+import 'package:qilv/core/update_checker.dart';
+import 'package:qilv/features/settings/legal_document_page.dart';
 import 'package:qilv/features/settings/settings_page.dart';
 import 'package:qilv/features/shell/shell_navigation.dart';
 import 'package:qilv/theme/app_theme.dart';
@@ -155,5 +158,98 @@ void main() {
     await tester.tap(find.text('工具箱与备份'));
     await tester.pump();
     expect(openedToolbox, 1);
+  });
+
+  testWidgets('settings page exposes project links, licenses and updates', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    SharedPreferences.setMockInitialValues({});
+    final api = _FakeSettingsApiClient();
+    final settings = SettingsController();
+    await settings.load();
+    final library = LibraryController(api);
+    final online = OnlineController(api);
+    final opened = <Uri>[];
+    var updateChecks = 0;
+    await tester.binding.setSurfaceSize(const Size(420, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: api),
+          ChangeNotifierProvider<SettingsController>.value(value: settings),
+          ChangeNotifierProvider<LibraryController>.value(value: library),
+          ChangeNotifierProvider<OnlineController>.value(value: online),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: SettingsPage(
+            versionLoader: () async =>
+                const ProjectVersion(version: '3.0.0', buildNumber: '18'),
+            openExternalUrl: (uri) async {
+              opened.add(uri);
+              return true;
+            },
+            updateChecker: (current) async {
+              updateChecks++;
+              return const UpdateCheckResult(
+                currentVersion: '3.0.0',
+                latestVersion: '3.1.0',
+                hasUpdate: true,
+                releaseUrl:
+                    'https://github.com/interset-wq/qilv/releases/tag/v3.1.0',
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.scrollUntilVisible(
+      find.text('GitHub 仓库'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('v3.0.0 (18)'), findsOneWidget);
+    expect(find.text('问题反馈'), findsOneWidget);
+    expect(find.text('检查更新'), findsOneWidget);
+    expect(find.text('开源许可证'), findsOneWidget);
+    expect(find.text('依赖许可证'), findsOneWidget);
+
+    await tester.tap(find.text('GitHub 仓库'));
+    await tester.pump();
+    expect(opened.last.toString(), qilvRepositoryUrl);
+
+    await tester.scrollUntilVisible(
+      find.text('检查更新'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('检查更新'));
+    await tester.pumpAndSettle();
+    expect(updateChecks, 1);
+    expect(find.text('发现新版本'), findsOneWidget);
+    await tester.tap(find.text('前往下载'));
+    await tester.pumpAndSettle();
+    expect(
+      opened.last.toString(),
+      'https://github.com/interset-wq/qilv/releases/tag/v3.1.0',
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('开源许可证'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('开源许可证'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LegalDocumentPage), findsOneWidget);
+    expect(
+      find.textContaining('GNU AFFERO GENERAL PUBLIC LICENSE'),
+      findsOneWidget,
+    );
   });
 }

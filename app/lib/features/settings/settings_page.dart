@@ -1,13 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/android_library_bridge.dart';
 import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import '../../core/project_info.dart';
 import '../../core/settings_controller.dart';
+import '../../core/update_checker.dart';
 import '../shared/mobile_ui.dart';
+import 'legal_document_page.dart';
+import 'settings_about_section.dart';
 
 /// Opens the full-screen settings page above the shell.
 Future<void> openSettingsPage(
@@ -51,11 +56,21 @@ class SettingsPage extends StatefulWidget {
     this.onOpenSources,
     this.onOpenToolbox,
     this.embedded = false,
+    this.openExternalUrl,
+    this.updateChecker,
+    this.versionLoader,
   });
 
   final VoidCallback? onOpenSources;
   final VoidCallback? onOpenToolbox;
   final bool embedded;
+
+  /// Test hooks; production uses url_launcher, GitHub releases, and package
+  /// metadata by default.
+  final Future<bool> Function(Uri uri)? openExternalUrl;
+  final Future<UpdateCheckResult> Function(String currentVersion)?
+  updateChecker;
+  final Future<ProjectVersion> Function()? versionLoader;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -64,7 +79,10 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   Future<Map<String, dynamic>>? _summary;
   Future<PlaybackCacheInfo>? _cache;
+  ProjectVersion _version = const ProjectVersion(version: '');
   bool _clearingCache = false;
+  bool _checkingUpdate = false;
+  String _updateStatus = '';
 
   bool get _isAndroid => const AndroidLibraryBridge().isAndroid;
 
@@ -75,6 +93,116 @@ class _SettingsPageState extends State<SettingsPage> {
     if (_isAndroid) {
       _cache = const AndroidLibraryBridge().cacheInfo();
     }
+    _loadVersion();
+  }
+
+  Future<void> _loadVersion() async {
+    final loader = widget.versionLoader ?? loadProjectVersion;
+    final version = await loader();
+    if (!mounted) return;
+    setState(() => _version = version);
+  }
+
+  Future<bool> _launchUri(Uri uri) async {
+    final launcher = widget.openExternalUrl;
+    if (launcher != null) return launcher(uri);
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _openLink(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    final opened = await _launchUri(uri);
+    if (!opened && mounted) _toast('无法打开链接：$url');
+  }
+
+  Future<void> _checkUpdates() async {
+    if (_checkingUpdate) return;
+    setState(() {
+      _checkingUpdate = true;
+      _updateStatus = '';
+    });
+    try {
+      final current = _version.version.trim().isEmpty
+          ? '0.0.0'
+          : _version.version.trim();
+      final checker =
+          widget.updateChecker ??
+          ((value) => checkForUpdates(currentVersion: value));
+      final result = await checker(current);
+      if (!mounted) return;
+      setState(() {
+        _checkingUpdate = false;
+        _updateStatus = result.hasUpdate
+            ? '发现新版本 v${result.latestVersion}'
+            : '已是最新版本';
+      });
+      if (result.hasUpdate) {
+        await _showUpdateDialog(result);
+      } else {
+        _toast('当前已是最新版本');
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _checkingUpdate = false;
+        _updateStatus = '检查更新失败';
+      });
+      _toast('$error');
+    }
+  }
+
+  Future<void> _showUpdateDialog(UpdateCheckResult result) async {
+    final published = result.publishedAt.trim();
+    final name = result.releaseName.trim();
+    final openRelease = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('发现新版本'),
+        content: Text(
+          [
+            '当前版本：${_version.label}',
+            '最新版本：v${result.latestVersion}',
+            if (name.isNotEmpty) '版本名称：$name',
+            if (published.isNotEmpty) '发布时间：$published',
+            '',
+            '前往 GitHub Releases 查看更新内容并下载？',
+          ].join('\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('前往下载'),
+          ),
+        ],
+      ),
+    );
+    if (openRelease == true) await _openLink(result.releaseUrl);
+  }
+
+  void _openLegalDocument({
+    required String title,
+    required String assetPath,
+    bool showFlutterLicenses = false,
+  }) {
+    Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => LegalDocumentPage(
+          title: title,
+          assetPath: assetPath,
+          version: _version,
+          showFlutterLicenses: showFlutterLicenses,
+        ),
+      ),
+    );
   }
 
   void _toast(String message) {
@@ -229,7 +357,22 @@ class _SettingsPageState extends State<SettingsPage> {
                         _toolsCard(context),
                       ],
                       const _SectionLabel('关于'),
-                      _aboutCard(context),
+                      SettingsAboutSection(
+                        version: _version,
+                        updateStatus: _updateStatus,
+                        checkingUpdate: _checkingUpdate,
+                        onCheckUpdates: _checkUpdates,
+                        onOpenLink: _openLink,
+                        onOpenLicense: () => _openLegalDocument(
+                          title: '开源许可证',
+                          assetPath: qilvLicenseAsset,
+                        ),
+                        onOpenDependencies: () => _openLegalDocument(
+                          title: '依赖许可证',
+                          assetPath: qilvThirdPartyNoticesAsset,
+                          showFlutterLicenses: true,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -671,57 +814,6 @@ class _SettingsPageState extends State<SettingsPage> {
               ? null
               : () => _openShellPage(widget.onOpenToolbox!),
         ),
-      ),
-    );
-  }
-
-  Widget _aboutCard(BuildContext context) {
-    final theme = Theme.of(context);
-    return QilvMobileCard(
-      padding: const EdgeInsets.all(16),
-      radius: 22,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(
-              Icons.graphic_eq_rounded,
-              size: 26,
-              color: theme.colorScheme.primary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '栖律 QILV',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '本地优先的跨平台音乐库\n设置、曲库与播放历史保存在当前设备',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

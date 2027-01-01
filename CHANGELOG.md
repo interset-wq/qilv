@@ -4,6 +4,7 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Expanded Settings → About with app version/build metadata, clickable GitHub repository and issue links, GitHub Releases update checking with version comparison and download dialog, in-app AGPL-3.0 license viewer, bundled third-party notices, and a shortcut to the complete Flutter/Dart dependency license list.
 - Fixed tool box duplicate-candidate layout overflowing on narrow phones: long paths, size labels, candidate counts, and the safety note now wrap or stack cleanly.
 - Enhanced Android media notification integration: replaced the generic status icon with the QILV logo vector, added notification accent color, album metadata, downscaled artwork, and authenticated cover loading with the QILV app logo as the fallback notification artwork.
 - Removed the redundant 同步歌词 entry card from the bottom of the Discover recommendation feed on mobile and desktop; lyrics remain part of the now-playing experience.
