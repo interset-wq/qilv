@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -268,6 +270,7 @@ class _AppShellState extends State<AppShell> {
                     : Brightness.dark,
               ),
               child: Scaffold(
+                resizeToAvoidBottomInset: false,
                 body: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -282,50 +285,94 @@ class _AppShellState extends State<AppShell> {
                               if (wide)
                                 _sidebar(context, library, visiblePrimary),
                               Expanded(
-                                child: Column(
-                                  children: [
-                                    if (!(narrow &&
-                                            _screen == ShellScreen.assistant) &&
-                                        _screen != ShellScreen.settings)
-                                      const QilvTopBar(),
-                                    Expanded(
-                                      child: AnimatedSwitcher(
-                                        duration: const Duration(
-                                          milliseconds: 190,
-                                        ),
-                                        switchInCurve: Curves.easeOutCubic,
-                                        switchOutCurve: Curves.easeInCubic,
-                                        transitionBuilder: (child, animation) {
-                                          final offset = Tween<Offset>(
-                                            begin: const Offset(0.02, 0),
-                                            end: Offset.zero,
-                                          ).animate(animation);
-                                          return FadeTransition(
-                                            opacity: animation,
-                                            child: SlideTransition(
-                                              position: offset,
-                                              child: child,
-                                            ),
-                                          );
-                                        },
-                                        child: KeyedSubtree(
-                                          key: ValueKey(_screen),
-                                          child: _pageFor(_screen),
-                                        ),
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final keyboard = MediaQuery.viewInsetsOf(
+                                      context,
+                                    ).bottom;
+                                    return CustomMultiChildLayout(
+                                      delegate: _ShellBodyLayoutDelegate(
+                                        keyboardInset: keyboard,
                                       ),
-                                    ),
-                                    if (!(narrow &&
-                                        _screen == ShellScreen.lyrics))
-                                      const PlayerBar(),
-                                    if (!wide && _screen != ShellScreen.lyrics)
-                                      SafeArea(
-                                        top: false,
-                                        child: _bottomNav(
-                                          context,
-                                          visiblePrimary,
+                                      children: [
+                                        LayoutId(
+                                          id: _ShellBodySlot.page,
+                                          child: Column(
+                                            children: [
+                                              if (!(narrow &&
+                                                      _screen ==
+                                                          ShellScreen
+                                                              .assistant) &&
+                                                  _screen !=
+                                                      ShellScreen.settings)
+                                                const QilvTopBar(),
+                                              Expanded(
+                                                child: AnimatedSwitcher(
+                                                  duration: const Duration(
+                                                    milliseconds: 190,
+                                                  ),
+                                                  switchInCurve:
+                                                      Curves.easeOutCubic,
+                                                  switchOutCurve:
+                                                      Curves.easeInCubic,
+                                                  transitionBuilder:
+                                                      (child, animation) {
+                                                        final offset =
+                                                            Tween<Offset>(
+                                                              begin:
+                                                                  const Offset(
+                                                                    0.02,
+                                                                    0,
+                                                                  ),
+                                                              end: Offset.zero,
+                                                            ).animate(
+                                                              animation,
+                                                            );
+                                                        return FadeTransition(
+                                                          opacity: animation,
+                                                          child:
+                                                              SlideTransition(
+                                                                position:
+                                                                    offset,
+                                                                child: child,
+                                                              ),
+                                                        );
+                                                      },
+                                                  child: KeyedSubtree(
+                                                    key: ValueKey(_screen),
+                                                    child: _pageFor(_screen),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                  ],
+                                        LayoutId(
+                                          id: _ShellBodySlot.controls,
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              if (!(narrow &&
+                                                  _screen ==
+                                                      ShellScreen.lyrics))
+                                                const PlayerBar(),
+                                              if (!wide &&
+                                                  _screen != ShellScreen.lyrics)
+                                                SafeArea(
+                                                  top: false,
+                                                  child: _bottomNav(
+                                                    context,
+                                                    visiblePrimary,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
                                 ),
                               ),
                             ],
@@ -752,4 +799,43 @@ class _AppShellState extends State<AppShell> {
       ),
     );
   }
+}
+
+enum _ShellBodySlot { page, controls }
+
+/// Keeps the bottom controls at the screen bottom so they stay behind the IME,
+/// while shrinking the page area to end above the keyboard.
+class _ShellBodyLayoutDelegate extends MultiChildLayoutDelegate {
+  _ShellBodyLayoutDelegate({required this.keyboardInset});
+
+  final double keyboardInset;
+
+  @override
+  void performLayout(Size size) {
+    var controlsHeight = 0.0;
+    if (hasChild(_ShellBodySlot.controls)) {
+      final controlsSize = layoutChild(
+        _ShellBodySlot.controls,
+        BoxConstraints(maxWidth: size.width, maxHeight: size.height),
+      );
+      controlsHeight = controlsSize.height;
+      positionChild(
+        _ShellBodySlot.controls,
+        Offset(0, size.height - controlsHeight),
+      );
+    }
+    if (hasChild(_ShellBodySlot.page)) {
+      final reserved = math.max(controlsHeight, keyboardInset);
+      final pageHeight = math.max(0.0, size.height - reserved);
+      layoutChild(
+        _ShellBodySlot.page,
+        BoxConstraints.tightFor(width: size.width, height: pageHeight),
+      );
+      positionChild(_ShellBodySlot.page, Offset.zero);
+    }
+  }
+
+  @override
+  bool shouldRelayout(covariant _ShellBodyLayoutDelegate oldDelegate) =>
+      oldDelegate.keyboardInset != keyboardInset;
 }
