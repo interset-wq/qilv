@@ -13,6 +13,7 @@ import 'cache_page.dart';
 import 'downloads_page.dart';
 import 'duplicates_page.dart';
 import 'playlist_files_page.dart';
+import 'stats_page.dart';
 
 /// Toolbox dashboard. Long lists live on dedicated secondary pages so this
 /// surface stays a compact set of entry points and summaries.
@@ -79,6 +80,8 @@ class _ToolboxPageState extends State<ToolboxPage> {
           ),
         ),
       ),
+      const _SectionLabel('听歌记录'),
+      _card(theme, [_statsTile(context)]),
       const _SectionLabel('在线与存储'),
       _card(theme, [
         _downloadsTile(context, jobs),
@@ -239,6 +242,15 @@ class _ToolboxPageState extends State<ToolboxPage> {
       title: '备份与恢复',
       subtitle: '导出或合并导入 JSON 备份',
       onTap: () => _open(const BackupPage()),
+    );
+  }
+
+  Widget _statsTile(BuildContext context) {
+    return _ToolboxEntryTile(
+      icon: Icons.insights_rounded,
+      title: '听歌统计',
+      subtitle: '时长、连续天数、常听音乐与本周回顾',
+      onTap: () => _open(const StatsPage()),
     );
   }
 }

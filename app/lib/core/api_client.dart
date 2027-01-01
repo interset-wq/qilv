@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'api_response_cache.dart';
 import 'models.dart';
 import 'play_history.dart';
+import 'stats.dart';
 
 part 'api_assistant.dart';
 
@@ -86,6 +87,42 @@ class ApiClient {
 
   Future<void> clearPlayHistory() async {
     await _request('DELETE', '/api/v1/history');
+  }
+
+  Future<void> recordListeningSession({
+    required String sessionId,
+    required LocalTrack track,
+    required DateTime playedAt,
+    required int listenedMs,
+  }) async {
+    await _request(
+      'POST',
+      '/api/v1/stats/plays',
+      body: {
+        'sessionId': sessionId,
+        'track': track.toJson(),
+        'playedAt': playedAt.toUtc().toIso8601String(),
+        'listenedMs': listenedMs,
+      },
+    );
+  }
+
+  Future<ListeningStats> listeningStats({int? tzOffsetMinutes}) async {
+    final offset = tzOffsetMinutes ?? DateTime.now().timeZoneOffset.inMinutes;
+    final data = await _request('GET', '/api/v1/stats?tzOffsetMinutes=$offset');
+    return ListeningStats.fromJson(data);
+  }
+
+  Future<ListeningTrackDetail> listeningTrackStats(
+    String trackKey, {
+    int? tzOffsetMinutes,
+  }) async {
+    final offset = tzOffsetMinutes ?? DateTime.now().timeZoneOffset.inMinutes;
+    final data = await _request(
+      'GET',
+      '/api/v1/stats/track?key=${Uri.encodeQueryComponent(trackKey)}&tzOffsetMinutes=$offset',
+    );
+    return ListeningTrackDetail.fromJson(data);
   }
 
   Future<List<LibraryRoot>> roots() async {

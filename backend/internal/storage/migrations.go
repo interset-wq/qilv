@@ -8,7 +8,7 @@ import (
 
 // schemaVersion is stored in SQLite PRAGMA user_version. Every new schema
 // change must add the next sequential migration below.
-const schemaVersion = 3
+const schemaVersion = 4
 
 const schemaV1 = `
 CREATE TABLE IF NOT EXISTS library_roots (
@@ -58,6 +58,23 @@ CREATE TABLE IF NOT EXISTS play_history (
 CREATE INDEX IF NOT EXISTS idx_play_history_last_played ON play_history(last_played_at DESC);
 `
 
+const schemaV4 = `
+CREATE TABLE IF NOT EXISTS play_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL UNIQUE,
+  track_key TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  artist TEXT NOT NULL DEFAULT '',
+  album TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'local',
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  listened_ms INTEGER NOT NULL DEFAULT 0,
+  played_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_play_events_played_at ON play_events(played_at DESC);
+CREATE INDEX IF NOT EXISTS idx_play_events_track_key ON play_events(track_key);
+`
+
 func (s *Store) migrate(ctx context.Context) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -89,6 +106,12 @@ func (s *Store) migrate(ctx context.Context) error {
 			return err
 		}
 		version = 3
+	}
+	if version < 4 {
+		if err := applyMigration(ctx, tx, 4, schemaV4); err != nil {
+			return err
+		}
+		version = 4
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit database migration: %w", err)

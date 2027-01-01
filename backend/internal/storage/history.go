@@ -132,10 +132,13 @@ LIMIT ?`, limit)
 	return entries, rows.Err()
 }
 
-// ClearHistory removes all recently played entries.
+// ClearHistory removes all recently played entries and listening sessions.
 func (s *Store) ClearHistory(ctx context.Context) (int64, error) {
 	result, err := s.db.ExecContext(ctx, `DELETE FROM play_history`)
 	if err != nil {
+		return 0, err
+	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM play_events`); err != nil {
 		return 0, err
 	}
 	return result.RowsAffected()

@@ -11,6 +11,7 @@ import 'core/models.dart';
 import 'core/online_controller.dart';
 import 'core/player_controller.dart';
 import 'core/settings_controller.dart';
+import 'core/stats_recorder.dart';
 import 'features/shell/app_shell.dart';
 import 'theme/app_theme.dart';
 
@@ -75,6 +76,12 @@ class QilvApp extends StatelessWidget {
                   ),
             )..initialize();
           },
+        ),
+        Provider<ListeningRecorder>(
+          lazy: false,
+          create: (context) =>
+              ListeningRecorder(api, context.read<PlayerController>()),
+          dispose: (_, recorder) => recorder.dispose(),
         ),
       ],
       child: Consumer<SettingsController>(
