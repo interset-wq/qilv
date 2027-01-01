@@ -63,13 +63,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('相似候选 · 2 个文件'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
     expect(find.text('疑似重复曲目'), findsOneWidget);
+    await tester.tap(find.text('疑似重复曲目'));
+    await tester.pumpAndSettle();
     expect(find.text('相似候选 · 2 个文件'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
