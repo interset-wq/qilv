@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart';
+import '../online/online_common.dart';
 import '../shared/mobile_ui.dart';
 import '../shell/shell_navigation.dart';
 import 'discover_widgets.dart';
-import 'remote_track_sheet.dart';
 
 /// Mobile recommendation feed: multi-source recommended playlists first, then
 /// multi-source hot songs, with provider filters and a lyrics entry.
@@ -268,7 +268,13 @@ class DiscoverMobileFeed extends StatelessWidget {
                       ? (hotSourceNames[hotSongs[i].source] ??
                             hotSongs[i].source)
                       : '',
-                  onTap: () => showRemoteTrackSheet(context, hotSongs[i]),
+                  onTap: () => playRemoteTracks(
+                    context,
+                    hotSongs,
+                    startIndex: i,
+                    title: '此刻热听',
+                    sourceId: hotFilter == 'all' ? '' : hotFilter,
+                  ),
                 ),
               ),
             ],

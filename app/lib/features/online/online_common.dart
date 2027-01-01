@@ -39,6 +39,7 @@ String sourceNameFor(BuildContext context, String sourceId) {
 Future<void> playRemoteTracks(
   BuildContext context,
   List<RemoteTrack> tracks, {
+  int startIndex = 0,
   String quality = 'auto',
   String title = '',
   String sourceId = '',
@@ -59,7 +60,10 @@ Future<void> playRemoteTracks(
     trackCount: items.length,
     tracks: items,
   );
-  await context.read<PlayerController>().playPlaylist(playlist);
+  await context.read<PlayerController>().playPlaylist(
+    playlist,
+    startIndex: startIndex.clamp(0, items.length - 1),
+  );
 }
 
 Future<void> enqueueRemoteTracks(

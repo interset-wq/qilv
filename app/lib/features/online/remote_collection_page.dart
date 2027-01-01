@@ -9,7 +9,6 @@ import '../../core/models.dart';
 import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
 import '../discover/discover_widgets.dart';
-import '../discover/remote_track_sheet.dart';
 import '../shared/cover_art.dart';
 import '../shared/source_logo.dart';
 import '../shared/state_views.dart';
@@ -513,11 +512,14 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                               Expanded(
                                                 child: RemoteTrackRow(
                                                   track: _songs[i],
-                                                  onTap: () =>
-                                                      showRemoteTrackSheet(
-                                                        context,
-                                                        _songs[i],
-                                                      ),
+                                                  onTap: () => playRemoteTracks(
+                                                    context,
+                                                    _songs,
+                                                    startIndex: i,
+                                                    title: title,
+                                                    sourceId: sourceId,
+                                                    kind: playlist.kind,
+                                                  ),
                                                 ),
                                               ),
                                             ],
@@ -525,9 +527,13 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                         else
                                           RemoteTrackRow(
                                             track: _songs[i],
-                                            onTap: () => showRemoteTrackSheet(
+                                            onTap: () => playRemoteTracks(
                                               context,
-                                              _songs[i],
+                                              _songs,
+                                              startIndex: i,
+                                              title: title,
+                                              sourceId: sourceId,
+                                              kind: playlist.kind,
                                             ),
                                           ),
                                       ],

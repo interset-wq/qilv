@@ -11,7 +11,6 @@ import '../../core/online_controller.dart';
 import '../../core/player_controller.dart';
 import '../../theme/qilv_art.dart';
 import '../discover/discover_widgets.dart';
-import '../discover/remote_track_sheet.dart';
 import '../online/online_common.dart';
 import '../shared/cover_art.dart';
 import '../shared/state_views.dart';
@@ -262,7 +261,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     for (final song in _visibleRemoteTracks) remoteQueueTrack(song),
   ];
 
-  void _play({required bool shuffle}) {
+  void _play({required bool shuffle, int startIndex = 0}) {
     final queue = _playQueue;
     if (queue.isEmpty) return;
     final player = context.read<PlayerController>();
@@ -271,7 +270,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
       trackCount: queue.length,
       loaded: true,
     );
-    player.playPlaylist(playlist, shuffle: shuffle);
+    player.playPlaylist(playlist, shuffle: shuffle, startIndex: startIndex);
   }
 
   @override
@@ -625,7 +624,8 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
             RemoteTrackRow(
               track: remote[i],
               sourceLabel: _sourceName(remote[i].source),
-              onTap: () => showRemoteTrackSheet(context, remote[i]),
+              onTap: () =>
+                  _play(shuffle: false, startIndex: _localTracks.length + i),
             ),
         ],
       ],

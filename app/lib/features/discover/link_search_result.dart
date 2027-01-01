@@ -2,13 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/models.dart';
+import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
 import '../online/online_common.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'discover_widgets.dart';
-import 'remote_track_sheet.dart';
 
 /// Inline result for a share link pasted directly into the Discover search box.
 class LinkSearchResult extends StatelessWidget {
@@ -52,7 +52,15 @@ class LinkSearchResult extends StatelessWidget {
             context,
             RemoteTrackRow(
               track: parsed.tracks.first,
-              onTap: () => showRemoteTrackSheet(context, parsed.tracks.first),
+              onTap: () => playRemoteTracks(
+                context,
+                parsed.tracks,
+                title: title,
+                sourceId: parsed.source,
+                kind: parsed.isAlbum
+                    ? PlaylistKind.album
+                    : PlaylistKind.remotePlaylist,
+              ),
             ),
           ),
         if (collection && parsed.tracks.isNotEmpty) ...[
@@ -69,8 +77,16 @@ class LinkSearchResult extends StatelessWidget {
                     if (i > 0) const Divider(height: 1),
                     RemoteTrackRow(
                       track: parsed.tracks[i],
-                      onTap: () =>
-                          showRemoteTrackSheet(context, parsed.tracks[i]),
+                      onTap: () => playRemoteTracks(
+                        context,
+                        parsed.tracks,
+                        startIndex: i,
+                        title: title,
+                        sourceId: parsed.source,
+                        kind: parsed.isAlbum
+                            ? PlaylistKind.album
+                            : PlaylistKind.remotePlaylist,
+                      ),
                     ),
                   ],
                 ],

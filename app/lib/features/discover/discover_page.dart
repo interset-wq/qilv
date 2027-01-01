@@ -8,6 +8,7 @@ import '../../core/discovery_controller.dart';
 import '../../core/discovery_feed.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import '../online/online_common.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
@@ -17,7 +18,6 @@ import 'discover_results.dart';
 import 'discover_search_page.dart';
 import 'discover_widgets.dart';
 import 'online_dialogs.dart';
-import 'remote_track_sheet.dart';
 
 class DiscoverPage extends StatefulWidget {
   const DiscoverPage({super.key});
@@ -680,7 +680,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
           else ...[
             for (var i = 0; i < songs.length; i++)
               InkWell(
-                onTap: () => showRemoteTrackSheet(context, songs[i]),
+                onTap: () => playRemoteTracks(
+                  context,
+                  songs,
+                  startIndex: i,
+                  title: '此刻热听',
+                ),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 32),
                   decoration: BoxDecoration(

@@ -5,13 +5,13 @@ import '../../core/discovery_controller.dart';
 import '../../core/models.dart';
 import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
+import '../online/online_common.dart';
 import '../online/remote_collection_page.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'discover_widgets.dart';
 import 'link_search_result.dart';
 import 'online_dialogs.dart';
-import 'remote_track_sheet.dart';
 
 /// Opens a remote playlist or album in a full-screen detail page.
 Future<void> openRemotePlaylist(
@@ -279,7 +279,16 @@ class DiscoverResultsView extends StatelessWidget {
                 if (i > 0) const Divider(height: 1),
                 RemoteTrackRow(
                   track: group.tracks[i],
-                  onTap: () => showRemoteTrackSheet(context, group.tracks[i]),
+                  onTap: () => playRemoteTracks(
+                    context,
+                    group.tracks,
+                    startIndex: i,
+                    title: discovery.lastQuery.trim().isEmpty
+                        ? group.name
+                        : discovery.lastQuery.trim(),
+                    sourceId: group.source,
+                    kind: PlaylistKind.search,
+                  ),
                 ),
               ],
             ],
