@@ -79,6 +79,17 @@ final _remoteTrack = LocalTrack(
   },
 );
 
+const _localTrack = LocalTrack(
+  path: '/music/夜曲.mp3',
+  title: '夜曲',
+  artist: '周杰伦',
+  album: '十一月的萧邦',
+  format: 'mp3',
+  size: 1024,
+  duration: 225,
+  favorite: false,
+);
+
 void main() {
   testWidgets(
     'now playing more sheet offers info, artist/album pages and download',
@@ -123,6 +134,7 @@ void main() {
 
       expect(find.text('下载歌曲'), findsOneWidget);
       expect(find.text('歌曲信息'), findsOneWidget);
+      expect(find.text('补全封面与校准信息'), findsNothing);
       expect(find.text('查看歌手'), findsOneWidget);
       expect(find.text('查看专辑'), findsOneWidget);
       expect(find.text('音源与音质'), findsOneWidget);
@@ -134,4 +146,41 @@ void main() {
       expect(find.textContaining('已加入下载队列'), findsOneWidget);
     },
   );
+
+  testWidgets('local track more sheet offers cover and metadata calibration', (
+    tester,
+  ) async {
+    final api = _MoreApi();
+    final online = OnlineController(api);
+    final library = LibraryController(api);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: api),
+          ChangeNotifierProvider<LibraryController>.value(value: library),
+          ChangeNotifierProvider<OnlineController>.value(value: online),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: FilledButton(
+                  onPressed: () =>
+                      showNowPlayingMoreSheet(context, _localTrack),
+                  child: const Text('打开本地更多'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开本地更多'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('补全封面与校准信息'), findsOneWidget);
+    expect(find.text('修正歌名、歌手、专辑并补全封面'), findsOneWidget);
+    expect(find.text('歌曲信息'), findsOneWidget);
+    expect(find.text('下载歌曲'), findsNothing);
+  });
 }

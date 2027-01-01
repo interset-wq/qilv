@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import '../library/related_tracks_page.dart';
 import '../library/track_actions.dart';
+import '../library/track_metadata_actions.dart';
 import '../shared/cover_art.dart';
 import 'playback_actions.dart';
 import 'player_source_sheet.dart';
@@ -152,6 +153,15 @@ class _NowPlayingMoreSheetState extends State<_NowPlayingMoreSheet> {
                   ),
                 ),
               ],
+              if (!track.isRemote)
+                ListTile(
+                  leading: const Icon(Icons.edit_note_rounded),
+                  title: const Text('补全封面与校准信息'),
+                  subtitle: const Text('修正歌名、歌手、专辑并补全封面'),
+                  onTap: () => _closeAndRun(
+                    () => editLocalTrackMetadata(widget.hostContext, track),
+                  ),
+                ),
               ListTile(
                 leading: const Icon(Icons.info_outline_rounded),
                 title: const Text('歌曲信息'),

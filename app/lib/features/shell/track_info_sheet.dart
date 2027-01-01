@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import '../library/track_metadata_actions.dart';
 import '../shared/cover_art.dart';
 
 /// Opens a compact song-information sheet for the current playback track.
@@ -12,14 +13,15 @@ Future<void> showTrackInfoSheet(BuildContext context, LocalTrack track) {
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
-    builder: (_) => _TrackInfoSheet(track: track),
+    builder: (_) => _TrackInfoSheet(track: track, hostContext: context),
   );
 }
 
 class _TrackInfoSheet extends StatelessWidget {
-  const _TrackInfoSheet({required this.track});
+  const _TrackInfoSheet({required this.track, required this.hostContext});
 
   final LocalTrack track;
+  final BuildContext hostContext;
 
   String _sourceName(BuildContext context) {
     if (!track.isRemote) return '本地曲库';
@@ -129,12 +131,30 @@ class _TrackInfoSheet extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                child: const Text('关闭'),
-              ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (!track.isRemote)
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (hostContext.mounted) {
+                          editLocalTrackMetadata(hostContext, track);
+                        }
+                      });
+                    },
+                    icon: const Icon(Icons.edit_note_rounded, size: 18),
+                    label: const Text('补全封面与校准信息'),
+                  ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  child: const Text('关闭'),
+                ),
+              ],
             ),
           ],
         ),

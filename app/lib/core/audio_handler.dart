@@ -198,6 +198,19 @@ class QilvAudioHandler extends BaseAudioHandler with SeekHandler {
     );
   }
 
+  /// Refreshes a currently displayed local track after its metadata or cover
+  /// was changed in the library, invalidating cached notification artwork.
+  void refreshTrack(LocalTrack track) {
+    if (track.isRemote) {
+      setTrack(track);
+      return;
+    }
+    final key = _trackKey(track);
+    if (_currentTrackKey != key) return;
+    _artworkPaths.remove(key);
+    setTrack(track);
+  }
+
   void setTrack(LocalTrack? track) {
     if (track == null) {
       _currentTrackKey = null;

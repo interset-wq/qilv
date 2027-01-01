@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/interset-wq/qilv/backend/internal/covers"
 	"github.com/interset-wq/qilv/backend/internal/storage"
@@ -13,6 +14,14 @@ import (
 
 func trackCoverURL(trackPath string) string {
 	return "/api/v1/tracks/cover?path=" + url.QueryEscape(trackPath)
+}
+
+func versionedTrackCoverURL(trackPath string, updatedAt time.Time) string {
+	url := trackCoverURL(trackPath)
+	if !updatedAt.IsZero() {
+		url += "&v=" + strconv.FormatInt(updatedAt.UnixNano(), 10)
+	}
+	return url
 }
 
 // withCovers adds the local track cover endpoint to tracks that have a stored
@@ -23,7 +32,9 @@ func (s *Server) withCovers(tracks []storage.Track) []storage.Track {
 	}
 	for i := range tracks {
 		if s.covers.HasLocal(tracks[i].Path) {
-			tracks[i].Cover = trackCoverURL(tracks[i].Path)
+			tracks[i].Cover = versionedTrackCoverURL(
+				tracks[i].Path, tracks[i].UpdatedAt,
+			)
 		}
 	}
 	return tracks

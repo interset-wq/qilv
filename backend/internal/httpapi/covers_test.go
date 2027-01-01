@@ -47,6 +47,9 @@ func TestLocalTrackCoverIsServedAndListed(t *testing.T) {
 	if len(list.Tracks) != 1 || list.Tracks[0].Cover == "" {
 		t.Fatalf("track cover missing: %+v", list.Tracks)
 	}
+	if !strings.Contains(list.Tracks[0].Cover, "&v=") {
+		t.Fatalf("track cover url should include version: %q", list.Tracks[0].Cover)
+	}
 
 	coverRequest := httptest.NewRequest(http.MethodGet, list.Tracks[0].Cover, nil)
 	coverResponse := httptest.NewRecorder()
@@ -67,6 +70,50 @@ func TestLocalTrackCoverIsServedAndListed(t *testing.T) {
 	handler.ServeHTTP(missingResponse, missing)
 	if missingResponse.Code != http.StatusNotFound {
 		t.Fatalf("missing cover status = %d, want 404", missingResponse.Code)
+	}
+}
+
+func TestUpdateMetadataReturnsVersionedCoverURL(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	server := NewServer(store, "")
+	handler := server.Handler()
+	path := filepath.Join(t.TempDir(), "track.flac")
+	if err := store.UpsertTrack(t.Context(), storage.Track{
+		Path: path, Title: "Old title", Format: "flac", Size: 10,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	png := []byte("\x89PNG\r\n\x1a\n" + strings.Repeat("x", 32))
+	if err := server.covers.SaveLocal(path, png); err != nil {
+		t.Fatal(err)
+	}
+
+	body := strings.NewReader(`{"path":"` + path + `","title":"New title","artist":"Artist","album":"Album"}`)
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/tracks/metadata", body)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body)
+	}
+	var updated storage.Track
+	if err := json.NewDecoder(response.Body).Decode(&updated); err != nil {
+		t.Fatal(err)
+	}
+	if updated.Title != "New title" || updated.Artist != "Artist" || updated.Album != "Album" {
+		t.Fatalf("updated metadata = %+v", updated)
+	}
+	if !strings.Contains(updated.Cover, "&v=") {
+		t.Fatalf("updated cover url should be versioned: %q", updated.Cover)
+	}
+	coverRequest := httptest.NewRequest(http.MethodGet, updated.Cover, nil)
+	coverResponse := httptest.NewRecorder()
+	handler.ServeHTTP(coverResponse, coverRequest)
+	if coverResponse.Code != http.StatusOK || coverResponse.Body.Len() != len(png) {
+		t.Fatalf("cover status = %d, length = %d", coverResponse.Code, coverResponse.Body.Len())
 	}
 }
 

@@ -223,7 +223,7 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
-  Future<void> updateTrackMetadata(
+  Future<LocalTrack> updateTrackMetadata(
     LocalTrack track, {
     required String title,
     required String artist,
@@ -231,7 +231,7 @@ class LibraryController extends ChangeNotifier {
     String coverUrl = '',
     String coverSource = '',
   }) async {
-    await _api.updateTrackMetadata(
+    final updated = await _api.updateTrackMetadata(
       path: track.path,
       title: title,
       artist: artist,
@@ -240,6 +240,7 @@ class LibraryController extends ChangeNotifier {
       coverSource: coverSource,
     );
     await refresh();
+    return updated;
   }
 
   Future<void> createPlaylist(String name) async {

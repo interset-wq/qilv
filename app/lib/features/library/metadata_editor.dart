@@ -62,10 +62,18 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
     _title = TextEditingController(text: widget.track.title);
     _artist = TextEditingController(text: widget.track.artist);
     _album = TextEditingController(text: widget.track.album);
+    _title.addListener(_onFieldChanged);
+    _artist.addListener(_onFieldChanged);
+  }
+
+  void _onFieldChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _title.removeListener(_onFieldChanged);
+    _artist.removeListener(_onFieldChanged);
     _title.dispose();
     _artist.dispose();
     _album.dispose();
@@ -73,6 +81,32 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
   }
 
   String _keyFor(RemoteTrack track) => '${track.source}:${track.id}';
+
+  String get _filenameStem => metadataFilenameStem(widget.track.filename);
+
+  List<FilenameMetadataCandidate> get _filenameCandidates =>
+      filenameMetadataCandidates(widget.track.filename);
+
+  void _applyFilenameCandidate(FilenameMetadataCandidate candidate) {
+    _title.text = candidate.title;
+    _artist.text = candidate.artist;
+    _error = null;
+    setState(() => _selectedKey = '');
+  }
+
+  void _applyFilenameTitle() {
+    _title.text = _filenameStem;
+    _error = null;
+    setState(() => _selectedKey = '');
+  }
+
+  void _swapTitleArtist() {
+    final title = _title.text;
+    _title.text = _artist.text;
+    _artist.text = title;
+    _error = null;
+    setState(() => _selectedKey = '');
+  }
 
   Future<void> _searchOnline() async {
     final query = metadataSearchQuery(title: _title.text, artist: _artist.text);
@@ -176,8 +210,13 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
     final online = context.watch<OnlineController>();
     final previewCover = _coverUrl.isNotEmpty ? _coverUrl : widget.track.cover;
     final previewSource = _coverUrl.isNotEmpty ? _coverSource : '';
+    final filename = widget.track.filename;
+    final filenameStem = _filenameStem;
+    final filenameCandidates = _filenameCandidates;
+    final canSwap =
+        _title.text.trim().isNotEmpty && _artist.text.trim().isNotEmpty;
     return AlertDialog(
-      title: const Text('编辑曲目信息'),
+      title: const Text('校准歌曲信息'),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -209,7 +248,9 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
                         Text(
                           _coverUrl.isNotEmpty
                               ? '已选择在线封面，保存后缓存到本地曲库。'
-                              : '当前封面来自音频内嵌图片或本地缓存。',
+                              : widget.track.cover.trim().isNotEmpty
+                              ? '当前封面来自音频内嵌图片或本地缓存。'
+                              : '暂无封面，可在下方匹配在线曲目后补全。',
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontSize: 12,
                             color: theme.colorScheme.onSurfaceVariant,
@@ -220,6 +261,106 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
                   ),
                 ],
               ),
+              if (filename.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: .38,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.description_outlined,
+                            size: 16,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '从文件名校准',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        filename,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          for (final candidate in filenameCandidates)
+                            OutlinedButton.icon(
+                              onPressed: () =>
+                                  _applyFilenameCandidate(candidate),
+                              icon: Icon(
+                                candidate.artistFirst
+                                    ? Icons.person_outline_rounded
+                                    : Icons.music_note_outlined,
+                                size: 16,
+                              ),
+                              label: Text(
+                                candidate.artistFirst ? '歌手 - 歌曲' : '歌曲 - 歌手',
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                              ),
+                            ),
+                          if (filenameCandidates.isEmpty &&
+                              filenameStem.isNotEmpty)
+                            OutlinedButton.icon(
+                              onPressed: _applyFilenameTitle,
+                              icon: const Icon(
+                                Icons.music_note_outlined,
+                                size: 16,
+                              ),
+                              label: const Text('使用文件名作歌名'),
+                              style: OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                              ),
+                            ),
+                          TextButton.icon(
+                            onPressed: canSwap ? _swapTitleArtist : null,
+                            icon: const Icon(
+                              Icons.swap_horiz_rounded,
+                              size: 16,
+                            ),
+                            label: const Text('交换歌手与歌名'),
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               TextField(
                 controller: _title,
@@ -249,7 +390,7 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.travel_explore_rounded, size: 18),
-                    label: Text(_matches.isEmpty ? '在线匹配' : '重新匹配'),
+                    label: Text(_matches.isEmpty ? '在线匹配信息与封面' : '重新匹配'),
                   ),
                   if (_searching) ...[
                     const SizedBox(width: 10),
@@ -274,7 +415,7 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
               if (_matches.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Text(
-                  '选择匹配结果（点击填入，可再手动修改）',
+                  '选择匹配结果（填入曲目信息与封面，可再手动修改）',
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontSize: 12,
                     color: theme.colorScheme.onSurfaceVariant,

@@ -1,3 +1,4 @@
+import 'local_metadata.dart';
 import 'remote_track.dart';
 export 'remote_track.dart';
 
@@ -68,7 +69,12 @@ class LocalTrack {
     remotePayload: remotePayload,
   );
 
-  String get filename => path.split(RegExp(r'[/\\]')).last;
+  String get filename {
+    var name = path.replaceAll('\\', '/').split('/').last;
+    name = decodeFilenameComponent(name);
+    if (name.contains('/')) name = name.split('/').last;
+    return name;
+  }
 
   String get subtitle =>
       [if (artist.isNotEmpty) artist, if (album.isNotEmpty) album].join(' · ');

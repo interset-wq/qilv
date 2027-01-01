@@ -56,7 +56,7 @@ func (s *Server) updateTrackMetadata(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if s.covers != nil && s.covers.HasLocal(track.Path) {
-		track.Cover = trackCoverURL(track.Path)
+		track.Cover = versionedTrackCoverURL(track.Path, track.UpdatedAt)
 	}
 	writeJSON(w, http.StatusOK, track)
 }

@@ -16,6 +16,13 @@ void main() {
     });
 
     expect(track.filename, 'Morning.flac');
+    expect(
+      LocalTrack.fromJson({
+        'path': 'content://media/external/audio/media/primary%3AMusic%2F晴天.mp3',
+        'title': '晴天',
+      }).filename,
+      '晴天.mp3',
+    );
     expect(track.subtitle, 'QILV · First Light');
     expect(track.sizeLabel, '2.0 MB');
     expect(track.durationLabel, '3:06');

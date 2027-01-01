@@ -285,6 +285,32 @@ class PlayerController extends ChangeNotifier {
     return null;
   }
 
+  /// Applies edited local metadata or a newly cached cover to every matching
+  /// queue entry without restarting or interrupting playback.
+  Future<void> updateTrackMetadata(LocalTrack updated) async {
+    if (updated.isRemote || updated.path.isEmpty) return;
+    var changed = false;
+    final list = List<LocalTrack>.from(queue);
+    for (var i = 0; i < list.length; i++) {
+      final item = list[i];
+      if (!item.isRemote && item.path == updated.path) {
+        list[i] = updated;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    queue = List.unmodifiable(list);
+    _queueMeta = _queueMeta?.copyWith(tracks: queue, trackCount: queue.length);
+    final currentTrack = current;
+    if (currentTrack != null &&
+        !currentTrack.isRemote &&
+        currentTrack.path == updated.path) {
+      audioHandler?.refreshTrack(updated);
+    }
+    _notify();
+    await _saveSnapshot();
+  }
+
   /// Re-resolves the current remote track at [quality] from the current
   /// position, restoring the previous quality if the provider rejects it.
   Future<String?> changeRemoteQuality(String quality) async {

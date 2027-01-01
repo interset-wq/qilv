@@ -6,9 +6,9 @@ import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
-import 'metadata_editor.dart';
 import 'synced_lyrics.dart';
 import 'track_actions.dart';
+import 'track_metadata_actions.dart';
 import '../shared/cover_art.dart';
 import '../shared/playlist_index_label.dart';
 
@@ -192,7 +192,7 @@ class TrackRow extends StatelessWidget {
                               } else if (value == 2) {
                                 await addTrackToPlaylist(context, track);
                               } else if (value == 3) {
-                                await _editMetadata(context, track, library);
+                                await editLocalTrackMetadata(context, track);
                               } else if (value == 4) {
                                 _showLyrics(context, track);
                               } else if (value == 6) {
@@ -215,7 +215,7 @@ class TrackRow extends StatelessWidget {
                                 ),
                                 const PopupMenuItem(
                                   value: 3,
-                                  child: Text('编辑曲目信息'),
+                                  child: Text('校准歌曲信息'),
                                 ),
                                 const PopupMenuItem(
                                   value: 4,
@@ -244,37 +244,6 @@ class TrackRow extends StatelessWidget {
         );
       },
     );
-  }
-
-  Future<void> _editMetadata(
-    BuildContext context,
-    LocalTrack track,
-    LibraryController library,
-  ) async {
-    final result = await showTrackMetadataEditor(context, track);
-    if (result == null || !context.mounted) return;
-    try {
-      await library.updateTrackMetadata(
-        track,
-        title: result.title,
-        artist: result.artist,
-        album: result.album,
-        coverUrl: result.coverUrl,
-        coverSource: result.coverSource,
-      );
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.coverUrl.isEmpty ? '曲目信息已更新' : '曲目信息与封面已更新'),
-          ),
-        );
-      }
-    } catch (error) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('更新曲目信息失败：$error')));
-      }
-    }
   }
 
   void _showLyrics(BuildContext context, LocalTrack track) {
