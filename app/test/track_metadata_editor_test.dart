@@ -189,6 +189,7 @@ Future<({_MetadataApi api, _FakePlayer player})> _openEditor(
   required LocalTrack track,
   bool onlineEnabled = false,
   List<MusicSource>? sources,
+  bool startOnlineMatch = false,
 }) async {
   final library = LibraryController(api)..tracks = [track];
   final online = OnlineController(api);
@@ -211,7 +212,11 @@ Future<({_MetadataApi api, _FakePlayer player})> _openEditor(
           body: Builder(
             builder: (context) => Center(
               child: FilledButton(
-                onPressed: () => editLocalTrackMetadata(context, track),
+                onPressed: () => editLocalTrackMetadata(
+                  context,
+                  track,
+                  startOnlineMatch: startOnlineMatch,
+                ),
                 child: const Text('校准'),
               ),
             ),
@@ -306,6 +311,41 @@ void main() {
     expect(api.savedAlbum, '十一月的萧邦');
     expect(env.player.updated?.cover, isNotEmpty);
     expect(find.text('歌曲信息与封面已更新'), findsOneWidget);
+  });
+
+  testWidgets('quick cover action starts online match automatically', (
+    tester,
+  ) async {
+    final api = _SearchApi()
+      ..track = const LocalTrack(
+        path: '/music/night.mp3',
+        title: '夜曲',
+        artist: '周杰伦',
+        album: '',
+        format: 'mp3',
+        size: 1024,
+        duration: 225,
+        favorite: false,
+      );
+    await _openEditor(
+      tester,
+      api: api,
+      track: api.track,
+      onlineEnabled: true,
+      startOnlineMatch: true,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('周杰伦 · 十一月的萧邦 · Mock'), findsOneWidget);
+    await tester.ensureVisible(find.text('周杰伦 · 十一月的萧邦 · Mock'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('周杰伦 · 十一月的萧邦 · Mock'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('保存'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(api.savedCoverUrl, 'https://cover.example/night.jpg');
   });
 
   testWidgets(

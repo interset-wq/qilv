@@ -25,18 +25,24 @@ class TrackMetadataEdit {
 
 Future<TrackMetadataEdit?> showTrackMetadataEditor(
   BuildContext context,
-  LocalTrack track,
-) {
+  LocalTrack track, {
+  bool startOnlineMatch = false,
+}) {
   return showDialog<TrackMetadataEdit>(
     context: context,
-    builder: (_) => _MetadataEditorDialog(track: track),
+    builder: (_) =>
+        _MetadataEditorDialog(track: track, startOnlineMatch: startOnlineMatch),
   );
 }
 
 class _MetadataEditorDialog extends StatefulWidget {
-  const _MetadataEditorDialog({required this.track});
+  const _MetadataEditorDialog({
+    required this.track,
+    this.startOnlineMatch = false,
+  });
 
   final LocalTrack track;
+  final bool startOnlineMatch;
 
   @override
   State<_MetadataEditorDialog> createState() => _MetadataEditorDialogState();
@@ -63,6 +69,11 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
     _album = TextEditingController(text: widget.track.album);
     _title.addListener(_onFieldChanged);
     _artist.addListener(_onFieldChanged);
+    if (widget.startOnlineMatch) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchOnline();
+      });
+    }
   }
 
   void _onFieldChanged() {

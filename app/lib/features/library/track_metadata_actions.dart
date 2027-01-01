@@ -10,10 +10,15 @@ import 'metadata_editor.dart';
 /// to the library, and refreshes the live playback queue when applicable.
 Future<bool> editLocalTrackMetadata(
   BuildContext context,
-  LocalTrack track,
-) async {
+  LocalTrack track, {
+  bool startOnlineMatch = false,
+}) async {
   if (track.isRemote) return false;
-  final result = await showTrackMetadataEditor(context, track);
+  final result = await showTrackMetadataEditor(
+    context,
+    track,
+    startOnlineMatch: startOnlineMatch,
+  );
   if (result == null || !context.mounted) return false;
   try {
     final library = context.read<LibraryController>();

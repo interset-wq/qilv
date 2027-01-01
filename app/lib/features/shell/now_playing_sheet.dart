@@ -8,6 +8,7 @@ import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import '../../core/player_controller.dart';
 import '../library/track_actions.dart';
+import '../library/track_metadata_actions.dart';
 import 'now_playing_lyrics.dart';
 import 'now_playing_metadata.dart';
 import 'now_playing_more_sheet.dart';
@@ -209,7 +210,15 @@ class _NowPlayingViewState extends State<NowPlayingView> {
                                                                       180.0,
                                                                       300.0,
                                                                     );
-                                                            return GestureDetector(
+                                                            final needsCover =
+                                                                !track
+                                                                    .isRemote &&
+                                                                trackCoverUrl(
+                                                                      track,
+                                                                    )
+                                                                    .trim()
+                                                                    .isEmpty;
+                                                            final coverPreview = GestureDetector(
                                                               onTap:
                                                                   _toggleLyrics,
                                                               child: Container(
@@ -246,6 +255,57 @@ class _NowPlayingViewState extends State<NowPlayingView> {
                                                                           28,
                                                                     ),
                                                               ),
+                                                            );
+                                                            return Stack(
+                                                              clipBehavior:
+                                                                  Clip.none,
+                                                              children: [
+                                                                coverPreview,
+                                                                if (needsCover)
+                                                                  Positioned(
+                                                                    right: 12,
+                                                                    bottom: 12,
+                                                                    child: Tooltip(
+                                                                      message: '快速补全封面',
+                                                                      child: Material(
+                                                                        color: Colors
+                                                                            .black
+                                                                            .withValues(
+                                                                              alpha: .64,
+                                                                            ),
+                                                                        shape:
+                                                                            const StadiumBorder(),
+                                                                        clipBehavior:
+                                                                            Clip.antiAlias,
+                                                                        child: InkWell(
+                                                                          onTap: () => editLocalTrackMetadata(
+                                                                            context,
+                                                                            track,
+                                                                            startOnlineMatch:
+                                                                                true,
+                                                                          ),
+                                                                          child: Padding(
+                                                                            padding: const EdgeInsets.symmetric(
+                                                                              horizontal: 11,
+                                                                              vertical: 7,
+                                                                            ),
+                                                                            child: Row(
+                                                                              mainAxisSize: MainAxisSize.min,
+                                                                              children: [
+                                                                                const Icon(Icons.add_photo_alternate_outlined, size: 16, color: Colors.white),
+                                                                                const SizedBox(width: 5),
+                                                                                const Text(
+                                                                                  '补封面',
+                                                                                  style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                                                                                ),
+                                                                              ],
+                                                                            ),
+                                                                          ),
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                              ],
                                                             );
                                                           },
                                                         ),
