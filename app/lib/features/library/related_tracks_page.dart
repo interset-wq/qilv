@@ -597,9 +597,18 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                         child: _songsHeader(context, theme),
                                       ),
                                     ),
-                                    ..._songsSlivers(context, theme),
-                                    const SliverToBoxAdapter(
-                                      child: SizedBox(height: 76),
+                                    DecoratedSliver(
+                                      decoration: BoxDecoration(
+                                        color: theme.colorScheme.surface,
+                                      ),
+                                      sliver: SliverMainAxisGroup(
+                                        slivers: [
+                                          ..._songsSlivers(context, theme),
+                                          const SliverToBoxAdapter(
+                                            child: SizedBox(height: 76),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),

@@ -535,64 +535,93 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                         ),
                                       ),
                                     ),
-                                    if (!_loading &&
-                                        _error == null &&
-                                        _songs.isNotEmpty &&
-                                        visibleSongs.isNotEmpty)
-                                      SliverPadding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          16,
-                                          0,
-                                          16,
-                                          36,
-                                        ),
-                                        sliver: SliverList.builder(
-                                          itemCount: visibleSongs.length,
-                                          itemBuilder: (context, v) {
-                                            final entry = visibleSongs[v];
-                                            final index = entry.$1;
-                                            final song = entry.$2;
-                                            return Column(
-                                              key: _locator.keyFor(index),
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.stretch,
-                                              children: [
-                                                if (v > 0)
-                                                  Divider(
-                                                    height: 1,
-                                                    indent: 62,
-                                                    color: theme.dividerColor
-                                                        .withValues(alpha: .55),
+                                    DecoratedSliver(
+                                      decoration: BoxDecoration(
+                                        color: theme.colorScheme.surface,
+                                      ),
+                                      sliver: SliverMainAxisGroup(
+                                        slivers: [
+                                          if (!_loading &&
+                                              _error == null &&
+                                              _songs.isNotEmpty &&
+                                              visibleSongs.isNotEmpty)
+                                            SliverPadding(
+                                              padding:
+                                                  const EdgeInsets.fromLTRB(
+                                                    16,
+                                                    0,
+                                                    16,
+                                                    36,
                                                   ),
-                                                if (ranking)
-                                                  Row(
+                                              sliver: SliverList.builder(
+                                                itemCount: visibleSongs.length,
+                                                itemBuilder: (context, v) {
+                                                  final entry = visibleSongs[v];
+                                                  final index = entry.$1;
+                                                  final song = entry.$2;
+                                                  return Column(
+                                                    key: _locator.keyFor(index),
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .stretch,
                                                     children: [
-                                                      PlaylistIndexLabel(
-                                                        value: index + 1,
-                                                        width: 36,
-                                                        style: theme.textTheme.titleMedium?.copyWith(
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w800,
-                                                          color: index == 0
-                                                              ? theme
-                                                                    .colorScheme
-                                                                    .primary
-                                                              : (index < 3
-                                                                    ? const Color(
-                                                                        0xFFC97E62,
-                                                                      )
-                                                                    : theme
-                                                                          .colorScheme
-                                                                          .onSurfaceVariant
-                                                                          .withValues(
-                                                                            alpha:
-                                                                                .68,
-                                                                          )),
+                                                      if (v > 0)
+                                                        Divider(
+                                                          height: 1,
+                                                          indent: 62,
+                                                          color: theme
+                                                              .dividerColor
+                                                              .withValues(
+                                                                alpha: .55,
+                                                              ),
                                                         ),
-                                                      ),
-                                                      Expanded(
-                                                        child: RemoteTrackRow(
+                                                      if (ranking)
+                                                        Row(
+                                                          children: [
+                                                            PlaylistIndexLabel(
+                                                              value: index + 1,
+                                                              width: 36,
+                                                              style: theme.textTheme.titleMedium?.copyWith(
+                                                                fontSize: 14,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w800,
+                                                                color:
+                                                                    index == 0
+                                                                    ? theme
+                                                                          .colorScheme
+                                                                          .primary
+                                                                    : (index < 3
+                                                                          ? const Color(
+                                                                              0xFFC97E62,
+                                                                            )
+                                                                          : theme.colorScheme.onSurfaceVariant.withValues(
+                                                                              alpha: .68,
+                                                                            )),
+                                                              ),
+                                                            ),
+                                                            Expanded(
+                                                              child: RemoteTrackRow(
+                                                                track: song,
+                                                                onTap: () =>
+                                                                    playRemoteTracks(
+                                                                      context,
+                                                                      _songs,
+                                                                      startIndex:
+                                                                          index,
+                                                                      title:
+                                                                          title,
+                                                                      sourceId:
+                                                                          sourceId,
+                                                                      kind: playlist
+                                                                          .kind,
+                                                                    ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        )
+                                                      else
+                                                        RemoteTrackRow(
                                                           track: song,
                                                           onTap: () =>
                                                               playRemoteTracks(
@@ -607,29 +636,16 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                                                     .kind,
                                                               ),
                                                         ),
-                                                      ),
                                                     ],
-                                                  )
-                                                else
-                                                  RemoteTrackRow(
-                                                    track: song,
-                                                    onTap: () =>
-                                                        playRemoteTracks(
-                                                          context,
-                                                          _songs,
-                                                          startIndex: index,
-                                                          title: title,
-                                                          sourceId: sourceId,
-                                                          kind: playlist.kind,
-                                                        ),
-                                                  ),
-                                              ],
-                                            );
-                                          },
-                                        ),
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                          const SliverToBoxAdapter(
+                                            child: SizedBox(height: 76),
+                                          ),
+                                        ],
                                       ),
-                                    const SliverToBoxAdapter(
-                                      child: SizedBox(height: 76),
                                     ),
                                   ],
                                 ),

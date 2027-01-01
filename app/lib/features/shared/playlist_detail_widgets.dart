@@ -30,42 +30,44 @@ class PlaylistDetailBackdrop extends StatelessWidget {
             left: 0,
             right: 0,
             height: 440,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Opacity(
-                  opacity: .78,
-                  child: ImageFiltered(
-                    imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                    child: Transform.scale(
-                      scale: 1.22,
-                      child: QilvCoverArt(
-                        seed: seed,
-                        size: 440,
-                        width: double.infinity,
-                        radius: 0,
-                        coverUrl: coverUrl,
-                        source: source,
-                        fit: BoxFit.cover,
+            child: ClipRect(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Opacity(
+                    opacity: .78,
+                    child: ImageFiltered(
+                      imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                      child: Transform.scale(
+                        scale: 1.22,
+                        child: QilvCoverArt(
+                          seed: seed,
+                          size: 440,
+                          width: double.infinity,
+                          radius: 0,
+                          coverUrl: coverUrl,
+                          source: source,
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0, .5, 1],
-                      colors: [
-                        Colors.black.withValues(alpha: .30),
-                        Colors.black.withValues(alpha: .48),
-                        surface,
-                      ],
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0, .5, 1],
+                        colors: [
+                          Colors.black.withValues(alpha: .30),
+                          Colors.black.withValues(alpha: .48),
+                          surface,
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],

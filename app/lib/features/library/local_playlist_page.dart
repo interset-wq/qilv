@@ -496,69 +496,89 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                         ),
                                       ),
                                     ),
-                                    if (!_loading &&
-                                        _error == null &&
-                                        _tracks.isNotEmpty &&
-                                        visibleTracks.isNotEmpty)
-                                      SliverPadding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          16,
-                                          0,
-                                          16,
-                                          36,
-                                        ),
-                                        sliver: SliverReorderableList(
-                                          itemCount: visibleTracks.length,
-                                          onReorderItem: _reorderTracks,
-                                          itemBuilder: (context, v) {
-                                            final original =
-                                                visibleTracks[v].$1;
-                                            final track = visibleTracks[v].$2;
-                                            final canReorder =
-                                                !filtering &&
-                                                _tracks.length > 1;
-                                            return Column(
-                                              key: _locator.keyFor(original),
-                                              children: [
-                                                if (v > 0)
-                                                  Divider(
-                                                    height: 1,
-                                                    color: theme.dividerColor
-                                                        .withValues(alpha: .55),
-                                                  ),
-                                                TrackRow(
-                                                  track: track,
-                                                  queue: _tracks,
-                                                  index: original + 1,
-                                                  onRemoveFromPlaylist: () =>
-                                                      _removeTrack(track),
-                                                  reorderHandle: canReorder
-                                                      ? ReorderableDragStartListener(
-                                                          index: v,
-                                                          child: Padding(
-                                                            padding:
-                                                                const EdgeInsets.symmetric(
-                                                                  horizontal: 4,
-                                                                ),
-                                                            child: Icon(
-                                                              Icons
-                                                                  .drag_handle_rounded,
-                                                              size: 20,
-                                                              color: theme
-                                                                  .colorScheme
-                                                                  .onSurfaceVariant,
-                                                            ),
-                                                          ),
-                                                        )
-                                                      : null,
-                                                ),
-                                              ],
-                                            );
-                                          },
-                                        ),
+                                    DecoratedSliver(
+                                      decoration: BoxDecoration(
+                                        color: theme.colorScheme.surface,
                                       ),
-                                    const SliverToBoxAdapter(
-                                      child: SizedBox(height: 76),
+                                      sliver: SliverMainAxisGroup(
+                                        slivers: [
+                                          if (!_loading &&
+                                              _error == null &&
+                                              _tracks.isNotEmpty &&
+                                              visibleTracks.isNotEmpty)
+                                            SliverPadding(
+                                              padding:
+                                                  const EdgeInsets.fromLTRB(
+                                                    16,
+                                                    0,
+                                                    16,
+                                                    36,
+                                                  ),
+                                              sliver: SliverReorderableList(
+                                                itemCount: visibleTracks.length,
+                                                onReorderItem: _reorderTracks,
+                                                itemBuilder: (context, v) {
+                                                  final original =
+                                                      visibleTracks[v].$1;
+                                                  final track =
+                                                      visibleTracks[v].$2;
+                                                  final canReorder =
+                                                      !filtering &&
+                                                      _tracks.length > 1;
+                                                  return Column(
+                                                    key: _locator.keyFor(
+                                                      original,
+                                                    ),
+                                                    children: [
+                                                      if (v > 0)
+                                                        Divider(
+                                                          height: 1,
+                                                          color: theme
+                                                              .dividerColor
+                                                              .withValues(
+                                                                alpha: .55,
+                                                              ),
+                                                        ),
+                                                      TrackRow(
+                                                        track: track,
+                                                        queue: _tracks,
+                                                        index: original + 1,
+                                                        onRemoveFromPlaylist:
+                                                            () => _removeTrack(
+                                                              track,
+                                                            ),
+                                                        reorderHandle:
+                                                            canReorder
+                                                            ? ReorderableDragStartListener(
+                                                                index: v,
+                                                                child: Padding(
+                                                                  padding:
+                                                                      const EdgeInsets.symmetric(
+                                                                        horizontal:
+                                                                            4,
+                                                                      ),
+                                                                  child: Icon(
+                                                                    Icons
+                                                                        .drag_handle_rounded,
+                                                                    size: 20,
+                                                                    color: theme
+                                                                        .colorScheme
+                                                                        .onSurfaceVariant,
+                                                                  ),
+                                                                ),
+                                                              )
+                                                            : null,
+                                                      ),
+                                                    ],
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                          const SliverToBoxAdapter(
+                                            child: SizedBox(height: 76),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
