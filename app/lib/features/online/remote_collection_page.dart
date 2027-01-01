@@ -17,8 +17,9 @@ import '../shared/playlist_locate.dart';
 import '../shared/source_logo.dart';
 import '../shared/state_views.dart';
 import '../shell/player_bar.dart';
+import 'collection_batch_page.dart';
+import 'collection_format.dart';
 import 'online_common.dart';
-import 'remote_collection_actions.dart';
 
 /// Opens a full-screen playlist detail page for local or remote collections.
 Future<void> openMusicPlaylistPage(
@@ -809,7 +810,7 @@ class _HeaderActions extends StatelessWidget {
             icon: Icons.playlist_add_check_rounded,
             label: '批量操作',
             onTap: enabled
-                ? () => showRemoteCollectionBatchActions(
+                ? () => openCollectionBatchPage(
                     context,
                     playlist: playlist,
                     songs: songs,

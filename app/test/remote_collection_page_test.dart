@@ -5,7 +5,8 @@ import 'package:qilv/core/api_client.dart';
 import 'package:qilv/core/models.dart';
 import 'package:qilv/core/music_playlist.dart';
 import 'package:qilv/core/online_controller.dart';
-import 'package:qilv/features/online/remote_collection_actions.dart';
+import 'package:qilv/features/online/collection_batch_page.dart';
+import 'package:qilv/features/online/collection_format.dart';
 import 'package:qilv/features/online/remote_collection_page.dart';
 import 'package:qilv/theme/app_theme.dart';
 
@@ -72,10 +73,74 @@ void main() {
 
     await tester.tap(find.text('批量操作'));
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsOneWidget);
-    expect(find.text('加入播放队列'), findsOneWidget);
-    expect(find.text('导入为本地歌单'), findsOneWidget);
-    expect(find.text('下载全部'), findsOneWidget);
+    expect(find.byType(CollectionBatchPage), findsOneWidget);
+    expect(find.text('全选'), findsOneWidget);
+    expect(find.text('已选择 0 / 2 首'), findsOneWidget);
+    expect(find.text('请先勾选要操作的曲目'), findsOneWidget);
+    expect(find.text('第一首歌'), findsOneWidget);
+    expect(find.text('第二首歌'), findsOneWidget);
+  });
+
+  testWidgets('batch page only enables actions for checked tracks', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: ChangeNotifierProvider<OnlineController>.value(
+          value: OnlineController(
+            ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+          ),
+          child: CollectionBatchPage(
+            playlist: MusicPlaylist.fromRemotePlaylist(
+              const RemotePlaylist(id: 'p1', name: '批量歌单', source: 'netease'),
+            ),
+            songs: const [
+              RemoteTrack(
+                id: 't1',
+                name: '第一首',
+                artist: '歌手甲',
+                album: '',
+                source: 'netease',
+                duration: 200,
+              ),
+              RemoteTrack(
+                id: 't2',
+                name: '第二首',
+                artist: '歌手乙',
+                album: '',
+                source: 'netease',
+                duration: 180,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('已选择 0 / 2 首'), findsOneWidget);
+    expect(find.text('请先勾选要操作的曲目'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '入队'))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pump();
+    expect(find.text('已选择 1 / 2 首'), findsOneWidget);
+    expect(find.text('将对已勾选的 1 首曲目执行操作'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '入队'))
+          .onPressed,
+      isNotNull,
+    );
+    await tester.tap(find.text('全选'));
+    await tester.pump();
+    expect(find.text('已选择 2 / 2 首'), findsOneWidget);
   });
 
   testWidgets('long playlist description can expand and collapse', (
