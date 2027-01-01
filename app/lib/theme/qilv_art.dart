@@ -160,7 +160,7 @@ class QilvCoverTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = _coverPalettes[_paletteIndex(seed)];
     final cornerRadius = radius ?? size * 0.25;
-    final markSize = size * 0.56;
+    final markSize = size * 0.94;
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(cornerRadius),
@@ -179,28 +179,24 @@ class QilvCoverTile extends StatelessWidget {
                   ),
                 ),
               ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    radius: .78,
+                    colors: [
+                      Colors.white.withValues(alpha: .48),
+                      Colors.white.withValues(alpha: .12),
+                      Colors.transparent,
+                    ],
+                    stops: const [0, .58, 1],
+                  ),
+                ),
+              ),
               Center(
-                child: Container(
+                child: SvgPicture.asset(
+                  'assets/brand/qilv-mark-transparent.svg',
                   width: markSize,
                   height: markSize,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(markSize * 0.22),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: .20),
-                        blurRadius: size * 0.08,
-                        offset: Offset(0, size * 0.03),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(markSize * 0.22),
-                    child: SvgPicture.asset(
-                      'assets/brand/qilv-mark.svg',
-                      width: markSize,
-                      height: markSize,
-                    ),
-                  ),
                 ),
               ),
             ],

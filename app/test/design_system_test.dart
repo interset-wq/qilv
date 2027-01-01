@@ -9,9 +9,9 @@ import 'package:qilv/theme/app_theme.dart';
 import 'package:qilv/theme/qilv_art.dart';
 
 void main() {
-  test('local source logo resolves to the qilv brand mark', () {
-    expect(sourceLogoAsset('local'), 'assets/brand/qilv-mark.svg');
-    expect(sourceLogoAsset('本地'), 'assets/brand/qilv-mark.svg');
+  test('local source logo resolves to the transparent qilv brand mark', () {
+    expect(sourceLogoAsset('local'), 'assets/brand/qilv-mark-transparent.svg');
+    expect(sourceLogoAsset('本地'), 'assets/brand/qilv-mark-transparent.svg');
     expect(sourceLogoAsset('netease'), 'assets/icons/sources/netease.svg');
   });
 
