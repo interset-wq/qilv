@@ -542,8 +542,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
-        const DiscoverLyricsEntry(),
       ],
     );
   }

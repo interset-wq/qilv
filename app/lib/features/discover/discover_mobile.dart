@@ -112,8 +112,6 @@ class DiscoverMobileFeed extends StatelessWidget {
             const SizedBox(height: 10),
           ],
           _hotSongs(context, theme),
-          const SizedBox(height: 16),
-          const DiscoverLyricsEntry(compact: true),
         ],
       ),
     );

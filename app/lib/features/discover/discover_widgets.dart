@@ -9,7 +9,6 @@ import '../shared/playlist_locate.dart';
 import '../shared/source_logo.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/cover_art.dart';
-import '../shell/shell_navigation.dart';
 
 /// Source information aside shown beside result groups on wide screens.
 class DiscoverResultAside extends StatelessWidget {
@@ -700,85 +699,6 @@ class OnlineShortcutCard extends StatelessWidget {
 }
 
 /// Compact entry to the synced lyrics screen kept outside the online top tabs.
-class DiscoverLyricsEntry extends StatelessWidget {
-  const DiscoverLyricsEntry({super.key, this.compact = false});
-
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => ShellScope.of(context).navigate(ShellScreen.lyrics),
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: compact ? 11 : 14,
-          ),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: .48,
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: .45),
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.lyrics_rounded,
-                  size: 18,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '同步歌词',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '查看当前曲目的原文、翻译与罗马音',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 11.5,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Horizontal provider chips for a multi-source Discover feed section.
 class DiscoverSourceFilter extends StatelessWidget {
   const DiscoverSourceFilter({

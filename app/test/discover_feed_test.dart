@@ -126,6 +126,7 @@ void main() {
       );
       expect(find.text('为你推荐的歌单'), findsOneWidget);
       expect(find.text('另一平台的歌单'), findsOneWidget);
+      expect(find.text('同步歌词'), findsNothing);
       expect(find.text('全部'), findsNWidgets(2));
       expect(find.text('QQ 音乐'), findsNWidgets(2));
       expect(find.text('热歌一'), findsOneWidget);
