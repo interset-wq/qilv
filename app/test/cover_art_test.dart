@@ -61,7 +61,16 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(QilvCoverTile), findsOneWidget);
+    final tile = find.byType(QilvCoverTile);
+    expect(tile, findsOneWidget);
     expect(find.byType(SvgPicture), findsOneWidget);
+    expect(
+      find.descendant(of: tile, matching: find.byType(DecoratedBox)),
+      findsNothing,
+    );
+    final background = tester.widget<ColoredBox>(
+      find.descendant(of: tile, matching: find.byType(ColoredBox)),
+    );
+    expect(background.color.computeLuminance(), greaterThan(.5));
   });
 }

@@ -141,7 +141,7 @@ int _paletteIndex(Object seed) {
   return hash % _coverPalettes.length;
 }
 
-/// Deterministic gradient placeholder cover built around the QILV brand mark.
+/// Deterministic solid-tone placeholder cover built around the QILV brand mark.
 class QilvCoverTile extends StatelessWidget {
   const QilvCoverTile({
     super.key,
@@ -151,6 +151,14 @@ class QilvCoverTile extends StatelessWidget {
     this.radius,
   });
 
+  static const _placeholderTones = <Color>[
+    Color(0xFFDCEBE6),
+    Color(0xFFE7E3F0),
+    Color(0xFFF0E6DA),
+    Color(0xFFE1EAF2),
+    Color(0xFFE6EFE4),
+  ];
+
   final Object seed;
   final double size;
   final double? width;
@@ -158,7 +166,8 @@ class QilvCoverTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = _coverPalettes[_paletteIndex(seed)];
+    final background =
+        _placeholderTones[_paletteIndex(seed) % _placeholderTones.length];
     final cornerRadius = radius ?? size * 0.25;
     final markSize = size * 0.94;
     return ExcludeSemantics(
@@ -170,28 +179,7 @@ class QilvCoverTile extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [palette.start, palette.end],
-                  ),
-                ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    radius: .78,
-                    colors: [
-                      Colors.white.withValues(alpha: .48),
-                      Colors.white.withValues(alpha: .12),
-                      Colors.transparent,
-                    ],
-                    stops: const [0, .58, 1],
-                  ),
-                ),
-              ),
+              ColoredBox(color: background),
               Center(
                 child: SvgPicture.asset(
                   'assets/brand/qilv-mark-transparent.svg',
