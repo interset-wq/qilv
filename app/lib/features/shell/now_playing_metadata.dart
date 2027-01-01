@@ -115,7 +115,7 @@ class NowPlayingMetadata extends StatelessWidget {
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
-                    album.isEmpty ? '未知专辑' : '专辑 · $album',
+                    album.isEmpty ? '未知专辑' : album,
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

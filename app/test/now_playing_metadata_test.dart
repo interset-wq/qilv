@@ -3,13 +3,58 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:qilv/core/api_client.dart';
 import 'package:qilv/core/models.dart';
+import 'package:qilv/core/online_controller.dart';
 import 'package:qilv/features/shell/now_playing_metadata.dart';
 
 class _EmptyTracksApi extends ApiClient {
   _EmptyTracksApi() : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
 
+  bool songSearchCalled = false;
+  bool albumSearchCalled = false;
+  SearchKind? lastCollectionKind;
+
   @override
   Future<List<LocalTrack>> tracks({String query = ''}) async => const [];
+
+  @override
+  Future<Map<String, dynamic>> searchOnline(
+    String query,
+    List<String> sourceIds, {
+    Map<String, String> credentials = const {},
+  }) async {
+    songSearchCalled = true;
+    return {'query': query, 'groups': const []};
+  }
+
+  @override
+  Future<Map<String, dynamic>> searchOnlineCollections(
+    SearchKind kind,
+    String query,
+    List<String> sourceIds, {
+    Map<String, String> credentials = const {},
+  }) async {
+    albumSearchCalled = true;
+    lastCollectionKind = kind;
+    return {
+      'query': query,
+      'type': kind.name,
+      'groups': [
+        {
+          'source': 'netease',
+          'name': '网易云音乐',
+          'playlists': [
+            {
+              'id': 'album-1',
+              'name': '测试专辑',
+              'source': 'netease',
+              'track_count': 12,
+              'creator': '测试歌手',
+            },
+          ],
+        },
+      ],
+    };
+  }
 }
 
 const _track = LocalTrack(
@@ -51,7 +96,7 @@ void main() {
     await tester.pumpWidget(_app());
     expect(find.text('测试歌曲'), findsOneWidget);
     expect(find.text('测试歌手'), findsOneWidget);
-    expect(find.text('专辑 · 测试专辑'), findsOneWidget);
+    expect(find.text('测试专辑'), findsOneWidget);
     expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
   });
 
@@ -73,10 +118,62 @@ void main() {
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('专辑 · 测试专辑'));
+    await tester.tap(find.text('测试专辑'));
     await tester.pumpAndSettle();
     expect(find.text('专辑'), findsOneWidget);
-    expect(find.text('没有找到相关曲目'), findsOneWidget);
+    expect(find.text('没有找到相关专辑'), findsOneWidget);
+  });
+
+  testWidgets('album tap runs album collection search instead of song search', (
+    tester,
+  ) async {
+    final api = _EmptyTracksApi();
+    final online = OnlineController(api)
+      ..sources = [
+        MusicSource(
+          id: 'netease',
+          name: '网易云音乐',
+          search: true,
+          capabilities: const SourceCapability(
+            id: 'netease',
+            name: '网易云音乐',
+            search: true,
+            metadata: true,
+            stream: true,
+            download: true,
+            lyrics: true,
+            login: 'none',
+            region: '',
+            rateLimit: '',
+            authorization: '',
+            notes: [],
+            searchAlbum: true,
+          ),
+        ),
+      ]
+      ..online = const OnlineState(enabled: true, acceptedAt: '', notice: '');
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: api),
+          ChangeNotifierProvider<OnlineController>.value(value: online),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            backgroundColor: const Color(0xFF152530),
+            body: Center(child: NowPlayingMetadata(track: _track)),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('测试专辑'));
+    await tester.pumpAndSettle();
+
+    expect(api.songSearchCalled, isFalse);
+    expect(api.albumSearchCalled, isTrue);
+    expect(api.lastCollectionKind, SearchKind.album);
+    expect(find.text('在线专辑 · 1 个'), findsOneWidget);
+    expect(find.text('测试歌手 · 网易云音乐'), findsOneWidget);
   });
 
   testWidgets('multi-artist names are separately clickable', (tester) async {

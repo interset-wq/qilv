@@ -126,6 +126,7 @@ void main() {
     expect(find.text('测试歌曲'), findsNothing);
     expect(find.text('测试歌手'), findsNothing);
     expect(find.text('专辑 · 测试专辑'), findsNothing);
+    expect(find.text('测试专辑'), findsNothing);
     expect(find.text('封面'), findsOneWidget);
     expect(find.text('定时'), findsOneWidget);
     expect(tester.getRect(find.byType(Slider)), sliderBefore);

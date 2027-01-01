@@ -17,6 +17,7 @@ import '../shared/cover_art.dart';
 import '../shared/playlist_locate.dart';
 import '../shared/state_views.dart';
 import '../shell/player_bar.dart';
+import 'album_search_page.dart';
 import 'track_row.dart';
 
 class _RelatedKindExt {
@@ -52,14 +53,8 @@ Future<void> openArtistTracksPage(
   );
 }
 
-Future<void> openAlbumTracksPage(BuildContext context, LocalTrack track) {
-  final album = track.album.trim();
-  if (album.isEmpty) return Future.value();
-  return _openRelatedTracksPage(
-    context,
-    playlist: MusicPlaylist.album(album, seedTrack: track),
-  );
-}
+Future<void> openAlbumTracksPage(BuildContext context, LocalTrack track) =>
+    openAlbumSearchPage(context, track);
 
 Future<void> openTitleTracksPage(BuildContext context, LocalTrack track) {
   final title = track.title.trim();

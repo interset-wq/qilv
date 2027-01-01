@@ -236,9 +236,19 @@ class PlaylistTrackSearchField extends StatefulWidget {
 
 class _PlaylistTrackSearchFieldState extends State<PlaylistTrackSearchField> {
   final _controller = TextEditingController();
+  final _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _focusNode.hasFocus) _focusNode.unfocus();
+    });
+  }
 
   @override
   void dispose() {
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -253,6 +263,8 @@ class _PlaylistTrackSearchFieldState extends State<PlaylistTrackSearchField> {
   Widget build(BuildContext context) {
     return TextField(
       controller: _controller,
+      focusNode: _focusNode,
+      autofocus: false,
       onChanged: (value) {
         widget.onChanged(value);
         setState(() {});
