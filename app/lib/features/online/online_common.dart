@@ -5,6 +5,7 @@ import '../../core/api_client.dart';
 import '../../core/models.dart';
 import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
+import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
@@ -13,21 +14,7 @@ import '../shared/cover_art.dart';
 /// Converts a provider track into a queue entry that resolves its stream URL
 /// on demand through [PlayerController.remoteResolver].
 LocalTrack remoteQueueTrack(RemoteTrack track, {String quality = 'auto'}) =>
-    LocalTrack(
-      path: '',
-      title: track.name,
-      artist: track.artist,
-      album: track.album,
-      format: track.ext,
-      size: 0,
-      duration: track.duration,
-      favorite: false,
-      cover: track.cover,
-      remoteSource: track.source,
-      remoteId: track.id,
-      remoteQuality: quality,
-      remotePayload: track.toJson(),
-    );
+    remotePlaybackTrack(track, quality: quality);
 
 bool _onlineReady(BuildContext context) {
   final online = context.read<OnlineController>();

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
 import '../library/synced_lyrics.dart';
 import 'online_dialogs.dart';
@@ -95,35 +96,13 @@ class _RemoteTrackSheetState extends State<RemoteTrackSheet> {
     });
     try {
       final player = context.read<PlayerController>();
-      final stream = await online.resolveStream(widget.track, _quality);
-      if (stream.url.trim().isEmpty) {
-        throw const ApiException('音源未返回可用的播放地址。');
-      }
       await player.playTrack(
-        LocalTrack(
-          path: stream.url,
-          title: widget.track.name,
-          artist: widget.track.artist,
-          album: widget.track.album,
-          format: stream.format.isEmpty
-              ? (widget.track.ext.isEmpty ? 'mp3' : widget.track.ext)
-              : stream.format,
-          size: 0,
-          duration: widget.track.duration,
-          favorite: false,
-          cover: widget.track.cover,
-          remoteSource: widget.track.source,
-          remoteId: widget.track.id,
-          remoteQuality: _quality,
-          remotePayload: widget.track.toJson(),
-        ),
+        remotePlaybackTrack(widget.track, quality: _quality),
       );
       if (!mounted) return;
       setState(() {
-        _infoMessage = '已在播放器中打开在线音频流（${stream.quality}）。';
+        _infoMessage = '已交给播放器，正在解析音源并播放。';
       });
-    } on ApiException catch (exception) {
-      if (mounted) setState(() => _actionError = exception.friendlyMessage);
     } catch (exception) {
       if (mounted) setState(() => _actionError = '播放失败：$exception');
     } finally {

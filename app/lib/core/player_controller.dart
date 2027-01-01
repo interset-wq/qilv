@@ -25,8 +25,12 @@ class RemoteStream {
 }
 
 class PlayerController extends ChangeNotifier {
-  PlayerController({this.audioHandler, this.remoteResolver, this.onPlayed})
-    : _player = Player() {
+  PlayerController({
+    this.audioHandler,
+    this.remoteResolver,
+    this.sourceSwitchResolver,
+    this.onPlayed,
+  }) : _player = Player() {
     audioHandler?.attach(
       _player,
       onPlay: resume,
@@ -46,10 +50,19 @@ class PlayerController extends ChangeNotifier {
   /// and whenever a provider stream URL expires or playback reports an error.
   final Future<RemoteStream> Function(LocalTrack track)? remoteResolver;
 
+  /// Resolves a replacement from another provider when the current remote
+  /// track cannot be played. Returning null skips to the next queue item.
+  final Future<LocalTrack?> Function(
+    LocalTrack track, {
+    required Set<String> excludedSources,
+  })?
+  sourceSwitchResolver;
+
   /// Called after a track starts playing so the app can persist play history.
   final void Function(LocalTrack track)? onPlayed;
-  int _recoverAttempts = 0;
   bool _recovering = false;
+  bool _recoveryPending = false;
+  String? _pendingStreamError;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   final Random _random = Random();
   Timer? _saveTimer;
@@ -114,16 +127,20 @@ class PlayerController extends ChangeNotifier {
       )
       ..add(
         _player.stream.completed.listen((completed) {
-          if (completed && !_opening) {
+          if (completed && !_opening && !_recovering) {
             unawaited(_handleCompleted());
           }
         }),
       )
       ..add(
         _player.stream.error.listen((message) {
-          if (message.trim().isNotEmpty) {
-            unawaited(_recoverRemote(errorMessage: message));
+          final trimmed = message.trim();
+          if (trimmed.isEmpty) return;
+          if (_opening) {
+            _pendingStreamError = trimmed;
+            return;
           }
+          _requestRecovery();
         }),
       );
     await _restoreSnapshot();
@@ -169,6 +186,7 @@ class PlayerController extends ChangeNotifier {
       trackCount: queue.length,
       loaded: true,
     );
+    position = Duration.zero;
     error = null;
     _notify();
     await _openCurrent();
@@ -238,6 +256,7 @@ class PlayerController extends ChangeNotifier {
       autoPlay: shouldPlay,
       seekTo: resumeAt > const Duration(milliseconds: 500) ? resumeAt : null,
       refreshRemote: replacement.isRemote,
+      allowRecovery: false,
     );
     final failure = error;
     if (failure != null) {
@@ -251,6 +270,7 @@ class PlayerController extends ChangeNotifier {
         autoPlay: shouldPlay,
         seekTo: resumeAt > const Duration(milliseconds: 500) ? resumeAt : null,
         recordPlay: false,
+        allowRecovery: false,
       );
       if (error == null) {
         resolvedFormat = previousResolvedFormat;
@@ -329,38 +349,47 @@ class PlayerController extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> _openCurrent({
+  Future<bool> _openCurrent({
     bool autoPlay = true,
     Duration? seekTo,
     bool refreshRemote = false,
     bool recordPlay = true,
+    bool allowRecovery = true,
+    bool exposeError = true,
   }) async {
     var track = current;
-    if (track == null) return;
+    if (track == null) return false;
     _opening = true;
+    _pendingStreamError = null;
     resolvedQuality = '';
     resolvedFormat = '';
     var shouldRecover = false;
+    var succeeded = false;
     try {
       if (track.isRemote &&
           remoteResolver != null &&
           (refreshRemote || track.path.trim().isEmpty)) {
         final stream = await remoteResolver!(track);
         final url = stream.url.trim();
-        if (url.isNotEmpty) {
-          resolvedQuality = stream.quality;
-          resolvedFormat = stream.format;
-          track = track.withPath(url);
-          final updated = List<LocalTrack>.from(queue);
-          updated[index] = track;
-          queue = List.unmodifiable(updated);
+        if (url.isEmpty) {
+          throw const ApiException('音源未返回可用的播放地址。');
         }
+        resolvedQuality = stream.quality;
+        resolvedFormat = stream.format;
+        track = track.withPath(url);
+        final updated = List<LocalTrack>.from(queue);
+        updated[index] = track;
+        queue = List.unmodifiable(updated);
       }
       final path = track.path.startsWith('content://')
           ? await const AndroidLibraryBridge().materializeTrack(track.path)
           : track.path;
+      if (path.trim().isEmpty) {
+        throw const ApiException('曲目没有可用的播放地址。');
+      }
       await _player.open(Media(path), play: false);
       _hasMedia = true;
+      _throwPendingStreamError();
       if (seekTo != null && seekTo > Duration.zero) {
         await _player.seek(seekTo);
         position = seekTo;
@@ -369,74 +398,233 @@ class PlayerController extends ChangeNotifier {
       }
       if (autoPlay) {
         await _player.play();
+        _throwPendingStreamError();
       }
       error = null;
-      _recoverAttempts = 0;
       audioHandler?.setTrack(track);
       if (autoPlay && !refreshRemote && recordPlay) onPlayed?.call(track);
+      succeeded = true;
     } catch (exception) {
-      error = exception;
+      _pendingStreamError = null;
       playing = false;
       _hasMedia = false;
-      shouldRecover =
-          track?.isRemote == true &&
-          remoteResolver != null &&
-          !refreshRemote &&
-          !_recovering;
+      if (allowRecovery) {
+        error = null;
+        shouldRecover = true;
+      } else {
+        error = exposeError ? exception : null;
+      }
     } finally {
       _opening = false;
     }
-    if (shouldRecover) {
-      unawaited(_recoverRemote());
-      return;
+    if (succeeded) {
+      final lateError = _pendingStreamError?.trim() ?? '';
+      _pendingStreamError = null;
+      if (lateError.isNotEmpty) {
+        succeeded = false;
+        playing = false;
+        _hasMedia = false;
+        if (allowRecovery) {
+          error = null;
+          shouldRecover = true;
+        } else {
+          error = exposeError ? StateError(lateError) : null;
+        }
+      }
     }
-    _notify();
+    if (succeeded) {
+      _notify();
+      return true;
+    }
+    if (shouldRecover) {
+      _requestRecovery();
+    } else {
+      _notify();
+    }
+    return false;
   }
 
-  Future<void> _recoverRemote({String? errorMessage}) async {
-    final track = current;
-    if (_recovering ||
-        _opening ||
-        remoteResolver == null ||
-        track == null ||
-        !track.isRemote) {
+  void _throwPendingStreamError() {
+    final message = _pendingStreamError?.trim() ?? '';
+    _pendingStreamError = null;
+    if (message.isNotEmpty) throw StateError(message);
+  }
+
+  void _requestRecovery() {
+    if (_disposed || current == null) return;
+    playing = false;
+    if (_recovering) {
+      _recoveryPending = true;
       return;
     }
-    if (_recoverAttempts >= 2) {
-      error = errorMessage ?? Error();
-      playing = false;
-      _notify();
-      return;
-    }
+    error = null;
+    _notify();
+    unawaited(_runRecovery());
+  }
+
+  Future<void> _runRecovery() async {
+    if (_recovering || _disposed) return;
     _recovering = true;
-    _recoverAttempts++;
-    final resumeAt = position;
-    final shouldPlay = playing || error != null;
     try {
-      await _openCurrent(
-        autoPlay: shouldPlay,
-        seekTo: resumeAt > const Duration(seconds: 2) ? resumeAt : null,
-        refreshRemote: true,
-      );
-    } catch (exception) {
-      error = exception;
-      playing = false;
+      await _recoverOrSkip();
     } finally {
       _recovering = false;
-      _notify();
+      if (_recoveryPending && !_disposed) {
+        _recoveryPending = false;
+        unawaited(_runRecovery());
+      } else {
+        _notify();
+      }
     }
+  }
+
+  /// Recovers the current track in place: refresh a remote stream URL, then
+  /// switch to another provider, then skip forward. This keeps playback moving
+  /// instead of stopping on a single unplayable track.
+  Future<void> _recoverOrSkip() async {
+    final failedIndices = <int>{};
+    var sameSourceTried = false;
+    var alternateTried = false;
+    while (!_disposed && queue.isNotEmpty) {
+      final track = current;
+      final currentIndex = index;
+      if (track == null || currentIndex < 0) return;
+      final resumeAt = position > const Duration(seconds: 2) ? position : null;
+      if (!sameSourceTried && track.isRemote && remoteResolver != null) {
+        sameSourceTried = true;
+        resolvedQuality = '';
+        resolvedFormat = '';
+        final opened = await _openCurrent(
+          autoPlay: true,
+          seekTo: resumeAt,
+          refreshRemote: true,
+          recordPlay: false,
+          allowRecovery: false,
+          exposeError: false,
+        );
+        if (opened) {
+          await _saveSnapshot();
+          return;
+        }
+      }
+      if (!alternateTried && track.isRemote && sourceSwitchResolver != null) {
+        alternateTried = true;
+        LocalTrack? replacement;
+        try {
+          replacement = await sourceSwitchResolver!(
+            track,
+            excludedSources: {track.remoteSource},
+          );
+        } catch (_) {
+          replacement = null;
+        }
+        if (!_disposed && replacement != null && index == currentIndex) {
+          final updated = List<LocalTrack>.from(queue);
+          updated[currentIndex] = replacement;
+          queue = List.unmodifiable(updated);
+          _queueMeta = _queueMeta?.copyWith(
+            tracks: queue,
+            trackCount: queue.length,
+            loaded: true,
+          );
+          resolvedQuality = '';
+          resolvedFormat = '';
+          _notify();
+          final opened = await _openCurrent(
+            autoPlay: true,
+            seekTo: resumeAt,
+            refreshRemote: true,
+            recordPlay: false,
+            allowRecovery: false,
+            exposeError: false,
+          );
+          if (opened) {
+            await _saveSnapshot();
+            return;
+          }
+          if (!_disposed && index == currentIndex) {
+            final restored = List<LocalTrack>.from(queue);
+            restored[currentIndex] = track;
+            queue = List.unmodifiable(restored);
+            _queueMeta = _queueMeta?.copyWith(
+              tracks: queue,
+              trackCount: queue.length,
+            );
+          }
+        }
+      }
+      failedIndices.add(currentIndex);
+      final nextIndex = _nextRecoveryIndex(failedIndices);
+      if (nextIndex == null) {
+        await _player.pause();
+        playing = false;
+        _hasMedia = false;
+        position = Duration.zero;
+        error = '暂时没有可播放的曲目，请稍后重试。';
+        _notify();
+        await _saveSnapshot();
+        return;
+      }
+      index = nextIndex;
+      sameSourceTried = false;
+      alternateTried = false;
+      position = Duration.zero;
+      error = null;
+      resolvedQuality = '';
+      resolvedFormat = '';
+      _notify();
+      final opened = await _openCurrent(
+        autoPlay: true,
+        recordPlay: true,
+        allowRecovery: false,
+        exposeError: false,
+      );
+      if (opened) {
+        await _saveSnapshot();
+        return;
+      }
+    }
+  }
+
+  int? _nextRecoveryIndex(Set<int> failed) {
+    if (queue.isEmpty || queue.length == 1) return null;
+    final count = queue.length;
+    if (shuffle) {
+      for (var attempt = 0; attempt < count * 2; attempt++) {
+        final candidate = _random.nextInt(count);
+        if (!failed.contains(candidate)) return candidate;
+      }
+      for (var index = 0; index < count; index++) {
+        if (!failed.contains(index)) return index;
+      }
+      return null;
+    }
+    var candidate = index + 1;
+    if (candidate >= count) {
+      if (repeat == PlaybackRepeat.off) return null;
+      candidate = 0;
+    }
+    for (var step = 0; step < count; step++) {
+      if (!failed.contains(candidate)) return candidate;
+      candidate++;
+      if (candidate >= count) {
+        if (repeat == PlaybackRepeat.off) return null;
+        candidate = 0;
+      }
+    }
+    return null;
   }
 
   /// Explicit retry/re-resolution entry point for expired remote URLs.
   Future<void> retry() async {
-    final track = current;
-    if (track == null) return;
-    if (!track.isRemote) {
-      await _openCurrent(seekTo: position);
+    if (current == null) return;
+    if (_recovering) {
+      _recoveryPending = true;
       return;
     }
-    _recoverAttempts = 0;
-    await _recoverRemote();
+    error = null;
+    _notify();
+    await _runRecovery();
   }
 
   Future<void> _handleCompleted() async {
@@ -468,6 +656,8 @@ class PlayerController extends ChangeNotifier {
       return;
     }
     index = nextIndex;
+    position = Duration.zero;
+    error = null;
     _notify();
     await _openCurrent();
     await _saveSnapshot();
@@ -495,8 +685,7 @@ class PlayerController extends ChangeNotifier {
     if (current == null) return;
     if (!_hasMedia || error != null) {
       if (current!.isRemote && remoteResolver != null) {
-        _recoverAttempts = 0;
-        await _recoverRemote();
+        _requestRecovery();
       } else {
         await _openCurrent();
       }
@@ -541,6 +730,8 @@ class PlayerController extends ChangeNotifier {
     final nextIndex = _nextIndex(automatic: false);
     if (nextIndex < 0) return;
     index = nextIndex;
+    position = Duration.zero;
+    error = null;
     _notify();
     await _openCurrent();
     await _saveSnapshot();
@@ -553,6 +744,8 @@ class PlayerController extends ChangeNotifier {
       return;
     }
     index = (index - 1 + queue.length) % queue.length;
+    position = Duration.zero;
+    error = null;
     _notify();
     await _openCurrent();
     await _saveSnapshot();
@@ -581,6 +774,8 @@ class PlayerController extends ChangeNotifier {
   Future<void> jumpTo(int queueIndex) async {
     if (queueIndex < 0 || queueIndex >= queue.length) return;
     index = queueIndex;
+    position = Duration.zero;
+    error = null;
     _notify();
     await _openCurrent();
     await _saveSnapshot();

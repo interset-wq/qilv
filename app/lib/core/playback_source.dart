@@ -2,6 +2,24 @@ import 'dart:convert';
 
 import 'models.dart';
 
+/// Converts a remote provider result into a lazily-resolved queue track.
+LocalTrack remotePlaybackTrack(RemoteTrack track, {String quality = 'auto'}) =>
+    LocalTrack(
+      path: '',
+      title: track.name,
+      artist: track.artist,
+      album: track.album,
+      format: track.ext,
+      size: 0,
+      duration: track.duration,
+      favorite: false,
+      cover: track.cover,
+      remoteSource: track.source,
+      remoteId: track.id,
+      remoteQuality: quality,
+      remotePayload: track.toJson(),
+    );
+
 /// Returns the display key used to resolve a track's source logo: `local`
 /// for files on disk and the provider id for remote tracks.
 String trackSourceKey(LocalTrack track) =>

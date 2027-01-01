@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api_client.dart';
 import 'models.dart';
+import 'playback_source.dart';
 
 /// Summary returned when a remote collection is imported into a local playlist.
 class RemotePlaylistImportResult {
@@ -287,6 +288,50 @@ class OnlineController extends ChangeNotifier {
       throw ApiException(groupError);
     }
     return tracks;
+  }
+
+  /// Finds a playable match for [track] on another enabled provider. Sources
+  /// in [excludedSources] are skipped, as are preview-only or non-streaming
+  /// providers. Returns null when no confident match is available.
+  Future<LocalTrack?> findAlternateSource(
+    LocalTrack track, {
+    Set<String> excludedSources = const {},
+    int maxSources = 4,
+  }) async {
+    if (!track.isRemote || !online.enabled) return null;
+    final query = [
+      track.title,
+      track.artist,
+    ].where((part) => part.trim().isNotEmpty).join(' ').trim();
+    if (query.isEmpty) return null;
+    final candidates = [
+      for (final source in sources)
+        if (source.id != track.remoteSource &&
+            !excludedSources.contains(source.id) &&
+            source.supportsSearchKind(SearchKind.song) &&
+            source.capabilities?.stream == true &&
+            source.capabilities?.previewOnly != true)
+          source,
+    ];
+    if (candidates.isEmpty) return null;
+    final limit = maxSources.clamp(1, candidates.length);
+    for (var index = 0; index < limit; index++) {
+      final source = candidates[index];
+      try {
+        final results = await searchTracksOnSource(source.id, query);
+        final match = bestSourceMatch(
+          results,
+          title: track.title,
+          artist: track.artist,
+          duration: track.duration,
+          sourceId: source.id,
+        );
+        if (match != null) return remotePlaybackTrack(match);
+      } catch (_) {
+        // Try the next provider when one search fails.
+      }
+    }
+    return null;
   }
 
   Future<StreamInfo> resolveStream(RemoteTrack track, String quality) =>

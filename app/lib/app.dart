@@ -67,6 +67,11 @@ class QilvApp extends StatelessWidget {
                   format: stream.format,
                 );
               },
+              sourceSwitchResolver: (track, {required excludedSources}) =>
+                  online.findAlternateSource(
+                    track,
+                    excludedSources: excludedSources,
+                  ),
             )..initialize();
           },
         ),
