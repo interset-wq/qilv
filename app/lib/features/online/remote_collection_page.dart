@@ -12,11 +12,13 @@ import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
 import '../discover/discover_widgets.dart';
 import '../shared/cover_art.dart';
+import '../shared/expandable_description.dart';
 import '../shared/playlist_locate.dart';
 import '../shared/source_logo.dart';
 import '../shared/state_views.dart';
 import '../shell/player_bar.dart';
 import 'online_common.dart';
+import 'remote_collection_actions.dart';
 
 /// Opens a full-screen playlist detail page for local or remote collections.
 Future<void> openMusicPlaylistPage(
@@ -202,15 +204,13 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
         : (playlist.id.isNotEmpty ? playlist.id : title);
     final coverUrl = playlist.coverUrl;
     final coverSource = sourceId;
-    final count = playlist.trackCount > 0 ? playlist.trackCount : _songs.length;
     final playCount = playlist.playCount;
     final updateFrequency = playlist.updateFrequency.trim();
     final duration = _durationLabel(_songs);
     final tags = <String>[
       if (ranking && updateFrequency.isNotEmpty) updateFrequency,
-      if (count > 0) '$count 首',
       if (duration.isNotEmpty) duration,
-      if (playCount > 0) '播放 $playCount',
+      if (playCount > 0) '播放 ${formatCompactCount(playCount)}',
     ];
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final artSize = wide ? 154.0 : 128.0;
@@ -391,10 +391,8 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                     ],
                                     if (description.isNotEmpty) ...[
                                       const SizedBox(height: 13),
-                                      Text(
-                                        description,
-                                        maxLines: 3,
-                                        overflow: TextOverflow.ellipsis,
+                                      ExpandableDescription(
+                                        text: description,
                                         style: TextStyle(
                                           color: Colors.white.withValues(
                                             alpha: .68,
@@ -806,29 +804,17 @@ class _HeaderActions extends StatelessWidget {
           ),
           const SizedBox(width: 10),
         ],
-        if (caps.canEnqueue)
+        if (caps.canEnqueue || caps.canImport || caps.canDownload)
           _HeaderAction(
-            icon: Icons.queue_music_rounded,
-            label: '入队',
-            onTap: enabled ? () => enqueueRemoteTracks(context, songs) : null,
-          ),
-        if (caps.canImport)
-          _HeaderAction(
-            icon: Icons.playlist_add_rounded,
-            label: '导入',
+            icon: Icons.playlist_add_check_rounded,
+            label: '批量操作',
             onTap: enabled
-                ? () => importRemoteCollection(
+                ? () => showRemoteCollectionBatchActions(
                     context,
-                    name: playlist.title,
-                    tracks: songs,
+                    playlist: playlist,
+                    songs: songs,
                   )
                 : null,
-          ),
-        if (caps.canDownload)
-          _HeaderAction(
-            icon: Icons.download_rounded,
-            label: '下载',
-            onTap: enabled ? () => downloadRemoteTracks(context, songs) : null,
           ),
       ],
     );
@@ -849,37 +835,50 @@ class _HeaderAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 47,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Material(
-            color: Colors.white.withValues(alpha: .16),
-            shape: const CircleBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: SizedBox.square(
-                dimension: 44,
-                child: Icon(
-                  icon,
-                  size: 21,
-                  color: Colors.white.withValues(
-                    alpha: onTap == null ? .34 : .94,
+      width: 54,
+      child: Tooltip(
+        message: label,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .16),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 21,
+                      color: Colors.white.withValues(
+                        alpha: onTap == null ? .34 : .94,
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: Colors.white.withValues(
+                        alpha: onTap == null ? .38 : .76,
+                      ),
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: onTap == null ? .38 : .76),
-              fontSize: 10.5,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

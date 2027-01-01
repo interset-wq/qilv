@@ -5,6 +5,7 @@ import 'package:qilv/core/api_client.dart';
 import 'package:qilv/core/models.dart';
 import 'package:qilv/core/music_playlist.dart';
 import 'package:qilv/core/online_controller.dart';
+import 'package:qilv/features/online/remote_collection_actions.dart';
 import 'package:qilv/features/online/remote_collection_page.dart';
 import 'package:qilv/theme/app_theme.dart';
 
@@ -30,7 +31,7 @@ void main() {
                 source: 'netease',
                 creator: '栖岸',
                 trackCount: 2,
-                playCount: 1200,
+                playCount: 123456,
                 description: '用于验证全屏歌单详情页。',
               ),
             ),
@@ -60,14 +61,85 @@ void main() {
     expect(find.text('歌单'), findsOneWidget);
     expect(find.text('测试歌单'), findsOneWidget);
     expect(find.text('栖岸'), findsOneWidget);
-    expect(find.text('2 首'), findsNWidgets(2));
+    expect(find.text('2 首'), findsOneWidget);
+    expect(find.text('播放 12.3万'), findsOneWidget);
     expect(find.text('播放全部'), findsOneWidget);
-    expect(find.text('入队'), findsOneWidget);
-    expect(find.text('导入'), findsOneWidget);
-    expect(find.text('下载'), findsOneWidget);
+    expect(find.text('批量操作'), findsOneWidget);
+    expect(find.text('入队'), findsNothing);
     expect(find.text('第一首歌'), findsOneWidget);
     expect(find.text('第二首歌'), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
+
+    await tester.tap(find.text('批量操作'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('加入播放队列'), findsOneWidget);
+    expect(find.text('导入为本地歌单'), findsOneWidget);
+    expect(find.text('下载全部'), findsOneWidget);
+  });
+
+  testWidgets('long playlist description can expand and collapse', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const longDescription =
+        '这是一段比较长的歌单简介，用来验证默认折叠为三行后可以展开查看全部内容，'
+        '并且再次点击可以收起，确保歌单说明不会被截断而无法阅读。'
+        '这里继续补充更多文字，让它一定超过三行的显示范围，方便测试展开与收起按钮。';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: ChangeNotifierProvider<OnlineController>.value(
+          value: OnlineController(
+            ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+          ),
+          child: RemoteCollectionPage(
+            playlist: MusicPlaylist.fromRemotePlaylist(
+              const RemotePlaylist(
+                id: 'p2',
+                name: '长简介歌单',
+                source: 'netease',
+                description: longDescription,
+              ),
+            ),
+            initialTracks: const [
+              RemoteTrack(
+                id: 't1',
+                name: '歌曲',
+                artist: '歌手',
+                album: '专辑',
+                source: 'netease',
+                duration: 180,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('展开全文'), findsOneWidget);
+    await tester.tap(find.text('展开全文'));
+    await tester.pump();
+    expect(find.text('收起'), findsOneWidget);
+    final text = tester.widget<Text>(
+      find.byWidgetPredicate(
+        (widget) => widget is Text && widget.data == longDescription,
+      ),
+    );
+    expect(text.maxLines, isNull);
+    await tester.tap(find.text('收起'));
+    await tester.pump();
+    expect(find.text('展开全文'), findsOneWidget);
+  });
+
+  test('play counts use compact readable units', () {
+    expect(formatCompactCount(0), '0');
+    expect(formatCompactCount(999), '999');
+    expect(formatCompactCount(1200), '1200');
+    expect(formatCompactCount(10000), '1万');
+    expect(formatCompactCount(123456), '12.3万');
+    expect(formatCompactCount(100000000), '1亿');
   });
 
   testWidgets('ranking opens in the shared full-screen collection detail', (
