@@ -68,6 +68,7 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
+    - assets/brand/qilv-icon.png
     - assets/brand/qilv-mark.svg
     - assets/brand/qilv-mark-transparent.svg
     - assets/icons/sources/

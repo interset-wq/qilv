@@ -4,6 +4,7 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Enhanced Android media notification integration: replaced the generic status icon with the QILV logo vector, added notification accent color, album metadata, downscaled artwork, and authenticated cover loading with the QILV app logo as the fallback notification artwork.
 - Removed the redundant 同步歌词 entry card from the bottom of the Discover recommendation feed on mobile and desktop; lyrics remain part of the now-playing experience.
 - Added navigation visibility settings: users can hide the 工具箱 and 栖律助手 tabs from mobile bottom navigation and desktop sidebar in Settings; visibility choices persist locally, hidden toolbox also hides its settings shortcut, and keyboard tab shortcuts follow the remaining tabs.
 - Fixed the playlist locate button and current-row highlight after automatic or manual source switching: remote track matching now prefers the exact provider id and falls back to recording title/artist/duration metadata when playback has moved to another source.

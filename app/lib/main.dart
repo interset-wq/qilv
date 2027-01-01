@@ -23,9 +23,12 @@ Future<void> main() async {
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'io.github.intersetwq.qilv.audio',
         androidNotificationChannelName: '栖律播放',
-        androidNotificationChannelDescription: '显示正在播放的曲目并提供播放控制',
+        androidNotificationChannelDescription: '显示正在播放的曲目与播放控制',
         androidNotificationIcon: 'drawable/ic_stat_qilv',
+        notificationColor: Color(0xFF42B8A7),
         androidStopForegroundOnPause: false,
+        artDownscaleWidth: 512,
+        artDownscaleHeight: 512,
       ),
     );
     final session = await AudioSession.instance;
@@ -69,6 +72,10 @@ class _QilvBootstrapAppState extends State<QilvBootstrapApp> {
     });
     try {
       final config = await bootstrapApp();
+      await widget.audioHandler?.configureArtwork(
+        baseUrl: config.baseUrl,
+        token: config.token,
+      );
       if (!mounted) return;
       setState(() {
         _config = config;
