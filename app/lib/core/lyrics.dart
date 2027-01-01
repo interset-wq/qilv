@@ -121,23 +121,45 @@ class ParsedLyrics {
 final _lrcTag = RegExp(r'\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]');
 final _krcQrcTag = RegExp(r'^\[(\d+),(\d+)\]');
 final _inlineWordTag = RegExp(r'<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>');
+final _inlineIndexTag = RegExp(r'<\d+,\d+(?:,\d+)?>');
 final _qrcWordTag = RegExp(r'\(\d+,\d+(?:,\d+)?\)');
 final _metadataTag = RegExp(r'^\[[a-zA-Z]+:.*\]$');
 
 ParsedLyrics parseLyrics(String raw) {
   final normalized = raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
   final result = <LyricLine>[];
+  final plainLines = <String>[];
 
   for (final rawLine in normalized.split('\n')) {
     final line = rawLine.trim();
-    if (line.isEmpty || _metadataTag.hasMatch(line)) continue;
+    if (line.isEmpty) continue;
+    if (_metadataTag.hasMatch(line)) continue;
+    plainLines.add(line);
 
-    final tags = _lrcTag.allMatches(line).toList();
-    if (tags.isNotEmpty) {
-      var text = line.substring(tags.last.end).trim();
-      text = text.replaceAll(_inlineWordTag, '').trim();
+    if (_lrcTag.hasMatch(line)) {
+      // Standard LRC puts one or more line timestamps at the start. Karaoke
+      // style LRC (common on QQ/Kugou) repeats a timestamp before each word or
+      // character inside the line; those inline timestamps belong to the same
+      // line and must not discard the lyric text.
+      final leading = <Match>[];
+      var cursor = 0;
+      while (cursor < line.length) {
+        while (cursor < line.length && line.codeUnitAt(cursor) <= 0x20) {
+          cursor++;
+        }
+        final match = _lrcTag.matchAsPrefix(line, cursor);
+        if (match == null) break;
+        leading.add(match);
+        cursor = match.end;
+      }
+      if (leading.isEmpty) continue;
+      final text = line
+          .replaceAll(_lrcTag, '')
+          .replaceAll(_inlineWordTag, '')
+          .replaceAll(_inlineIndexTag, '')
+          .trim();
       if (text.isEmpty) continue;
-      for (final tag in tags) {
+      for (final tag in leading) {
         final minutes = int.tryParse(tag.group(1) ?? '') ?? 0;
         final seconds = int.tryParse(tag.group(2) ?? '') ?? 0;
         final fractionRaw = tag.group(3) ?? '';
@@ -167,6 +189,7 @@ ParsedLyrics parseLyrics(String raw) {
       text = text
           .replaceAll(_qrcWordTag, '')
           .replaceAll(_inlineWordTag, '')
+          .replaceAll(_inlineIndexTag, '')
           .trim();
       if (text.isEmpty) continue;
       result.add(
@@ -187,5 +210,5 @@ ParsedLyrics parseLyrics(String raw) {
       grouped.add(line);
     }
   }
-  return ParsedLyrics(lines: grouped, plain: normalized.trim());
+  return ParsedLyrics(lines: grouped, plain: plainLines.join('\n').trim());
 }
