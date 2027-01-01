@@ -365,6 +365,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
             : Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: theme.colorScheme.surface,
         body: Stack(
           fit: StackFit.expand,

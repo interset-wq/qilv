@@ -236,6 +236,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
             : Brightness.dark,
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: theme.colorScheme.surface,
         body: Stack(
           fit: StackFit.expand,

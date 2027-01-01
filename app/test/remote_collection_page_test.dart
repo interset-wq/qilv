@@ -183,6 +183,13 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(TextField), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Scaffold && widget.resizeToAvoidBottomInset == false,
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byTooltip('搜索歌单曲目'));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
