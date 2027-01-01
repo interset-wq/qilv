@@ -55,13 +55,70 @@ class _NowPlayingMoreSheetState extends State<_NowPlayingMoreSheet> {
     if (started) Navigator.of(context).pop();
   }
 
+  Widget? _downloadTile(OnlineController online, LocalTrack track) {
+    final job = online.downloadForTrack(track);
+    final canDownload = canDownloadPlaybackTrack(online, track);
+    if (!canDownload && job == null) return null;
+    if (_downloading) {
+      return const ListTile(
+        leading: SizedBox.square(
+          dimension: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        title: Text('正在加入下载队列…'),
+        subtitle: Text('按当前音质保存到应用下载目录'),
+      );
+    }
+    if (job != null) {
+      if (job.isCompleted) {
+        return ListTile(
+          leading: const Icon(
+            Icons.download_done_rounded,
+            color: Color(0xFF7CD5C2),
+          ),
+          title: const Text('已下载'),
+          subtitle: Text(
+            job.quality.isEmpty ? '已保存到应用下载目录' : '已保存 · ${job.quality}',
+          ),
+        );
+      }
+      if (job.isActive) {
+        return ListTile(
+          leading: SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              value: job.total > 0 ? job.progress : null,
+            ),
+          ),
+          title: const Text('正在下载…'),
+          subtitle: Text(job.statusLabel),
+        );
+      }
+      if (job.isPaused) {
+        return const ListTile(
+          leading: Icon(Icons.pause_circle_outline_rounded),
+          title: Text('下载已暂停'),
+          subtitle: Text('可在工具箱中继续下载'),
+        );
+      }
+    }
+    final failed = job?.isFailed ?? false;
+    return ListTile(
+      leading: const Icon(Icons.download_rounded),
+      title: Text(failed ? '重新下载' : '下载歌曲'),
+      subtitle: Text(failed ? '上次下载失败，点击重新尝试' : '按当前音质保存到应用下载目录'),
+      onTap: _download,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final track = widget.track;
     final online = context.watch<OnlineController>();
     final library = context.watch<LibraryController>();
-    final canDownload = canDownloadPlaybackTrack(online, track);
+    final downloadTile = _downloadTile(online, track);
     final isFavorite =
         !track.isRemote && library.favorites.any((t) => t.path == track.path);
     final artist = track.artist.trim();
@@ -121,18 +178,7 @@ class _NowPlayingMoreSheetState extends State<_NowPlayingMoreSheet> {
                 ),
               ),
               const Divider(height: 1),
-              if (canDownload)
-                ListTile(
-                  leading: _downloading
-                      ? const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.download_rounded),
-                  title: Text(_downloading ? '正在加入下载队列…' : '下载歌曲'),
-                  subtitle: const Text('按当前音质保存到应用下载目录'),
-                  onTap: _downloading ? null : _download,
-                ),
+              ?downloadTile,
               if (!track.isRemote) ...[
                 ListTile(
                   leading: Icon(

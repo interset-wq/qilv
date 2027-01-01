@@ -436,10 +436,32 @@ class _NowPlayingActions extends StatelessWidget {
     } catch (_) {
       online = null;
     }
-    final isFavorite =
-        !track.isRemote && library.favorites.any((t) => t.path == track.path);
     final canDownload =
         online != null && canDownloadPlaybackTrack(online, track);
+    final downloadJob = online?.downloadForTrack(track);
+    final showDownload = canDownload || downloadJob != null;
+    final downloadCompleted = downloadJob?.isCompleted ?? false;
+    final downloadActive = downloadJob?.isActive ?? false;
+    final downloadPaused = downloadJob?.isPaused ?? false;
+    final downloadFailed = downloadJob?.isFailed ?? false;
+    final downloadLabel = downloadCompleted
+        ? '已下载'
+        : downloadActive
+        ? '下载中'
+        : downloadPaused
+        ? '已暂停'
+        : downloadFailed
+        ? '重试'
+        : '下载';
+    final downloadIcon = downloadCompleted
+        ? Icons.download_done_rounded
+        : downloadActive
+        ? Icons.downloading_rounded
+        : downloadPaused
+        ? Icons.pause_circle_outline_rounded
+        : Icons.download_rounded;
+    final isFavorite =
+        !track.isRemote && library.favorites.any((t) => t.path == track.path);
     return Wrap(
       alignment: WrapAlignment.spaceEvenly,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -462,11 +484,13 @@ class _NowPlayingActions extends StatelessWidget {
             label: '歌单',
             onPressed: () => addTrackToPlaylist(context, track),
           ),
-        if (canDownload)
+        if (showDownload)
           _SheetAction(
-            icon: Icons.download_rounded,
-            label: '下载',
-            onPressed: () => downloadPlaybackTrack(context, track),
+            icon: downloadIcon,
+            label: downloadLabel,
+            active: downloadCompleted || downloadActive,
+            onPressed: () =>
+                handlePlaybackDownload(context, track, downloadJob),
           ),
         _SheetAction(
           icon: showLyrics ? Icons.album_outlined : Icons.lyrics_outlined,

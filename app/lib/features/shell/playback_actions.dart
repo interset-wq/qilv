@@ -12,6 +12,37 @@ bool canDownloadPlaybackTrack(OnlineController online, LocalTrack track) {
   return capability?.download == true;
 }
 
+/// Handles the playback download action using the existing job state so a
+/// completed or active download is not silently started again.
+Future<void> handlePlaybackDownload(
+  BuildContext context,
+  LocalTrack track,
+  DownloadJob? job,
+) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  void showMessage(String message) {
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  if (job != null) {
+    if (job.isCompleted) {
+      showMessage('已下载完成，可在工具箱中播放或导出。');
+      return;
+    }
+    if (job.isActive) {
+      showMessage('正在下载：${job.statusLabel}');
+      return;
+    }
+    if (job.isPaused) {
+      showMessage('下载已暂停，可在工具箱中继续下载。');
+      return;
+    }
+  }
+  await downloadPlaybackTrack(context, track);
+}
+
 /// Queues the current remote track for download at its selected quality.
 /// Shows user-facing feedback and returns whether a download job was created
 /// or deduplicated successfully.

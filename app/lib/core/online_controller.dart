@@ -485,6 +485,23 @@ class OnlineController extends ChangeNotifier {
     cookie: cookieFor(track.source),
   );
 
+  /// Returns the newest download job matching the remote track's source and
+  /// provider song id. A matching quality is preferred when available.
+  DownloadJob? downloadForTrack(LocalTrack track) {
+    if (!track.isRemote) return null;
+    final source = track.remoteSource.trim();
+    final songId = track.remoteId.trim();
+    if (source.isEmpty || songId.isEmpty) return null;
+    final quality = track.remoteQuality.trim();
+    DownloadJob? fallback;
+    for (final job in downloads) {
+      if (job.source != source || job.songId != songId) continue;
+      if (quality.isNotEmpty && job.quality == quality) return job;
+      fallback ??= job;
+    }
+    return fallback;
+  }
+
   Future<DownloadJob> startDownload(RemoteTrack track, String quality) async {
     final job = await _api.createDownload(
       source: track.source,

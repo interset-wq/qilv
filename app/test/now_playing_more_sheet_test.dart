@@ -147,6 +147,67 @@ void main() {
     },
   );
 
+  testWidgets('remote track more sheet shows completed download state', (
+    tester,
+  ) async {
+    final api = _MoreApi();
+    final online = OnlineController(api)
+      ..sources = [
+        MusicSource(
+          id: 'mock',
+          name: 'Mock',
+          search: true,
+          capabilities: _capability(),
+        ),
+      ]
+      ..online = const OnlineState(enabled: true, acceptedAt: '', notice: '')
+      ..downloads = [
+        DownloadJob.fromJson({
+          'id': 'job-1',
+          'source': 'mock',
+          'songId': 'song-1',
+          'name': '测试在线歌曲',
+          'artist': '测试歌手',
+          'album': '测试专辑',
+          'quality': 'high',
+          'format': 'mp3',
+          'status': 'completed',
+          'bytes': 4096,
+          'total': 4096,
+          'filePath': '/downloads/song.mp3',
+        }),
+      ];
+    final library = LibraryController(api);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: api),
+          ChangeNotifierProvider<LibraryController>.value(value: library),
+          ChangeNotifierProvider<OnlineController>.value(value: online),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: FilledButton(
+                  onPressed: () =>
+                      showNowPlayingMoreSheet(context, _remoteTrack),
+                  child: const Text('打开已下载'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开已下载'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('已下载'), findsOneWidget);
+    expect(find.byIcon(Icons.download_done_rounded), findsOneWidget);
+    expect(find.text('下载歌曲'), findsNothing);
+  });
+
   testWidgets('local track more sheet offers cover and metadata calibration', (
     tester,
   ) async {
