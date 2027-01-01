@@ -122,8 +122,11 @@ class _DiscoverPageState extends State<DiscoverPage> {
     for (final source in sources) source.id,
   ];
 
-  Future<void> _loadBrowse() async {
-    await Future.wait([_loadHotSongs(), _loadRecommended()]);
+  Future<void> _loadBrowse({bool refresh = false}) async {
+    await Future.wait([
+      _loadHotSongs(refresh: refresh),
+      _loadRecommended(refresh: refresh),
+    ]);
   }
 
   void _submitSearch() {
@@ -139,7 +142,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     ).push(MaterialPageRoute<void>(builder: (_) => const DiscoverSearchPage()));
   }
 
-  Future<void> _loadHotSongs() async {
+  Future<void> _loadHotSongs({bool refresh = false}) async {
     if (_loadingHot) return;
     final discovery = context.read<DiscoveryController>();
     final online = context.read<OnlineController>();
@@ -167,15 +170,20 @@ class _DiscoverPageState extends State<DiscoverPage> {
       _hotGeneralError = null;
       _hotFilter = _effectiveFilter(_hotFilter, sources);
     });
-    await Future.wait(sources.map((source) => _fetchHotSource(source, online)));
+    await Future.wait(
+      sources.map(
+        (source) => _fetchHotSource(source, online, refresh: refresh),
+      ),
+    );
     if (!mounted) return;
     setState(() => _loadingHot = false);
   }
 
   Future<void> _fetchHotSource(
     MusicSource source,
-    OnlineController online,
-  ) async {
+    OnlineController online, {
+    bool refresh = false,
+  }) async {
     String? error;
     List<RemoteTrack> songs = const [];
     try {
@@ -184,6 +192,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
             source.id,
             cookie: online.cookieFor(source.id),
             limit: 10,
+            refresh: refresh,
           )
           .timeout(const Duration(seconds: 12));
     } on TimeoutException {
@@ -204,7 +213,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     });
   }
 
-  Future<void> _loadRecommended() async {
+  Future<void> _loadRecommended({bool refresh = false}) async {
     if (_loadingRecommended) return;
     final discovery = context.read<DiscoveryController>();
     final online = context.read<OnlineController>();
@@ -233,7 +242,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
       _recommendedFilter = _effectiveFilter(_recommendedFilter, sources);
     });
     await Future.wait(
-      sources.map((source) => _fetchRecommendedSource(source, online)),
+      sources.map(
+        (source) => _fetchRecommendedSource(source, online, refresh: refresh),
+      ),
     );
     if (!mounted) return;
     setState(() => _loadingRecommended = false);
@@ -241,8 +252,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   Future<void> _fetchRecommendedSource(
     MusicSource source,
-    OnlineController online,
-  ) async {
+    OnlineController online, {
+    bool refresh = false,
+  }) async {
     String? error;
     List<RemotePlaylist> items = const [];
     try {
@@ -251,6 +263,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
             source.id,
             limit: 12,
             cookie: online.cookieFor(source.id),
+            refresh: refresh,
           )
           .timeout(const Duration(seconds: 12));
     } on TimeoutException {
@@ -436,9 +449,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
         hotError: hotError,
         hotSourceNames: sourceNames,
         onSelectHotSource: (id) => setState(() => _hotFilter = id),
-        onRefresh: _loadBrowse,
-        onRefreshHot: _loadHotSongs,
-        onRefreshRecommended: _loadRecommended,
+        onRefresh: () => _loadBrowse(refresh: true),
+        onRefreshHot: () => _loadHotSongs(refresh: true),
+        onRefreshRecommended: () => _loadRecommended(refresh: true),
         onOpenPlaylist: (playlist) => openRemotePlaylist(context, playlist),
       );
     }
@@ -454,7 +467,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
               children: [
                 IconButton(
                   tooltip: '刷新推荐歌单',
-                  onPressed: _loadingRecommended ? null : _loadRecommended,
+                  onPressed: _loadingRecommended
+                      ? null
+                      : () => _loadRecommended(refresh: true),
                   visualDensity: VisualDensity.compact,
                   icon: _loadingRecommended
                       ? const SizedBox.square(
@@ -493,7 +508,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           trailing: IconButton(
             tooltip: '刷新热歌',
             onPressed: online.online.enabled && !_loadingHot
-                ? _loadHotSongs
+                ? () => _loadHotSongs(refresh: true)
                 : null,
             visualDensity: VisualDensity.compact,
             icon: _loadingHot
@@ -564,7 +579,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
               ),
             ),
             TextButton(
-              onPressed: _loadingRecommended ? null : _loadRecommended,
+              onPressed: _loadingRecommended
+                  ? null
+                  : () => _loadRecommended(refresh: true),
               child: const Text('重试'),
             ),
           ],
@@ -634,7 +651,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
                     ),
                   ),
                   TextButton(
-                    onPressed: _loadingHot ? null : _loadHotSongs,
+                    onPressed: _loadingHot
+                        ? null
+                        : () => _loadHotSongs(refresh: true),
                     child: const Text('重试'),
                   ),
                 ],

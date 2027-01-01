@@ -95,7 +95,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool refresh = false}) async {
     final playlist = widget.playlist;
     final ref = playlist.sourceRef;
     final collectionId = ref.collectionId.trim();
@@ -122,17 +122,20 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
               sourceId,
               collectionId,
               cookie: cookie,
+              refresh: refresh,
             )
           : playlist.kind == PlaylistKind.album || ref.album
           ? await online.api.sourceAlbumSongs(
               sourceId,
               collectionId,
               cookie: cookie,
+              refresh: refresh,
             )
           : await online.api.sourcePlaylistSongs(
               sourceId,
               collectionId,
               cookie: cookie,
+              refresh: refresh,
             );
       if (!mounted) return;
       setState(() {
@@ -156,7 +159,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
 
   Future<void> _refresh() async {
     if (!widget.playlist.sourceRef.hasCollection) return;
-    await _load();
+    await _load(refresh: true);
   }
 
   @override

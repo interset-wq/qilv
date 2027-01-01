@@ -4,8 +4,11 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'api_response_cache.dart';
 import 'models.dart';
 import 'play_history.dart';
+
+part 'api_assistant.dart';
 
 class ApiException implements Exception {
   const ApiException(this.message, {this.status = 0, this.code = ''});
@@ -42,6 +45,12 @@ class ApiClient {
   final String baseUrl;
   final String token;
   final http.Client _client;
+  final ApiResponseCache _cache = ApiResponseCache();
+
+  static const _discoveryTtl = Duration(minutes: 5);
+  static const _collectionTtl = Duration(minutes: 10);
+  static const _categoryTtl = Duration(minutes: 30);
+  static const _searchTtl = Duration(minutes: 2);
 
   Future<void> health() async {
     await _request('GET', '/api/v1/health');
@@ -314,12 +323,14 @@ class ApiClient {
   Future<List<RemoteTopList>> sourceTopLists(
     String source, {
     String cookie = '',
+    bool refresh = false,
   }) async {
-    final data = await _request(
-      'POST',
+    final data = await _cachedPost(
       '/api/v1/sources/toplists',
-      body: {'source': source, if (cookie.trim().isNotEmpty) 'cookie': cookie},
+      {'source': source, if (cookie.trim().isNotEmpty) 'cookie': cookie},
+      ttl: _collectionTtl,
       timeout: const Duration(seconds: 35),
+      refresh: refresh,
     );
     final raw = data['items'];
     if (raw is! List) return const [];
@@ -333,16 +344,18 @@ class ApiClient {
     String source, {
     String cookie = '',
     int limit = 20,
+    bool refresh = false,
   }) async {
-    final data = await _request(
-      'POST',
+    final data = await _cachedPost(
       '/api/v1/sources/hot-songs',
-      body: {
+      {
         'source': source,
         'limit': limit,
         if (cookie.trim().isNotEmpty) 'cookie': cookie,
       },
+      ttl: _discoveryTtl,
       timeout: const Duration(seconds: 40),
+      refresh: refresh,
     );
     final raw = data['songs'];
     if (raw is! List) return const [];
@@ -361,16 +374,18 @@ class ApiClient {
     String source,
     String id, {
     String cookie = '',
+    bool refresh = false,
   }) async {
-    final data = await _request(
-      'POST',
+    final data = await _cachedPost(
       '/api/v1/sources/toplist-songs',
-      body: {
+      {
         'source': source,
         'id': id,
         if (cookie.trim().isNotEmpty) 'cookie': cookie,
       },
+      ttl: _collectionTtl,
       timeout: const Duration(seconds: 50),
+      refresh: refresh,
     );
     final raw = data['songs'];
     if (raw is! List) return const [];
@@ -389,16 +404,18 @@ class ApiClient {
     String source,
     String id, {
     String cookie = '',
+    bool refresh = false,
   }) async {
-    final data = await _request(
-      'POST',
+    final data = await _cachedPost(
       '/api/v1/sources/playlist-songs',
-      body: {
+      {
         'source': source,
         'id': id,
         if (cookie.trim().isNotEmpty) 'cookie': cookie,
       },
+      ttl: _collectionTtl,
       timeout: const Duration(seconds: 50),
+      refresh: refresh,
     );
     final raw = data['songs'];
     if (raw is! List) return const [];
@@ -417,16 +434,18 @@ class ApiClient {
     String source,
     String id, {
     String cookie = '',
+    bool refresh = false,
   }) async {
-    final data = await _request(
-      'POST',
+    final data = await _cachedPost(
       '/api/v1/sources/album-songs',
-      body: {
+      {
         'source': source,
         'id': id,
         if (cookie.trim().isNotEmpty) 'cookie': cookie,
       },
+      ttl: _collectionTtl,
       timeout: const Duration(seconds: 50),
+      refresh: refresh,
     );
     final raw = data['songs'];
     if (raw is! List) return const [];
@@ -489,12 +508,14 @@ class ApiClient {
   Future<List<PlaylistCategory>> sourcePlaylistCategories(
     String source, {
     String cookie = '',
+    bool refresh = false,
   }) async {
-    final data = await _request(
-      'POST',
+    final data = await _cachedPost(
       '/api/v1/sources/playlist-categories',
-      body: {'source': source, if (cookie.trim().isNotEmpty) 'cookie': cookie},
+      {'source': source, if (cookie.trim().isNotEmpty) 'cookie': cookie},
+      ttl: _categoryTtl,
       timeout: const Duration(seconds: 30),
+      refresh: refresh,
     );
     final raw = data['categories'];
     if (raw is! List) return const [];
@@ -512,18 +533,20 @@ class ApiClient {
     int page = 1,
     int limit = 30,
     String cookie = '',
+    bool refresh = false,
   }) async {
-    final data = await _request(
-      'POST',
+    final data = await _cachedPost(
       '/api/v1/sources/category-playlists',
-      body: {
+      {
         'source': source,
         'categoryId': categoryId,
         'page': page,
         'limit': limit,
         if (cookie.trim().isNotEmpty) 'cookie': cookie,
       },
+      ttl: _discoveryTtl,
       timeout: const Duration(seconds: 30),
+      refresh: refresh,
     );
     final raw = data['playlists'];
     if (raw is! List) return const [];
@@ -537,16 +560,18 @@ class ApiClient {
     String source, {
     int limit = 20,
     String cookie = '',
+    bool refresh = false,
   }) async {
-    final data = await _request(
-      'POST',
+    final data = await _cachedPost(
       '/api/v1/sources/recommended-playlists',
-      body: {
+      {
         'source': source,
         'limit': limit,
         if (cookie.trim().isNotEmpty) 'cookie': cookie,
       },
+      ttl: _collectionTtl,
       timeout: const Duration(seconds: 30),
+      refresh: refresh,
     );
     final raw = data['playlists'];
     if (raw is! List) return const [];
@@ -608,17 +633,19 @@ class ApiClient {
     int page = 1,
     int limit = 30,
     String cookie = '',
+    bool refresh = false,
   }) async {
-    final data = await _request(
-      'POST',
+    final data = await _cachedPost(
       '/api/v1/sources/user-playlists',
-      body: {
+      {
         'source': source,
         'page': page,
         'limit': limit,
         if (cookie.trim().isNotEmpty) 'cookie': cookie,
       },
+      ttl: _discoveryTtl,
       timeout: const Duration(seconds: 40),
+      refresh: refresh,
     );
     final raw = data['playlists'];
     if (raw is! List) return const [];
@@ -698,14 +725,14 @@ class ApiClient {
     String query,
     List<String> sourceIds, {
     Map<String, String> credentials = const {},
-  }) async => _request(
-    'POST',
+  }) => _cachedPost(
     '/api/v1/search',
-    body: {
+    {
       'query': query,
       'sources': sourceIds,
       if (credentials.isNotEmpty) 'credentials': credentials,
     },
+    ttl: _searchTtl,
     timeout: const Duration(seconds: 25),
   );
 
@@ -714,174 +741,37 @@ class ApiClient {
     String query,
     List<String> sourceIds, {
     Map<String, String> credentials = const {},
-  }) async {
+  }) {
     final segment = kind.endpointSegment;
     if (segment.isEmpty) {
       throw ArgumentError.value(kind, 'kind', 'Only album and playlist search');
     }
-    return _request(
-      'POST',
+    return _cachedPost(
       '/api/v1/search/$segment',
-      body: {
+      {
         'query': query,
         'sources': sourceIds,
         if (credentials.isNotEmpty) 'credentials': credentials,
       },
+      ttl: _searchTtl,
       timeout: const Duration(seconds: 25),
     );
   }
 
-  Future<String> testAssistant({
-    required String baseUrl,
-    required String model,
-    required String apiKey,
-  }) async {
-    final data = await _request(
-      'POST',
-      '/api/v1/assistant/test',
-      body: {
-        'config': {'baseUrl': baseUrl, 'model': model, 'apiKey': apiKey},
-      },
-      timeout: const Duration(seconds: 50),
+  Future<Map<String, dynamic>> _cachedPost(
+    String path,
+    Map<String, dynamic> body, {
+    required Duration ttl,
+    required Duration timeout,
+    bool refresh = false,
+  }) {
+    final key = '$path:${jsonEncode(body)}';
+    return _cache.fetch(
+      key,
+      ttl,
+      () => _request('POST', path, body: body, timeout: timeout),
+      refresh: refresh,
     );
-    return '${data['answer'] ?? ''}';
-  }
-
-  Future<String> chat({
-    required String baseUrl,
-    required String model,
-    required String apiKey,
-    required List<AssistantMessage> messages,
-    bool includeLibrary = false,
-  }) async {
-    final data = await _request(
-      'POST',
-      '/api/v1/assistant/chat',
-      body: {
-        'config': {
-          'baseUrl': baseUrl,
-          'model': model,
-          'apiKey': apiKey,
-          'includeLibrary': includeLibrary,
-        },
-        'messages': messages.map((message) => message.toJson()).toList(),
-      },
-      timeout: const Duration(seconds: 70),
-    );
-    return '${data['answer'] ?? ''}';
-  }
-
-  /// Executes or cancels a pending assistant write-tool confirmation.
-  Future<AssistantConfirmOutcome> confirmAssistant({
-    required String id,
-    required bool approved,
-  }) async {
-    final data = await _request(
-      'POST',
-      '/api/v1/assistant/confirm',
-      body: {'id': id, 'approved': approved},
-      timeout: const Duration(seconds: 50),
-    );
-    return AssistantConfirmOutcome.fromJson(data);
-  }
-
-  Future<List<Map<String, dynamic>>> assistantAudit() async {
-    final data = await _request('GET', '/api/v1/assistant/audit');
-    return _list(
-      data,
-      'entries',
-    ).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-  }
-
-  Future<void> clearAssistantAudit() =>
-      _request('POST', '/api/v1/assistant/audit/clear');
-
-  /// Streams typed assistant events (deltas, tool statuses, confirmations).
-  Stream<AssistantEvent> chatStream({
-    required String baseUrl,
-    required String model,
-    required String apiKey,
-    required List<AssistantMessage> messages,
-    bool includeLibrary = false,
-    Map<String, bool> tools = const {},
-    bool enableWrites = false,
-  }) async* {
-    final client = http.Client();
-    try {
-      final request = http.Request(
-        'POST',
-        Uri.parse('$baseUrl/api/v1/assistant/chat/stream'),
-      );
-      request.headers.addAll({
-        'Accept': 'text/event-stream',
-        'Content-Type': 'application/json',
-        'X-Qilv-Token': token,
-      });
-      request.body = jsonEncode({
-        'config': {
-          'baseUrl': baseUrl,
-          'model': model,
-          'apiKey': apiKey,
-          'includeLibrary': includeLibrary,
-          'tools': tools,
-          'enableWrites': enableWrites,
-        },
-        'messages': messages.map((message) => message.toJson()).toList(),
-      });
-      final response = await client
-          .send(request)
-          .timeout(const Duration(seconds: 30));
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        final body = await response.stream.bytesToString();
-        String message = '请求失败 (${response.statusCode})';
-        String errorCode = '';
-        try {
-          final decoded = jsonDecode(body);
-          final error = decoded is Map ? decoded['error'] : null;
-          if (error is Map && error['message'] is String) {
-            message = error['message'] as String;
-          }
-          if (error is Map && error['code'] is String) {
-            errorCode = error['code'] as String;
-          }
-        } catch (_) {}
-        throw ApiException(
-          message,
-          status: response.statusCode,
-          code: errorCode,
-        );
-      }
-      final lines = response.stream
-          .transform(utf8.decoder)
-          .transform(const LineSplitter());
-      await for (final line in lines) {
-        if (!line.startsWith('data:')) continue;
-        final payload = line.substring(5).trim();
-        if (payload.isEmpty) continue;
-        final dynamic decoded;
-        try {
-          decoded = jsonDecode(payload);
-        } catch (_) {
-          continue;
-        }
-        if (decoded is! Map) continue;
-        final event = AssistantEvent.fromJson(
-          Map<String, dynamic>.from(decoded),
-        );
-        if (event.error.isNotEmpty) {
-          throw ApiException(event.error);
-        }
-        if (event.type == 'delta' && event.delta.isEmpty) continue;
-        if (event.type.isEmpty) continue;
-        yield event;
-      }
-    } on ApiException {
-      rethrow;
-    } catch (error) {
-      throw ApiException('无法连接栖律核心：$error');
-    } finally {
-      client.close();
-    }
   }
 
   Future<Map<String, dynamic>> _request(
@@ -972,5 +862,8 @@ class ApiClient {
     return value.whereType<Map>().map(Map<String, dynamic>.from).toList();
   }
 
-  void close() => _client.close();
+  void close() {
+    _cache.clear();
+    _client.close();
+  }
 }

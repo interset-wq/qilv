@@ -49,7 +49,7 @@ class _UserPlaylistsSheetState extends State<UserPlaylistsSheet> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool refresh = false}) async {
     setState(() {
       _loading = true;
       _error = null;
@@ -59,6 +59,7 @@ class _UserPlaylistsSheetState extends State<UserPlaylistsSheet> {
       final items = await online.api.sourceUserPlaylists(
         widget.sourceId,
         cookie: online.cookieFor(widget.sourceId),
+        refresh: refresh,
       );
       if (!mounted) return;
       setState(() => _playlists = items);
@@ -104,7 +105,7 @@ class _UserPlaylistsSheetState extends State<UserPlaylistsSheet> {
                 ),
                 IconButton(
                   tooltip: '刷新',
-                  onPressed: _loading ? null : _load,
+                  onPressed: _loading ? null : () => _load(refresh: true),
                   icon: const Icon(Icons.refresh_rounded),
                 ),
                 IconButton(

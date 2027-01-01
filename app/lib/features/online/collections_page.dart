@@ -54,7 +54,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
     return null;
   }
 
-  Future<void> _selectSource(String sourceId) async {
+  Future<void> _selectSource(String sourceId, {bool refresh = false}) async {
     final request = ++_request;
     setState(() {
       _source = sourceId;
@@ -64,10 +64,10 @@ class _CollectionsPageState extends State<CollectionsPage> {
       _error = null;
       _loading = true;
     });
-    await _loadCategories(request);
+    await _loadCategories(request: request, refresh: refresh);
   }
 
-  Future<void> _loadCategories([int? request]) async {
+  Future<void> _loadCategories({int? request, bool refresh = false}) async {
     final source = _source;
     if (source == null) return;
     final token = request ?? ++_request;
@@ -83,6 +83,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
       final items = await online.api.sourcePlaylistCategories(
         source,
         cookie: online.cookieFor(source),
+        refresh: refresh,
       );
       if (!mounted || token != _request) return;
       setState(() {
@@ -90,7 +91,11 @@ class _CollectionsPageState extends State<CollectionsPage> {
         _selectedCategory = items.isNotEmpty ? items.first : null;
       });
       if (items.isNotEmpty) {
-        await _loadCategoryPlaylists(items.first, token);
+        await _loadCategoryPlaylists(
+          items.first,
+          request: token,
+          refresh: refresh,
+        );
       } else if (mounted && token == _request) {
         setState(() => _loading = false);
       }
@@ -112,9 +117,10 @@ class _CollectionsPageState extends State<CollectionsPage> {
   }
 
   Future<void> _loadCategoryPlaylists(
-    PlaylistCategory category, [
+    PlaylistCategory category, {
     int? request,
-  ]) async {
+    bool refresh = false,
+  }) async {
     final source = _source;
     if (source == null) return;
     final token = request ?? ++_request;
@@ -129,6 +135,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
         source,
         categoryId: category.id,
         cookie: online.cookieFor(source),
+        refresh: refresh,
       );
       if (!mounted || token != _request) return;
       setState(() => _playlists = items);
@@ -179,7 +186,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
         onEnable: () => showOnlineConsentDialog(context, online),
         onSelectSource: (id) => _selectSource(id),
         onSelectCategory: (category) => _loadCategoryPlaylists(category),
-        onRefresh: _loadCategories,
+        onRefresh: () => _loadCategories(refresh: true),
         onOpenPlaylist: (playlist) => _openPlaylist(playlist),
       );
     }
@@ -198,7 +205,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
           trailing: OutlinedButton.icon(
             onPressed: !enabled || _source == null || _loading
                 ? null
-                : _loadCategories,
+                : () => _loadCategories(refresh: true),
             icon: const Icon(Icons.auto_awesome_mosaic_outlined, size: 17),
             label: const Text('刷新分类'),
           ),

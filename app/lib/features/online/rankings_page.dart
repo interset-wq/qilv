@@ -55,7 +55,7 @@ class _RankingsPageState extends State<RankingsPage> {
     return null;
   }
 
-  Future<void> _selectSource(String sourceId) async {
+  Future<void> _selectSource(String sourceId, {bool refresh = false}) async {
     final request = ++_listsRequest;
     setState(() {
       _source = sourceId;
@@ -70,10 +70,11 @@ class _RankingsPageState extends State<RankingsPage> {
       final lists = await online.api.sourceTopLists(
         sourceId,
         cookie: online.cookieFor(sourceId),
+        refresh: refresh,
       );
       if (!mounted || request != _listsRequest) return;
       setState(() => _topLists = lists);
-      _loadPreviews(sourceId, lists, request);
+      _loadPreviews(sourceId, lists, request, refresh: refresh);
     } on ApiException catch (exception) {
       if (mounted && request == _listsRequest) {
         setState(() => _error = exception.friendlyMessage);
@@ -89,7 +90,12 @@ class _RankingsPageState extends State<RankingsPage> {
     }
   }
 
-  void _loadPreviews(String sourceId, List<RemoteTopList> lists, int request) {
+  void _loadPreviews(
+    String sourceId,
+    List<RemoteTopList> lists,
+    int request, {
+    bool refresh = false,
+  }) {
     if (lists.isEmpty) return;
     final online = context.read<OnlineController>();
     for (final item in lists.take(6)) {
@@ -101,6 +107,7 @@ class _RankingsPageState extends State<RankingsPage> {
             sourceId,
             item.id,
             cookie: online.cookieFor(sourceId),
+            refresh: refresh,
           );
           if (!mounted || request != _listsRequest) return;
           setState(() => _previews[item.id] = songs.take(3).toList());
@@ -117,11 +124,11 @@ class _RankingsPageState extends State<RankingsPage> {
 
   Future<void> _refresh(OnlineController online) async {
     if (_source != null) {
-      await _selectSource(_source!);
+      await _selectSource(_source!, refresh: true);
       return;
     }
     final source = _firstRankingSource(online.sources);
-    if (source != null) await _selectSource(source);
+    if (source != null) await _selectSource(source, refresh: true);
   }
 
   void _openList(RemoteTopList item) {
