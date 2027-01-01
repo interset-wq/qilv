@@ -724,6 +724,7 @@ class _HeaderActions extends StatelessWidget {
           PlaylistHeaderAction(
             icon: Icons.playlist_add_check_rounded,
             label: '批量操作',
+            showLabel: false,
             onTap: enabled
                 ? () => openCollectionBatchPage(
                     context,

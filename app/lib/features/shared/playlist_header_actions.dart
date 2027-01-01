@@ -39,11 +39,13 @@ class PlaylistHeaderAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.showLabel = true,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +63,7 @@ class PlaylistHeaderAction extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
                     width: 44,
@@ -77,16 +80,18 @@ class PlaylistHeaderAction extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: Colors.white.withValues(
-                        alpha: onTap == null ? .38 : .76,
+                  if (showLabel) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: Colors.white.withValues(
+                          alpha: onTap == null ? .38 : .76,
+                        ),
+                        fontSize: 10.5,
                       ),
-                      fontSize: 10.5,
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

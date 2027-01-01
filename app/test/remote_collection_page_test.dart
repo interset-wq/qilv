@@ -64,13 +64,14 @@ void main() {
     expect(find.text('栖岸'), findsOneWidget);
     expect(find.text('播放 12.3万'), findsOneWidget);
     expect(find.text('播放全部（2）'), findsOneWidget);
-    expect(find.text('批量操作'), findsOneWidget);
+    expect(find.byTooltip('批量操作'), findsOneWidget);
+    expect(find.text('批量操作'), findsNothing);
     expect(find.text('入队'), findsNothing);
     expect(find.text('第一首歌'), findsOneWidget);
     expect(find.text('第二首歌'), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
 
-    await tester.tap(find.text('批量操作'));
+    await tester.tap(find.byTooltip('批量操作'));
     await tester.pumpAndSettle();
     expect(find.byType(CollectionBatchPage), findsOneWidget);
     expect(find.text('全选'), findsOneWidget);
