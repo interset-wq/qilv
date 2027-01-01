@@ -593,6 +593,64 @@ func (s *Store) RemovePlaylistTracks(ctx context.Context, id int64, paths []stri
 	return removed, nil
 }
 
+// ReorderPlaylistTracks replaces the stored order of a playlist. Paths must
+// contain every track currently in the playlist exactly once.
+func (s *Store) ReorderPlaylistTracks(ctx context.Context, id int64, paths []string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx,
+		`SELECT track_path FROM playlist_tracks WHERE playlist_id = ? ORDER BY position`, id)
+	if err != nil {
+		return err
+	}
+	existing := make(map[string]struct{})
+	var existingCount int
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			rows.Close()
+			return err
+		}
+		existing[path] = struct{}{}
+		existingCount++
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	if len(paths) != existingCount {
+		return errors.New("paths must contain every playlist track exactly once")
+	}
+	seen := make(map[string]struct{}, len(paths))
+	order := make([]string, 0, len(paths))
+	for _, rawPath := range paths {
+		path := strings.TrimSpace(rawPath)
+		if path == "" {
+			return errors.New("track path is required")
+		}
+		if _, ok := existing[path]; !ok {
+			return errors.New("track is not in playlist")
+		}
+		if _, ok := seen[path]; ok {
+			return errors.New("duplicate track path")
+		}
+		seen[path] = struct{}{}
+		order = append(order, path)
+	}
+	for position, path := range order {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_path = ?`,
+			position, id, path); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 func (s *Store) PlaylistTracks(ctx context.Context, id int64) ([]Track, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT t.path, t.title, t.artist, t.album, t.format, t.size, t.duration, t.favorite, t.updated_at

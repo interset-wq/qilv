@@ -17,6 +17,7 @@ class TrackRow extends StatelessWidget {
     required this.queue,
     this.index,
     this.onRemoveFromPlaylist,
+    this.reorderHandle,
     super.key,
   });
 
@@ -24,6 +25,7 @@ class TrackRow extends StatelessWidget {
   final List<LocalTrack> queue;
   final int? index;
   final VoidCallback? onRemoveFromPlaylist;
+  final Widget? reorderHandle;
 
   @override
   Widget build(BuildContext context) {
@@ -218,6 +220,10 @@ class TrackRow extends StatelessWidget {
                             ],
                           ),
                         ),
+                        if (reorderHandle != null) ...[
+                          const SizedBox(width: 2),
+                          reorderHandle!,
+                        ],
                       ],
                     ),
                   ),

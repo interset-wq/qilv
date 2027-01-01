@@ -4,6 +4,7 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Added local playlist reordering: drag handles on local playlist rows persist order through `POST /api/v1/playlists/{id}/tracks/reorder`, with optimistic UI updates and rollback on failure; search filtering temporarily disables reordering.
 - Unified local and remote playlist detail chrome around shared blurred backdrop, glass top bar, header tag, and search field components; both local playlists and remote collections now support in-list search filtering with a clear action and matched-count display.
 - Unified playlist batch actions around a shared checkbox batch page: remote collections, local playlists, and local library lists (all songs, favorites, recent, search results) now use the same first-select-then-act flow with tri-state select-all, checked-only action enablement, an adaptive action layout, and reusable playlist header controls. Local batches can enqueue, add to another playlist, favorite/unfavorite, and remove from a playlist; added `POST /api/v1/favorites/batch` for atomic batch favorite updates and reusable cover/row/header components across local and remote pages.
 - Added assistant write-audit visibility: backend endpoints and assistant settings can view/clear the local append-only audit log.

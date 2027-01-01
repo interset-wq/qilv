@@ -170,6 +170,14 @@ class ApiClient {
     return (data['removed'] as num?)?.toInt() ?? 0;
   }
 
+  Future<void> reorderPlaylist(int playlistId, List<String> paths) async {
+    await _request(
+      'POST',
+      '/api/v1/playlists/$playlistId/tracks/reorder',
+      body: {'paths': paths},
+    );
+  }
+
   Future<List<LocalTrack>> playlistTracks(int playlistId) async {
     final data = await _request('GET', '/api/v1/playlists/$playlistId/tracks');
     return _list(data, 'tracks').map(LocalTrack.fromJson).toList();

@@ -291,6 +291,16 @@ class LibraryController extends ChangeNotifier {
   Future<int> removeFromPlaylist(int playlistId, LocalTrack track) =>
       removeTracksFromPlaylist(playlistId, [track]);
 
+  Future<void> reorderPlaylistTracks(
+    int playlistId,
+    List<LocalTrack> tracks,
+  ) async {
+    if (tracks.length < 2) return;
+    await _api.reorderPlaylist(playlistId, [
+      for (final track in tracks) track.path,
+    ]);
+  }
+
   Future<void> refreshPlaylists() async {
     playlists = await _api.playlists();
     notifyListeners();

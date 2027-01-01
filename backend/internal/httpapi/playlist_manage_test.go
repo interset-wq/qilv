@@ -101,3 +101,60 @@ func TestPlaylistRenameRemoveAndDelete(t *testing.T) {
 		t.Fatalf("missing delete status = %d, want 404", missingResponse.Code)
 	}
 }
+
+func TestPlaylistReorderTracks(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	handler := NewServer(store, "").Handler()
+	for _, path := range []string{"/music/a.flac", "/music/b.flac", "/music/c.flac"} {
+		if err := store.UpsertTrack(t.Context(), storage.Track{
+			Path: path, Title: path, Format: "flac", Size: 10, Duration: 60,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	playlist, err := store.CreatePlaylist(t.Context(), "Order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddPlaylistTracks(t.Context(), playlist.ID, []string{
+		"/music/a.flac", "/music/b.flac", "/music/c.flac",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/playlists/" + strconv.FormatInt(playlist.ID, 10) + "/tracks/reorder"
+
+	request := httptest.NewRequest(http.MethodPost, path,
+		strings.NewReader(`{"paths":["/music/c.flac","/music/a.flac","/music/b.flac"]}`))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("reorder status = %d, body = %s", response.Code, response.Body)
+	}
+	tracks, err := store.PlaylistTracks(t.Context(), playlist.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 3 || tracks[0].Path != "/music/c.flac" ||
+		tracks[1].Path != "/music/a.flac" || tracks[2].Path != "/music/b.flac" {
+		t.Fatalf("reordered tracks = %+v", tracks)
+	}
+
+	partial := httptest.NewRequest(http.MethodPost, path,
+		strings.NewReader(`{"paths":["/music/a.flac"]}`))
+	partialResponse := httptest.NewRecorder()
+	handler.ServeHTTP(partialResponse, partial)
+	if partialResponse.Code != http.StatusBadRequest {
+		t.Fatalf("partial reorder status = %d, want 400", partialResponse.Code)
+	}
+	unknown := httptest.NewRequest(http.MethodPost, path,
+		strings.NewReader(`{"paths":["/music/c.flac","/music/a.flac","/music/missing.flac"]}`))
+	unknownResponse := httptest.NewRecorder()
+	handler.ServeHTTP(unknownResponse, unknown)
+	if unknownResponse.Code != http.StatusBadRequest {
+		t.Fatalf("unknown reorder status = %d, want 400", unknownResponse.Code)
+	}
+}

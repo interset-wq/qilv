@@ -281,6 +281,26 @@ func (s *Server) removePlaylistTracks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"removed": removed})
 }
 
+func (s *Server) reorderPlaylistTracks(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusBadRequest, "invalid_playlist", "Playlist id is invalid")
+		return
+	}
+	var request struct {
+		Paths []string `json:"paths"`
+	}
+	if err := decodeJSON(r, &request); err != nil || len(request.Paths) == 0 {
+		writeError(w, http.StatusBadRequest, "invalid_tracks", "One or more track paths are required")
+		return
+	}
+	if err := s.store.ReorderPlaylistTracks(r.Context(), id, request.Paths); err != nil {
+		writeError(w, http.StatusBadRequest, "playlist_update_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"reordered": len(request.Paths)})
+}
+
 func (s *Server) playlistTracks(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id < 1 {

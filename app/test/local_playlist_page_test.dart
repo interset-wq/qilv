@@ -60,6 +60,16 @@ class _FakePlaylistApi extends ApiClient {
     ];
     return before - playlistTracksData.length;
   }
+
+  @override
+  Future<void> reorderPlaylist(int playlistId, List<String> paths) async {
+    calls.add('reorder:$playlistId:${paths.join(',')}');
+    final byPath = {for (final track in playlistTracksData) track.path: track};
+    playlistTracksData = [
+      for (final path in paths)
+        if (byPath[path] != null) byPath[path]!,
+    ];
+  }
 }
 
 class _FakePlayerController extends ChangeNotifier implements PlayerController {
@@ -212,5 +222,51 @@ void main() {
     expect(find.byType(LocalTracksBatchPage), findsNothing);
     expect(find.text('第一首'), findsNothing);
     expect(find.text('第二首'), findsOneWidget);
+  });
+
+  testWidgets('local playlist reorders tracks with drag handles', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = _FakePlaylistApi()
+      ..items = const [PlaylistInfo(id: 3, name: '夜行歌单', trackCount: 2)]
+      ..playlistTracksData = _tracks;
+    final library = LibraryController(api)..playlists = api.items;
+    final player = _FakePlayerController();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: api),
+          ChangeNotifierProvider<LibraryController>.value(value: library),
+          ChangeNotifierProvider<PlayerController>.value(value: player),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: FilledButton(
+                  onPressed: () =>
+                      openLocalPlaylistPage(context, library.playlists.first),
+                  child: const Text('打开本地歌单'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('打开本地歌单'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.drag_handle_rounded), findsNWidgets(2));
+    final list = tester.widget<ReorderableListView>(
+      find.byType(ReorderableListView),
+    );
+    expect(list.buildDefaultDragHandles, isFalse);
+    list.onReorderItem!(0, 1);
+    await tester.pumpAndSettle();
+    expect(api.calls, contains('reorder:3:/music/b.mp3,/music/a.flac'));
   });
 }

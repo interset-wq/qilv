@@ -125,6 +125,34 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
     if (removed) await _load();
   }
 
+  Future<void> _reorderTracks(int oldIndex, int newIndex) async {
+    if (_filterQuery.trim().isNotEmpty) return;
+    if (oldIndex == newIndex ||
+        oldIndex < 0 ||
+        oldIndex >= _tracks.length ||
+        newIndex < 0 ||
+        newIndex >= _tracks.length) {
+      return;
+    }
+    final previous = List<LocalTrack>.from(_tracks);
+    final reordered = List<LocalTrack>.from(_tracks);
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    setState(() => _tracks = reordered);
+    try {
+      await context.read<LibraryController>().reorderPlaylistTracks(
+        widget.playlistId,
+        reordered,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _tracks = previous);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('调整顺序失败：$error')));
+    }
+  }
+
   Future<void> _openBatch(MusicPlaylist viewPlaylist) async {
     if (_tracks.isEmpty) return;
     final changed = await openLocalTracksBatchPage(
@@ -465,28 +493,59 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                         ),
                                       )
                                     else
-                                      for (
-                                        var v = 0;
-                                        v < visibleTracks.length;
-                                        v++
-                                      ) ...[
-                                        if (v > 0)
-                                          Divider(
-                                            height: 1,
-                                            color: theme.dividerColor
-                                                .withValues(alpha: .55),
-                                          ),
-                                        TrackRow(
-                                          key: _locator.keyFor(
-                                            visibleTracks[v].$1,
-                                          ),
-                                          track: visibleTracks[v].$2,
-                                          queue: _tracks,
-                                          index: visibleTracks[v].$1 + 1,
-                                          onRemoveFromPlaylist: () =>
-                                              _removeTrack(visibleTracks[v].$2),
-                                        ),
-                                      ],
+                                      ReorderableListView.builder(
+                                        shrinkWrap: true,
+                                        primary: false,
+                                        physics:
+                                            const NeverScrollableScrollPhysics(),
+                                        padding: EdgeInsets.zero,
+                                        buildDefaultDragHandles: false,
+                                        itemCount: visibleTracks.length,
+                                        onReorderItem: _reorderTracks,
+                                        itemBuilder: (context, v) {
+                                          final original = visibleTracks[v].$1;
+                                          final track = visibleTracks[v].$2;
+                                          final canReorder =
+                                              !filtering && _tracks.length > 1;
+                                          return Column(
+                                            key: _locator.keyFor(original),
+                                            children: [
+                                              if (v > 0)
+                                                Divider(
+                                                  height: 1,
+                                                  color: theme.dividerColor
+                                                      .withValues(alpha: .55),
+                                                ),
+                                              TrackRow(
+                                                track: track,
+                                                queue: _tracks,
+                                                index: original + 1,
+                                                onRemoveFromPlaylist: () =>
+                                                    _removeTrack(track),
+                                                reorderHandle: canReorder
+                                                    ? ReorderableDragStartListener(
+                                                        index: v,
+                                                        child: Padding(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 4,
+                                                              ),
+                                                          child: Icon(
+                                                            Icons
+                                                                .drag_handle_rounded,
+                                                            size: 20,
+                                                            color: theme
+                                                                .colorScheme
+                                                                .onSurfaceVariant,
+                                                          ),
+                                                        ),
+                                                      )
+                                                    : null,
+                                              ),
+                                            ],
+                                          );
+                                        },
+                                      ),
                                   ],
                                 ),
                               ),
