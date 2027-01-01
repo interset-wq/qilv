@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +9,7 @@ import '../../core/music_playlist.dart';
 import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
 import '../shared/cover_art.dart';
+import '../shared/playlist_detail_widgets.dart';
 import '../shared/playlist_header_actions.dart';
 import '../shared/playlist_locate.dart';
 import '../shared/state_views.dart';
@@ -68,6 +67,7 @@ class LocalPlaylistPage extends StatefulWidget {
 class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
   final _locator = PlaylistRowLocator();
   List<LocalTrack> _tracks = const [];
+  String _filterQuery = '';
   bool _loading = true;
   String? _error;
 
@@ -165,6 +165,18 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
     ];
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final artSize = wide ? 154.0 : 128.0;
+    final visibleTracks = <(int, LocalTrack)>[
+      for (var i = 0; i < _tracks.length; i++)
+        if (playlistTrackMatches(
+          title: _tracks[i].title,
+          artist: _tracks[i].artist,
+          album: _tracks[i].album,
+          extra: _tracks[i].filename,
+          query: _filterQuery,
+        ))
+          (i, _tracks[i]),
+    ];
+    final filtering = _filterQuery.trim().isNotEmpty;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -180,7 +192,7 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            _PlaylistBackdrop(seed: seed, coverUrl: coverUrl),
+            PlaylistDetailBackdrop(seed: seed, coverUrl: coverUrl),
             SafeArea(
               bottom: false,
               child: Center(
@@ -188,15 +200,23 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                   constraints: const BoxConstraints(maxWidth: 860),
                   child: Column(
                     children: [
-                      _TopBar(
+                      PlaylistDetailTopBar(
                         label: '本地歌单',
                         onBack: () => Navigator.of(context).maybePop(),
-                        onRename: () => renamePlaylistAction(context, playlist),
-                        onDelete: () => _deletePlaylist(playlist),
                         action: PlaylistLocateButton(
                           keyForCurrent: _currentIndex,
                           onLocate: _locator.locate,
                         ),
+                        menuItems: const [
+                          PopupMenuItem(value: 'rename', child: Text('重命名歌单')),
+                          PopupMenuItem(value: 'delete', child: Text('删除歌单')),
+                        ],
+                        onMenuSelected: (value) {
+                          if (value == 'rename') {
+                            renamePlaylistAction(context, playlist);
+                          }
+                          if (value == 'delete') _deletePlaylist(playlist);
+                        },
                       ),
                       Expanded(
                         child: RefreshIndicator(
@@ -318,7 +338,7 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                       runSpacing: 6,
                                       children: [
                                         for (final tag in tags)
-                                          _HeaderTag(label: tag),
+                                          PlaylistHeaderTag(label: tag),
                                       ],
                                     ),
                                     const SizedBox(height: 13),
@@ -378,6 +398,8 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                         Text(
                                           _loading
                                               ? '正在读取…'
+                                              : filtering
+                                              ? '${visibleTracks.length} / ${_tracks.length} 首'
                                               : '${_tracks.length} 首',
                                           style: theme.textTheme.bodySmall
                                               ?.copyWith(
@@ -389,6 +411,17 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                         ),
                                       ],
                                     ),
+                                    if (!_loading &&
+                                        _error == null &&
+                                        _tracks.isNotEmpty) ...[
+                                      const SizedBox(height: 10),
+                                      PlaylistTrackSearchField(
+                                        hintText: '在歌单中搜索歌曲、歌手或专辑',
+                                        onChanged: (value) => setState(
+                                          () => _filterQuery = value,
+                                        ),
+                                      ),
+                                    ],
                                     const SizedBox(height: 8),
                                     if (_loading)
                                       const Padding(
@@ -420,25 +453,38 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                           message: '在曲目菜单中选择「加入歌单」，歌曲会出现在这里。',
                                         ),
                                       )
+                                    else if (visibleTracks.isEmpty)
+                                      const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          vertical: 28,
+                                        ),
+                                        child: QilvEmptyState(
+                                          icon: Icons.search_off_rounded,
+                                          title: '没有匹配的歌曲',
+                                          message: '换个关键词试试，或清空歌单搜索。',
+                                        ),
+                                      )
                                     else
                                       for (
-                                        var i = 0;
-                                        i < _tracks.length;
-                                        i++
+                                        var v = 0;
+                                        v < visibleTracks.length;
+                                        v++
                                       ) ...[
-                                        if (i > 0)
+                                        if (v > 0)
                                           Divider(
                                             height: 1,
                                             color: theme.dividerColor
                                                 .withValues(alpha: .55),
                                           ),
                                         TrackRow(
-                                          key: _locator.keyFor(i),
-                                          track: _tracks[i],
+                                          key: _locator.keyFor(
+                                            visibleTracks[v].$1,
+                                          ),
+                                          track: visibleTracks[v].$2,
                                           queue: _tracks,
-                                          index: i + 1,
+                                          index: visibleTracks[v].$1 + 1,
                                           onRemoveFromPlaylist: () =>
-                                              _removeTrack(_tracks[i]),
+                                              _removeTrack(visibleTracks[v].$2),
                                         ),
                                       ],
                                   ],
@@ -467,199 +513,6 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
     final minutes = (seconds % 3600) ~/ 60;
     if (hours > 0) return '约 $hours 小时 $minutes 分';
     return '约 ${minutes < 1 ? 1 : minutes} 分钟';
-  }
-}
-
-class _PlaylistBackdrop extends StatelessWidget {
-  const _PlaylistBackdrop({required this.seed, required this.coverUrl});
-
-  final String seed;
-  final String coverUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final surface = Theme.of(context).colorScheme.surface;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(color: surface),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 440,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Opacity(
-                opacity: .78,
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38),
-                  child: Transform.scale(
-                    scale: 1.22,
-                    child: QilvCoverArt(
-                      seed: seed,
-                      size: 440,
-                      width: double.infinity,
-                      radius: 0,
-                      coverUrl: coverUrl,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0, .5, 1],
-                    colors: [
-                      Colors.black.withValues(alpha: .30),
-                      Colors.black.withValues(alpha: .48),
-                      surface,
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({
-    required this.label,
-    required this.onBack,
-    required this.onRename,
-    required this.onDelete,
-    this.action,
-  });
-
-  final String label;
-  final VoidCallback onBack;
-  final VoidCallback onRename;
-  final VoidCallback onDelete;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-      child: Row(
-        children: [
-          _GlassIconButton(
-            icon: Icons.arrow_back_rounded,
-            tooltip: '返回',
-            onTap: onBack,
-          ),
-          Expanded(
-            child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: .94),
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .2,
-                ),
-              ),
-            ),
-          ),
-          if (action != null) ...[action!, const SizedBox(width: 6)],
-          PopupMenuButton<String>(
-            tooltip: '歌单操作',
-            color: theme.colorScheme.surface,
-            position: PopupMenuPosition.under,
-            onSelected: (value) {
-              if (value == 'rename') onRename();
-              if (value == 'delete') onDelete();
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'rename', child: Text('重命名歌单')),
-              PopupMenuItem(value: 'delete', child: Text('删除歌单')),
-            ],
-            child: Material(
-              color: Colors.black.withValues(alpha: .28),
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: SizedBox.square(
-                dimension: 42,
-                child: Icon(
-                  Icons.more_horiz_rounded,
-                  size: 22,
-                  color: Colors.white.withValues(alpha: .94),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GlassIconButton extends StatelessWidget {
-  const _GlassIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.black.withValues(alpha: .28),
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: 42,
-            child: Icon(
-              icon,
-              size: 22,
-              color: Colors.white.withValues(alpha: .94),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeaderTag extends StatelessWidget {
-  const _HeaderTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .13),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: Colors.white.withValues(alpha: .88),
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
   }
 }
 

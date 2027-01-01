@@ -146,6 +146,54 @@ void main() {
     expect(find.text('已选择 2 / 2 首'), findsOneWidget);
   });
 
+  testWidgets('remote collection search filters tracks', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: ChangeNotifierProvider<OnlineController>.value(
+          value: OnlineController(
+            ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+          ),
+          child: RemoteCollectionPage(
+            playlist: MusicPlaylist.fromRemotePlaylist(
+              const RemotePlaylist(id: 'p3', name: '搜索歌单', source: 'netease'),
+            ),
+            initialTracks: const [
+              RemoteTrack(
+                id: 't1',
+                name: '第一首歌',
+                artist: '歌手甲',
+                album: '专辑甲',
+                source: 'netease',
+                duration: 200,
+              ),
+              RemoteTrack(
+                id: 't2',
+                name: '第二首歌',
+                artist: '歌手乙',
+                album: '专辑乙',
+                source: 'netease',
+                duration: 180,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '第二首');
+    await tester.pump();
+    expect(find.text('第一首歌'), findsNothing);
+    expect(find.text('第二首歌'), findsOneWidget);
+    expect(find.text('1 / 2 首'), findsOneWidget);
+    await tester.tap(find.byTooltip('清空搜索'));
+    await tester.pump();
+    expect(find.text('第一首歌'), findsOneWidget);
+    expect(find.text('2 首'), findsOneWidget);
+  });
+
   testWidgets('long playlist description can expand and collapse', (
     tester,
   ) async {

@@ -190,6 +190,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('第一首'), findsOneWidget);
     expect(find.text('第二首'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '歌手乙');
+    await tester.pump();
+    expect(find.text('第一首'), findsNothing);
+    expect(find.text('第二首'), findsOneWidget);
+    expect(find.text('1 / 2 首'), findsOneWidget);
+    await tester.tap(find.byTooltip('清空搜索'));
+    await tester.pump();
+    expect(find.text('第一首'), findsOneWidget);
+    expect(find.text('1 / 2 首'), findsNothing);
 
     await tester.tap(find.text('批量操作'));
     await tester.pumpAndSettle();

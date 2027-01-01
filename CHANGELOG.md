@@ -4,6 +4,7 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Unified local and remote playlist detail chrome around shared blurred backdrop, glass top bar, header tag, and search field components; both local playlists and remote collections now support in-list search filtering with a clear action and matched-count display.
 - Unified playlist batch actions around a shared checkbox batch page: remote collections, local playlists, and local library lists (all songs, favorites, recent, search results) now use the same first-select-then-act flow with tri-state select-all, checked-only action enablement, an adaptive action layout, and reusable playlist header controls. Local batches can enqueue, add to another playlist, favorite/unfavorite, and remove from a playlist; added `POST /api/v1/favorites/batch` for atomic batch favorite updates and reusable cover/row/header components across local and remote pages.
 - Added assistant write-audit visibility: backend endpoints and assistant settings can view/clear the local append-only audit log.
 - Continued the playlist-core refactor (batches 3–5): unified remote playlist/album/chart detail pages and local/artist/album pages around `MusicPlaylist` and `PlaylistCapabilities`, removed legacy collection wrappers, added the Go `internal/playlist` domain/service with unified descriptors and `GET /api/v1/playlists/core` while preserving legacy playlist APIs and storage compatibility, and marked the plan complete in `docs/playlist-core-plan.md`.

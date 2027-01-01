@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +11,7 @@ import '../../core/player_controller.dart';
 import '../discover/discover_widgets.dart';
 import '../shared/cover_art.dart';
 import '../shared/expandable_description.dart';
+import '../shared/playlist_detail_widgets.dart';
 import '../shared/playlist_header_actions.dart';
 import '../shared/playlist_locate.dart';
 import '../shared/source_logo.dart';
@@ -90,6 +89,7 @@ class RemoteCollectionPage extends StatefulWidget {
 class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
   final _locator = PlaylistRowLocator();
   late List<RemoteTrack> _songs;
+  String _filterQuery = '';
   late bool _loading;
   String? _error;
 
@@ -216,6 +216,17 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
     ];
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final artSize = wide ? 154.0 : 128.0;
+    final visibleSongs = <(int, RemoteTrack)>[
+      for (var i = 0; i < _songs.length; i++)
+        if (playlistTrackMatches(
+          title: _songs[i].name,
+          artist: _songs[i].artist,
+          album: _songs[i].album,
+          query: _filterQuery,
+        ))
+          (i, _songs[i]),
+    ];
+    final filtering = _filterQuery.trim().isNotEmpty;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -231,7 +242,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            _CollectionBackdrop(
+            PlaylistDetailBackdrop(
               seed: seed,
               coverUrl: coverUrl,
               source: coverSource,
@@ -243,7 +254,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                   constraints: const BoxConstraints(maxWidth: 860),
                   child: Column(
                     children: [
-                      _TopBar(
+                      PlaylistDetailTopBar(
                         label: label,
                         onBack: () => Navigator.of(context).maybePop(),
                         action: PlaylistLocateButton(
@@ -387,7 +398,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                         runSpacing: 6,
                                         children: [
                                           for (final tag in tags)
-                                            _HeaderTag(label: tag),
+                                            PlaylistHeaderTag(label: tag),
                                         ],
                                       ),
                                     ],
@@ -447,6 +458,8 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                         Text(
                                           _loading
                                               ? '正在读取…'
+                                              : filtering
+                                              ? '${visibleSongs.length} / ${_songs.length} 首'
                                               : '${_songs.length} 首',
                                           style: theme.textTheme.bodySmall
                                               ?.copyWith(
@@ -458,6 +471,17 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                         ),
                                       ],
                                     ),
+                                    if (!_loading &&
+                                        _error == null &&
+                                        _songs.isNotEmpty) ...[
+                                      const SizedBox(height: 10),
+                                      PlaylistTrackSearchField(
+                                        hintText: '在歌单中搜索歌曲、歌手或专辑',
+                                        onChanged: (value) => setState(
+                                          () => _filterQuery = value,
+                                        ),
+                                      ),
+                                    ],
                                     const SizedBox(height: 8),
                                     if (_loading)
                                       Padding(
@@ -492,13 +516,24 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                               : '这个歌单没有可显示的曲目',
                                         ),
                                       )
+                                    else if (visibleSongs.isEmpty)
+                                      const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          vertical: 28,
+                                        ),
+                                        child: QilvEmptyState(
+                                          icon: Icons.search_off_rounded,
+                                          title: '没有匹配的歌曲',
+                                          message: '换个关键词试试，或清空歌单搜索。',
+                                        ),
+                                      )
                                     else
                                       for (
-                                        var i = 0;
-                                        i < _songs.length;
-                                        i++
+                                        var v = 0;
+                                        v < visibleSongs.length;
+                                        v++
                                       ) ...[
-                                        if (i > 0)
+                                        if (v > 0)
                                           Divider(
                                             height: 1,
                                             indent: 62,
@@ -511,16 +546,18 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                               SizedBox(
                                                 width: 28,
                                                 child: Text(
-                                                  '${i + 1}',
+                                                  '${visibleSongs[v].$1 + 1}',
                                                   textAlign: TextAlign.center,
                                                   style: theme.textTheme.titleMedium?.copyWith(
                                                     fontSize: 14,
                                                     fontWeight: FontWeight.w800,
-                                                    color: i == 0
+                                                    color:
+                                                        visibleSongs[v].$1 == 0
                                                         ? theme
                                                               .colorScheme
                                                               .primary
-                                                        : (i < 3
+                                                        : (visibleSongs[v].$1 <
+                                                                  3
                                                               ? const Color(
                                                                   0xFFC97E62,
                                                                 )
@@ -536,12 +573,15 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                               ),
                                               Expanded(
                                                 child: RemoteTrackRow(
-                                                  key: _locator.keyFor(i),
-                                                  track: _songs[i],
+                                                  key: _locator.keyFor(
+                                                    visibleSongs[v].$1,
+                                                  ),
+                                                  track: visibleSongs[v].$2,
                                                   onTap: () => playRemoteTracks(
                                                     context,
                                                     _songs,
-                                                    startIndex: i,
+                                                    startIndex:
+                                                        visibleSongs[v].$1,
                                                     title: title,
                                                     sourceId: sourceId,
                                                     kind: playlist.kind,
@@ -552,12 +592,14 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                           )
                                         else
                                           RemoteTrackRow(
-                                            key: _locator.keyFor(i),
-                                            track: _songs[i],
+                                            key: _locator.keyFor(
+                                              visibleSongs[v].$1,
+                                            ),
+                                            track: visibleSongs[v].$2,
                                             onTap: () => playRemoteTracks(
                                               context,
                                               _songs,
-                                              startIndex: i,
+                                              startIndex: visibleSongs[v].$1,
                                               title: title,
                                               sourceId: sourceId,
                                               kind: playlist.kind,
@@ -590,170 +632,6 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
     final minutes = (seconds % 3600) ~/ 60;
     if (hours > 0) return '约 $hours 小时 $minutes 分';
     return '约 ${minutes < 1 ? 1 : minutes} 分钟';
-  }
-}
-
-class _CollectionBackdrop extends StatelessWidget {
-  const _CollectionBackdrop({
-    required this.seed,
-    required this.coverUrl,
-    required this.source,
-  });
-
-  final String seed;
-  final String coverUrl;
-  final String source;
-
-  @override
-  Widget build(BuildContext context) {
-    final surface = Theme.of(context).colorScheme.surface;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(color: surface),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 440,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Opacity(
-                opacity: .78,
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38),
-                  child: Transform.scale(
-                    scale: 1.22,
-                    child: QilvCoverArt(
-                      seed: seed,
-                      size: 440,
-                      width: double.infinity,
-                      radius: 0,
-                      coverUrl: coverUrl,
-                      source: source,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0, .5, 1],
-                    colors: [
-                      Colors.black.withValues(alpha: .30),
-                      Colors.black.withValues(alpha: .48),
-                      surface,
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.label, required this.onBack, this.action});
-
-  final String label;
-  final VoidCallback onBack;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-      child: Row(
-        children: [
-          _GlassIconButton(
-            icon: Icons.arrow_back_rounded,
-            tooltip: '返回',
-            onTap: onBack,
-          ),
-          Expanded(
-            child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: .94),
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .2,
-                ),
-              ),
-            ),
-          ),
-          action ?? const SizedBox(width: 42),
-        ],
-      ),
-    );
-  }
-}
-
-class _GlassIconButton extends StatelessWidget {
-  const _GlassIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.black.withValues(alpha: .28),
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: 42,
-            child: Icon(
-              icon,
-              size: 22,
-              color: Colors.white.withValues(alpha: .94),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeaderTag extends StatelessWidget {
-  const _HeaderTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .13),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: Colors.white.withValues(alpha: .88),
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
   }
 }
 
