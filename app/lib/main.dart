@@ -14,27 +14,9 @@ import 'core/desktop_core.dart';
 import 'features/shared/qilv_logo.dart';
 import 'theme/app_theme.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  QilvAudioHandler? audioHandler;
-  if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
-    audioHandler = await AudioService.init(
-      builder: QilvAudioHandler.new,
-      config: const AudioServiceConfig(
-        androidNotificationChannelId: 'io.github.intersetwq.qilv.audio',
-        androidNotificationChannelName: '栖律播放',
-        androidNotificationChannelDescription: '显示正在播放的曲目与播放控制',
-        androidNotificationIcon: 'drawable/ic_stat_qilv',
-        notificationColor: Color(0xFF42B8A7),
-        androidStopForegroundOnPause: false,
-        artDownscaleWidth: 512,
-        artDownscaleHeight: 512,
-      ),
-    );
-    final session = await AudioSession.instance;
-    await session.configure(const AudioSessionConfiguration.music());
-  }
   if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
     AppLifecycleListener(
       onExitRequested: () async {
@@ -43,20 +25,43 @@ Future<void> main() async {
       },
     );
   }
-  runApp(QilvBootstrapApp(audioHandler: audioHandler));
+  runApp(const QilvBootstrapApp());
+}
+
+/// Initializes the Android/iOS media session while the Flutter splash is shown
+/// so the first frame is not blocked behind platform channel startup.
+Future<QilvAudioHandler?> _initializeMobileAudio() async {
+  if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return null;
+  final audioHandler = await AudioService.init(
+    builder: QilvAudioHandler.new,
+    config: const AudioServiceConfig(
+      androidNotificationChannelId: 'io.github.intersetwq.qilv.audio',
+      androidNotificationChannelName: '栖律播放',
+      androidNotificationChannelDescription: '显示正在播放的曲目与播放控制',
+      androidNotificationIcon: 'drawable/ic_stat_qilv',
+      notificationColor: Color(0xFF42B8A7),
+      androidStopForegroundOnPause: false,
+      artDownscaleWidth: 512,
+      artDownscaleHeight: 512,
+    ),
+  );
+  final session = await AudioSession.instance;
+  await session.configure(const AudioSessionConfiguration.music());
+  return audioHandler;
 }
 
 class QilvBootstrapApp extends StatefulWidget {
-  const QilvBootstrapApp({super.key, this.audioHandler});
-
-  final QilvAudioHandler? audioHandler;
+  const QilvBootstrapApp({super.key});
 
   @override
   State<QilvBootstrapApp> createState() => _QilvBootstrapAppState();
 }
 
 class _QilvBootstrapAppState extends State<QilvBootstrapApp> {
+  static const _minimumSplashDuration = Duration(milliseconds: 2100);
+
   BootstrapConfig? _config;
+  QilvAudioHandler? _audioHandler;
   String? _error;
   bool _loading = true;
 
@@ -67,19 +72,30 @@ class _QilvBootstrapAppState extends State<QilvBootstrapApp> {
   }
 
   Future<void> _boot() async {
+    final splashStopwatch = Stopwatch()..start();
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final config = await bootstrapApp();
-      await widget.audioHandler?.configureArtwork(
+      final results = await Future.wait<Object?>([
+        bootstrapApp(),
+        _initializeMobileAudio(),
+      ]);
+      final config = results[0] as BootstrapConfig;
+      final audioHandler = results[1] as QilvAudioHandler?;
+      await audioHandler?.configureArtwork(
         baseUrl: config.baseUrl,
         token: config.token,
       );
+      final remaining = _minimumSplashDuration - splashStopwatch.elapsed;
+      if (remaining > Duration.zero) {
+        await Future<void>.delayed(remaining);
+      }
       if (!mounted) return;
       setState(() {
         _config = config;
+        _audioHandler = audioHandler;
         _loading = false;
       });
     } catch (error) {
@@ -101,7 +117,7 @@ class _QilvBootstrapAppState extends State<QilvBootstrapApp> {
         onRetry: _boot,
       );
     }
-    return QilvApp(config: config, audioHandler: widget.audioHandler);
+    return QilvApp(config: config, audioHandler: _audioHandler);
   }
 }
 
