@@ -12,6 +12,11 @@
 - Keep `music-lib` behind source adapters. Report provider capabilities truthfully and do not silently discard provider data.
 - Handwritten `.go` and `.dart` files, including tests, must stay at or below **1,000 lines**. Split cohesive responsibilities before exceeding the limit. Generated and third-party files are excluded.
 
+## UI
+
+- Prefer Flutter's built-in Material widgets and components (`Scaffold`, `ListTile`, `Button`, `Dialog`, `BottomSheet`, `Chip`, etc.). Custom UI should wrap, compose, or extend built-in widgets rather than reimplementing controls or interactions from scratch.
+- Only create fully custom UI components when built-in widgets cannot meet a concrete product or platform requirement; keep them minimal, theme-aware, and accessible.
+
 ## Language and formatting
 
 - Write code comments and documentation in English. Keep `README.md` in Chinese and provide `README.en.md` in English.
