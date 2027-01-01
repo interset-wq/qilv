@@ -23,19 +23,16 @@ import 'track_row.dart';
 class _RelatedKindExt {
   static IconData iconFor(PlaylistKind kind) => switch (kind) {
     PlaylistKind.artist => Icons.person_rounded,
-    PlaylistKind.album => Icons.album_rounded,
     _ => Icons.search_rounded,
   };
 
   static String labelFor(PlaylistKind kind) => switch (kind) {
     PlaylistKind.artist => '歌手',
-    PlaylistKind.album => '专辑',
     _ => '歌曲',
   };
 
   static String barLabelFor(PlaylistKind kind) => switch (kind) {
     PlaylistKind.artist => '歌手',
-    PlaylistKind.album => '专辑',
     _ => '同名歌曲',
   };
 }
@@ -122,9 +119,17 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
       ...(_remoteBySource[source.id] ?? const []),
   ];
 
-  List<RemoteTrack> get _visibleRemoteTracks => _sourceFilter == 'all'
-      ? _allRemoteTracks
-      : (_remoteBySource[_sourceFilter] ?? const []);
+  List<LocalTrack> get _visibleLocalTracks =>
+      _sourceFilter == 'all' || _sourceFilter == discoverLocalSourceId
+      ? _localTracks
+      : const [];
+
+  List<RemoteTrack> get _visibleRemoteTracks {
+    if (_sourceFilter == discoverLocalSourceId) return const [];
+    return _sourceFilter == 'all'
+        ? _allRemoteTracks
+        : (_remoteBySource[_sourceFilter] ?? const []);
+  }
 
   List<MusicSource> get _resultSources => [
     for (final source in _onlineSources)
@@ -157,7 +162,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
         path: '',
         title: widget.playlist.title,
         artist: widget.playlist.kind == PlaylistKind.artist ? _query : '',
-        album: widget.playlist.kind == PlaylistKind.album ? _query : '',
+        album: '',
         format: '',
         size: 0,
         duration: 0,
@@ -180,7 +185,10 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     final current = player.current;
     if (current == null) return null;
     for (var i = 0; i < _localTracks.length; i++) {
-      if (samePlaybackTrack(current, _localTracks[i])) return 'local:$i';
+      if (samePlaybackTrack(current, _localTracks[i]) &&
+          _visibleLocalTracks.isNotEmpty) {
+        return 'local:$i';
+      }
     }
     final remote = _visibleRemoteTracks;
     final remoteIndex = findCurrentRemoteIndex(remote, current);
@@ -286,7 +294,6 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     final query = _normalize(_query);
     final field = switch (widget.playlist.kind) {
       PlaylistKind.artist => track.artist,
-      PlaylistKind.album => track.album,
       _ => track.title,
     };
     return query.isNotEmpty && _normalize(field).contains(query);
@@ -296,14 +303,13 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     final query = _normalize(_query);
     final field = switch (widget.playlist.kind) {
       PlaylistKind.artist => track.artist,
-      PlaylistKind.album => track.album,
       _ => track.name,
     };
     return query.isNotEmpty && _normalize(field).contains(query);
   }
 
   List<LocalTrack> get _playQueue => [
-    ..._localTracks,
+    ..._visibleLocalTracks,
     for (final song in _visibleRemoteTracks) remoteQueueTrack(song),
   ];
 
@@ -624,6 +630,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
       );
     }
     final remote = _visibleRemoteTracks;
+    final local = _visibleLocalTracks;
     final resultSources = _resultSources;
     final total = _localTracks.length + _allRemoteTracks.length;
     final generalError = _remoteErrors[''] ?? '';
@@ -653,11 +660,13 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
             ),
           ],
         ),
-        if (resultSources.length > 1) ...[
+        if (resultSources.isNotEmpty &&
+            (_localTracks.isNotEmpty || resultSources.length > 1)) ...[
           const SizedBox(height: 8),
           DiscoverSourceFilter(
             sources: resultSources,
             selectedSourceId: _sourceFilter,
+            includeLocal: _localTracks.isNotEmpty,
             onSelected: (id) => setState(() => _sourceFilter = id),
           ),
         ],
@@ -688,12 +697,12 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                   : null,
             ),
           ),
-        if (_localTracks.isNotEmpty && remote.isNotEmpty) ...[
+        if (local.isNotEmpty && remote.isNotEmpty) ...[
           const SizedBox(height: 4),
-          _GroupLabel(label: '本地曲库 · ${_localTracks.length} 首'),
+          _GroupLabel(label: '本地曲库 · ${local.length} 首'),
           const SizedBox(height: 4),
         ],
-        for (var i = 0; i < _localTracks.length; i++) ...[
+        for (var i = 0; i < local.length; i++) ...[
           if (i > 0)
             Divider(
               height: 1,
@@ -702,13 +711,13 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
             ),
           TrackRow(
             key: _locator.keyFor('local:$i'),
-            track: _localTracks[i],
-            queue: _localTracks,
+            track: local[i],
+            queue: local,
             index: i + 1,
           ),
         ],
         if (remote.isNotEmpty) ...[
-          if (_localTracks.isNotEmpty) const SizedBox(height: 14),
+          if (local.isNotEmpty) const SizedBox(height: 14),
           _GroupLabel(
             label: _sourceFilter == 'all'
                 ? '在线音源 · ${remote.length} 首'
@@ -720,8 +729,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
               key: _locator.keyFor('remote:$i'),
               track: remote[i],
               sourceLabel: _sourceName(remote[i].source),
-              onTap: () =>
-                  _play(shuffle: false, startIndex: _localTracks.length + i),
+              onTap: () => _play(shuffle: false, startIndex: local.length + i),
             ),
         ],
       ],

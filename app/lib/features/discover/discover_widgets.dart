@@ -700,21 +700,27 @@ class OnlineShortcutCard extends StatelessWidget {
 
 /// Compact entry to the synced lyrics screen kept outside the online top tabs.
 /// Horizontal provider chips for a multi-source Discover feed section.
+const discoverLocalSourceId = 'local';
+
 class DiscoverSourceFilter extends StatelessWidget {
   const DiscoverSourceFilter({
     super.key,
     required this.sources,
     required this.selectedSourceId,
     required this.onSelected,
+    this.includeLocal = false,
   });
 
   final List<MusicSource> sources;
   final String selectedSourceId;
   final ValueChanged<String> onSelected;
+  final bool includeLocal;
 
   @override
   Widget build(BuildContext context) {
-    if (sources.length <= 1) return const SizedBox.shrink();
+    if (sources.length <= (includeLocal ? 0 : 1)) {
+      return const SizedBox.shrink();
+    }
     return SizedBox(
       height: 40,
       child: ListView(
@@ -725,6 +731,14 @@ class DiscoverSourceFilter extends StatelessWidget {
             selected: selectedSourceId == 'all',
             onTap: () => onSelected('all'),
           ),
+          if (includeLocal) ...[
+            const SizedBox(width: 7),
+            QilvMobilePill(
+              label: '本地',
+              selected: selectedSourceId == discoverLocalSourceId,
+              onTap: () => onSelected(discoverLocalSourceId),
+            ),
+          ],
           for (final source in sources) ...[
             const SizedBox(width: 7),
             QilvSourcePill(

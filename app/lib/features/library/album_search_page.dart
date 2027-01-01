@@ -109,9 +109,17 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
     for (final source in _sources) ...(_albumsBySource[source.id] ?? const []),
   ];
 
-  List<RemotePlaylist> get _visibleAlbums => _sourceFilter == 'all'
-      ? _allAlbums
-      : (_albumsBySource[_sourceFilter] ?? const []);
+  List<LocalTrack> get _visibleLocalTracks =>
+      _sourceFilter == 'all' || _sourceFilter == discoverLocalSourceId
+      ? _localTracks
+      : const [];
+
+  List<RemotePlaylist> get _visibleAlbums {
+    if (_sourceFilter == discoverLocalSourceId) return const [];
+    return _sourceFilter == 'all'
+        ? _allAlbums
+        : (_albumsBySource[_sourceFilter] ?? const []);
+  }
 
   List<MusicSource> get _resultSources => [
     for (final source in _sources)
@@ -124,7 +132,10 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
     final current = player.current;
     if (current == null) return null;
     for (var i = 0; i < _localTracks.length; i++) {
-      if (samePlaybackTrack(current, _localTracks[i])) return 'local:$i';
+      if (samePlaybackTrack(current, _localTracks[i]) &&
+          _visibleLocalTracks.isNotEmpty) {
+        return 'local:$i';
+      }
     }
     return null;
   }
@@ -228,14 +239,15 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
   }
 
   void _playLocal({required bool shuffle, int startIndex = 0}) {
-    if (_localTracks.isEmpty) return;
+    final local = _visibleLocalTracks;
+    if (local.isEmpty) return;
     final playlist = MusicPlaylist(
       id: 'local-album:${_normalize(_album)}',
       title: _album,
       kind: PlaylistKind.album,
       sourceId: 'local',
-      trackCount: _localTracks.length,
-      tracks: _localTracks,
+      trackCount: local.length,
+      tracks: local,
       seedTrack: widget.seedTrack,
       loaded: true,
     );
@@ -267,8 +279,9 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
     final coverUrl = trackCoverUrl(seed);
     final albums = _allAlbums;
     final resultSources = _resultSources;
+    final localTracks = _visibleLocalTracks;
     final visibleAlbums = _visibleAlbums;
-    final totalLocal = _localTracks.length;
+    final totalLocal = localTracks.length;
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final artSize = wide ? 154.0 : 128.0;
     final seedSource = seed.isRemote ? seed.remoteSource : '';
@@ -502,6 +515,7 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
                                       child: _body(
                                         context,
                                         theme,
+                                        localTracks: localTracks,
                                         albums: albums,
                                         visibleAlbums: visibleAlbums,
                                         resultSources: resultSources,
@@ -513,7 +527,7 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
                                 ),
                               ),
                             ),
-                            if (_localTracks.isNotEmpty)
+                            if (localTracks.isNotEmpty)
                               Positioned(
                                 right: 16,
                                 bottom: 16,
@@ -540,6 +554,7 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
   Widget _body(
     BuildContext context,
     ThemeData theme, {
+    required List<LocalTrack> localTracks,
     required List<RemotePlaylist> albums,
     required List<RemotePlaylist> visibleAlbums,
     required List<MusicSource> resultSources,
@@ -552,7 +567,7 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
         child: QilvLoadingView(label: '正在查找专辑…'),
       );
     }
-    final total = _localTracks.length + albums.length;
+    final total = localTracks.length + albums.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -577,11 +592,13 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
             ),
           ],
         ),
-        if (resultSources.length > 1) ...[
+        if (resultSources.isNotEmpty &&
+            (_localTracks.isNotEmpty || resultSources.length > 1)) ...[
           const SizedBox(height: 8),
           DiscoverSourceFilter(
             sources: resultSources,
             selectedSourceId: _sourceFilter,
+            includeLocal: _localTracks.isNotEmpty,
             onSelected: (id) => setState(() => _sourceFilter = id),
           ),
         ],
@@ -610,11 +627,11 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
               message: '可以尝试校准专辑信息，或稍后重试。',
             ),
           ),
-        if (_localTracks.isNotEmpty) ...[
+        if (localTracks.isNotEmpty) ...[
           const SizedBox(height: 4),
-          _AlbumGroupLabel(label: '本地曲库 · ${_localTracks.length} 首'),
+          _AlbumGroupLabel(label: '本地曲库 · ${localTracks.length} 首'),
           const SizedBox(height: 4),
-          for (var i = 0; i < _localTracks.length; i++) ...[
+          for (var i = 0; i < localTracks.length; i++) ...[
             if (i > 0)
               Divider(
                 height: 1,
@@ -623,14 +640,14 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
               ),
             TrackRow(
               key: _locator.keyFor('local:$i'),
-              track: _localTracks[i],
-              queue: _localTracks,
+              track: localTracks[i],
+              queue: localTracks,
               index: i + 1,
             ),
           ],
         ],
         if (visibleAlbums.isNotEmpty) ...[
-          if (_localTracks.isNotEmpty) const SizedBox(height: 14),
+          if (localTracks.isNotEmpty) const SizedBox(height: 14),
           _AlbumGroupLabel(
             label: _sourceFilter == 'all'
                 ? '在线专辑 · ${visibleAlbums.length} 个'
