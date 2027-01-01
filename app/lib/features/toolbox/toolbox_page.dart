@@ -643,18 +643,26 @@ class _ToolboxPageState extends State<ToolboxPage> {
                   ),
                   const SizedBox(height: 7),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.shield_outlined,
-                        size: 13,
-                        color: theme.colorScheme.primary,
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Icon(
+                          Icons.shield_outlined,
+                          size: 13,
+                          color: theme.colorScheme.primary,
+                        ),
                       ),
                       const SizedBox(width: 5),
-                      Text(
-                        '移除仅影响曲库记录/歌单，不删除磁盘文件',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10,
-                          color: theme.colorScheme.primary,
+                      Expanded(
+                        child: Text(
+                          '移除仅影响曲库记录/歌单，不删除磁盘文件',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 10,
+                            color: theme.colorScheme.primary,
+                          ),
                         ),
                       ),
                     ],
@@ -697,9 +705,14 @@ class _ToolboxPageState extends State<ToolboxPage> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  '相似候选 · ${tracks.length} 个文件',
-                  style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
+                Flexible(
+                  child: Text(
+                    '相似候选 · ${tracks.length} 个文件',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
+                  ),
                 ),
               ],
             ),
@@ -707,37 +720,71 @@ class _ToolboxPageState extends State<ToolboxPage> {
             for (final track in tracks)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 7),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.insert_drive_file_outlined,
-                      size: 15,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(
-                        track.path,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 11,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final narrow = constraints.maxWidth < 420;
+                    final info = Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(
+                            Icons.insert_drive_file_outlined,
+                            size: 15,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      track.sizeLabel,
-                      style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
-                    ),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      tooltip: '从曲库移除记录（不删除文件）',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _removeDuplicateFromLibrary(track),
-                      icon: const Icon(Icons.playlist_remove_rounded, size: 18),
-                    ),
-                  ],
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            track.path,
+                            maxLines: narrow ? 2 : 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                    final actions = Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          track.sizeLabel,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 10,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          tooltip: '从曲库移除记录（不删除文件）',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _removeDuplicateFromLibrary(track),
+                          icon: const Icon(
+                            Icons.playlist_remove_rounded,
+                            size: 18,
+                          ),
+                        ),
+                      ],
+                    );
+                    if (!narrow) {
+                      return Row(
+                        children: [
+                          Expanded(child: info),
+                          const SizedBox(width: 12),
+                          actions,
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        info,
+                        Align(alignment: Alignment.centerRight, child: actions),
+                      ],
+                    );
+                  },
                 ),
               ),
           ],
