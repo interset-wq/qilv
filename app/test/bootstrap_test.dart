@@ -2,24 +2,17 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:qilv/core/app_bootstrap.dart';
+import 'package:qilv/features/shared/qilv_logo.dart';
 import 'package:qilv/main.dart';
 
 void main() {
-  testWidgets('core splash uses the app logo', (tester) async {
+  testWidgets('core splash uses the animated app logo', (tester) async {
     await tester.pumpWidget(const CoreSplashApp());
-    final image = tester.widget<Image>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName ==
-                'assets/brand/qilv-icon.png',
-      ),
-    );
-    expect(image.width, 82);
-    expect(image.height, 82);
+    final logo = tester.widget<QilvAnimatedLogo>(find.byType(QilvAnimatedLogo));
+    expect(logo.size, 82);
+    expect(logo.animate, isTrue);
+    expect(tester.takeException(), isNull);
   });
 
   test('generated API tokens are unique URL-safe 256-bit secrets', () {

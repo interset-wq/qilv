@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/library_controller.dart';
@@ -10,6 +9,7 @@ import '../../core/settings_controller.dart';
 import '../assistant/assistant_page.dart';
 import '../discover/discover_page.dart';
 import '../library/library_page.dart';
+import '../shared/qilv_logo.dart';
 import '../library/local_playlist_page.dart';
 import '../online/collections_page.dart';
 import '../online/lyrics_page.dart';
@@ -481,12 +481,7 @@ class _AppShellState extends State<AppShell> {
               padding: const EdgeInsets.fromLTRB(13, 0, 13, 26),
               child: Row(
                 children: [
-                  SvgPicture.asset(
-                    'assets/brand/qilv-mark.svg',
-                    width: 34,
-                    height: 34,
-                    semanticsLabel: '栖律标志',
-                  ),
+                  const QilvAnimatedLogo(size: 34),
                   const SizedBox(width: 11),
                   Text(
                     '栖律',

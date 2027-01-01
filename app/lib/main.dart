@@ -11,6 +11,7 @@ import 'app.dart';
 import 'core/app_bootstrap.dart';
 import 'core/audio_handler.dart';
 import 'core/desktop_core.dart';
+import 'features/shared/qilv_logo.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -120,16 +121,7 @@ class CoreSplashApp extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(26),
-                child: Image.asset(
-                  'assets/brand/qilv-icon.png',
-                  width: 82,
-                  height: 82,
-                  fit: BoxFit.cover,
-                  semanticLabel: '栖律应用图标',
-                ),
-              ),
+              const QilvAnimatedLogo(size: 82),
               const SizedBox(height: 22),
               const Text(
                 '栖律',

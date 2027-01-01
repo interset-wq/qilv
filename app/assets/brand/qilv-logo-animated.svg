@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">栖律 QILV animated logo</title>
+  <style>
+    .bg { animation: qilv-bg 2.2s cubic-bezier(.16,1,.3,1) both; transform-origin: 256px 256px; }
+    .outer { animation: qilv-outer 2s cubic-bezier(.16,1,.3,1) both; transform-origin: 256px 256px; }
+    .middle { animation: qilv-middle 2s cubic-bezier(.16,1,.3,1) .12s both; transform-origin: 256px 256px; }
+    .inner { animation: qilv-inner 2s cubic-bezier(.16,1,.3,1) .24s both; transform-origin: 256px 256px; }
+    .dot { animation: qilv-dot 2s cubic-bezier(.16,1,.3,1) both; transform-origin: 354px 158px; }
+    .pulse { animation: qilv-pulse 1.6s ease-out .9s both; transform-origin: 354px 158px; }
+    @keyframes qilv-bg { from { opacity: 0; transform: scale(.88); } 70% { transform: scale(1.02); } to { opacity: 1; transform: scale(1); } }
+    @keyframes qilv-outer { from { opacity: 0; transform: rotate(-110deg) scale(.82); } to { opacity: 1; transform: rotate(0) scale(1); } }
+    @keyframes qilv-middle { from { opacity: 0; transform: rotate(130deg) scale(.82); } to { opacity: 1; transform: rotate(0) scale(1); } }
+    @keyframes qilv-inner { from { opacity: 0; transform: rotate(-150deg) scale(.82); } to { opacity: 1; transform: rotate(0) scale(1); } }
+    @keyframes qilv-dot { 0% { opacity: 0; transform: translate(-54px, 62px) scale(0); } 60% { opacity: 1; transform: translate(4px,-6px) scale(1.25); } 80% { transform: translate(0,0) scale(.9); } 100% { opacity: 1; transform: translate(0,0) scale(1); } }
+    @keyframes qilv-pulse { 0% { opacity: 0; transform: scale(.9); } 45% { opacity: .58; } 100% { opacity: 0; transform: scale(2.4); } }
+  </style>
+  <rect class="bg" width="512" height="512" rx="112" fill="#FFFFFF"/>
+  <g class="outer" fill="none" stroke="#172333" stroke-width="24" stroke-linecap="round">
+    <path d="M406 256 A150 150 0 1 1 256 106"/>
+  </g>
+  <g class="middle" fill="none" stroke="#42B8A7" stroke-width="20" stroke-linecap="round">
+    <path d="M360 256 A104 104 0 1 1 256 152"/>
+  </g>
+  <g class="inner" fill="none" stroke="#172333" stroke-width="16" stroke-linecap="round">
+    <path d="M314 256 A58 58 0 1 1 256 198"/>
+  </g>
+  <circle class="pulse" cx="354" cy="158" r="17" fill="none" stroke="#F2B66D" stroke-width="4"/>
+  <circle class="dot" cx="354" cy="158" r="15" fill="#F2B66D"/>
+</svg>
