@@ -3,16 +3,16 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/lyrics.dart';
+import '../../core/lyrics_source.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
-import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
 import '../../theme/qilv_art.dart';
+import '../shared/karaoke_lyrics.dart';
+import '../shared/lyrics_settings_sheet.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'lyrics_mobile.dart';
-
-enum _LyricMode { original, translation, romanization }
 
 class LyricsPage extends StatefulWidget {
   const LyricsPage({super.key});
@@ -27,7 +27,6 @@ class _LyricsPageState extends State<LyricsPage> {
   String _sourceLabel = '';
   bool _loading = false;
   String? _error;
-  _LyricMode _mode = _LyricMode.original;
 
   String _keyFor(LocalTrack track) =>
       '${track.path}|${track.remoteSource}|${track.remoteId}|${track.title}';
@@ -40,7 +39,6 @@ class _LyricsPageState extends State<LyricsPage> {
         _sourceLabel = '';
         _error = null;
         _loading = false;
-        _mode = _LyricMode.original;
       }
       return;
     }
@@ -49,7 +47,6 @@ class _LyricsPageState extends State<LyricsPage> {
     _trackKey = key;
     _lyrics = '';
     _error = null;
-    _mode = _LyricMode.original;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadLyrics(track, preferLocal: !track.isRemote);
     });
@@ -71,6 +68,22 @@ class _LyricsPageState extends State<LyricsPage> {
       var raw = '';
       if (preferLocal) {
         raw = await api.trackLyrics(track.path);
+        if (raw.trim().isEmpty && online.online.enabled) {
+          try {
+            final matched = await _resolveRemoteTrack(track, online);
+            if (matched != null) {
+              final matchedLyrics = await online.fetchLyrics(matched);
+              if (matchedLyrics.trim().isNotEmpty) {
+                raw = matchedLyrics;
+                final matchedName =
+                    online.sourceById(matched.source)?.name ?? matched.source;
+                label = '$matchedName · 在线匹配歌词';
+              }
+            }
+          } catch (_) {
+            // Keep the local result when the online fallback fails.
+          }
+        }
       } else {
         final remote = await _resolveRemoteTrack(
           track,
@@ -123,59 +136,8 @@ class _LyricsPageState extends State<LyricsPage> {
     LocalTrack track,
     OnlineController online, {
     String preferredSource = '',
-  }) async {
-    final payload = track.remotePayload;
-    if (track.isRemote &&
-        payload != null &&
-        (preferredSource.isEmpty || preferredSource == track.remoteSource)) {
-      return RemoteTrack.fromJson(
-        Map<String, dynamic>.from(payload),
-        fallbackSource: track.remoteSource,
-      );
-    }
-    if (track.path.startsWith('http')) return null;
-    final preferred = preferredSource.trim();
-    final sources = [
-      for (final source in online.activeSources)
-        if (source.capabilities?.lyrics == true &&
-            source.capabilities?.search == true &&
-            (preferred.isNotEmpty
-                ? source.id == preferred
-                : (source.capabilities?.previewOnly != true ||
-                      (track.isRemote && source.id == track.remoteSource))))
-          source,
-    ];
-    if (sources.isEmpty) return null;
-    final result = await online.api.searchOnline(
-      [track.title, track.artist].where((v) => v.trim().isNotEmpty).join(' '),
-      [for (final source in sources) source.id],
-      credentials: online.nonEmptyCredentials,
-    );
-    final groups = result['groups'];
-    if (groups is! List) return null;
-    final candidates = <RemoteTrack>[];
-    for (final group in groups.whereType<Map>()) {
-      final sourceId = '${group['source'] ?? ''}';
-      final songs = group['songs'];
-      if (songs is! List) continue;
-      for (final song in songs.whereType<Map>()) {
-        final remote = RemoteTrack.fromJson(
-          Map<String, dynamic>.from(song),
-          fallbackSource: sourceId,
-        );
-        if (remote.id.isNotEmpty) candidates.add(remote);
-      }
-    }
-    if (candidates.isEmpty) return null;
-    return bestSourceMatch(
-          candidates,
-          title: track.title,
-          artist: track.artist,
-          duration: track.duration,
-          sourceId: preferred,
-        ) ??
-        candidates.first;
-  }
+  }) =>
+      resolveRemoteLyricsTrack(online, track, preferredSource: preferredSource);
 
   Future<void> _changeSource(LocalTrack track) async {
     final online = context.read<OnlineController>();
@@ -285,18 +247,12 @@ class _LyricsPageState extends State<LyricsPage> {
     final compact = width < 620;
     if (compact) {
       final parsed = parseLyrics(_lyrics);
-      var mode = _mode.index;
-      if (!parsed.hasTranslation && mode == 1) mode = 0;
-      if (!parsed.hasRomanization && mode == 2) mode = 0;
       return MobileLyricsView(
         track: track,
         parsed: parsed,
         sourceLabel: _sourceLabel,
         loading: _loading,
         error: _error,
-        modeIndex: mode,
-        onModeChanged: (index) =>
-            setState(() => _mode = _LyricMode.values[index]),
         onChangeSource: track == null ? null : () => _changeSource(track),
       );
     }
@@ -363,13 +319,6 @@ class _LyricsPageState extends State<LyricsPage> {
     final parsed = parseLyrics(_lyrics);
     final hasTranslation = parsed.hasTranslation;
     final hasRomanization = parsed.hasRomanization;
-    if (!hasTranslation && _mode == _LyricMode.translation) {
-      _mode = _LyricMode.original;
-    }
-    if (!hasRomanization && _mode == _LyricMode.romanization) {
-      _mode = _LyricMode.original;
-    }
-    final active = parsed.activeIndexAt(player.position);
     final sourceLine = _sourceLabel.isEmpty ? '尚未读取歌词' : '歌词来源　$_sourceLabel';
     return Container(
       height: 455,
@@ -398,16 +347,26 @@ class _LyricsPageState extends State<LyricsPage> {
                   ),
                 ),
               ),
-              Wrap(
-                spacing: 4,
-                children: [
-                  _modeChip('原文', _LyricMode.original, true),
-                  if (hasTranslation)
-                    _modeChip('译文', _LyricMode.translation, true),
-                  if (hasRomanization)
-                    _modeChip('罗马音', _LyricMode.romanization, true),
-                ],
-              ),
+              if (parsed.isTimed)
+                IconButton(
+                  tooltip: '歌词设置',
+                  onPressed: () => showLyricsSettingsSheet(
+                    context,
+                    hasTranslation: hasTranslation,
+                    hasRomanization: hasRomanization,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
+                  icon: Icon(
+                    Icons.tune_rounded,
+                    size: 17,
+                    color: Colors.white.withValues(alpha: .75),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 14),
@@ -474,60 +433,13 @@ class _LyricsPageState extends State<LyricsPage> {
             )
           else
             Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                itemCount: parsed.lines.length,
-                itemBuilder: (context, index) {
-                  final line = parsed.lines[index];
-                  final current = index == active;
-                  final primary = switch (_mode) {
-                    _LyricMode.original => line.text,
-                    _LyricMode.translation =>
-                      line.translation.isEmpty ? line.text : line.translation,
-                    _LyricMode.romanization =>
-                      line.romanization.isEmpty ? line.text : line.romanization,
-                  };
-                  final secondary = _mode == _LyricMode.original
-                      ? [
-                          if (line.translation.isNotEmpty) line.translation,
-                          if (line.romanization.isNotEmpty) line.romanization,
-                        ].join('  ')
-                      : '';
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Column(
-                      children: [
-                        Text(
-                          primary,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: current
-                                ? Colors.white
-                                : const Color(0xFF82969B),
-                            fontSize: current ? 19 : 14,
-                            fontWeight: current
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            height: 1.45,
-                          ),
-                        ),
-                        if (secondary.isNotEmpty) ...[
-                          const SizedBox(height: 5),
-                          Text(
-                            secondary,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: const Color(0xFF8AC4AE)
-                                  .withValues(alpha: current ? 1 : .72),
-                              fontSize: 11,
-                              height: 1.5,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  );
-                },
+              child: KaraokeLyricsView(
+                parsed: parsed,
+                position: player.position,
+                onSeek: player.seek,
+                fontSize: 14.5,
+                activeFontSize: 18,
+                padding: EdgeInsets.zero,
               ),
             ),
           const SizedBox(height: 4),
@@ -537,35 +449,6 @@ class _LyricsPageState extends State<LyricsPage> {
             style: TextStyle(color: Color(0xFF82969A), fontSize: 9),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _modeChip(String label, _LyricMode mode, bool enabled) {
-    final active = _mode == mode;
-    return InkWell(
-      onTap: enabled ? () => setState(() => _mode = mode) : null,
-      borderRadius: BorderRadius.circular(7),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(7),
-          border: Border.all(
-            color: active
-                ? const Color(0xFF80B8A7)
-                : Colors.white.withValues(alpha: .16),
-          ),
-          color: active
-              ? const Color(0xFF438D7B).withValues(alpha: .28)
-              : Colors.white.withValues(alpha: .04),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: active ? const Color(0xFFD3EEE4) : const Color(0xFFC7D4D1),
-            fontSize: 10,
-          ),
-        ),
       ),
     );
   }

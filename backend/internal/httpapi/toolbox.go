@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dhowden/tag"
 	"github.com/interset-wq/qilv/backend/internal/storage"
 )
 
@@ -72,17 +73,31 @@ func (s *Server) trackLyrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sidecar := strings.TrimSuffix(path, filepath.Ext(path)) + ".lrc"
-	info, err := os.Stat(sidecar)
-	if err != nil || info.IsDir() || info.Size() > 512*1024 {
-		writeJSON(w, http.StatusOK, map[string]any{"lyrics": "", "found": false})
-		return
+	if info, err := os.Stat(sidecar); err == nil && !info.IsDir() && info.Size() <= 512*1024 {
+		if content, err := os.ReadFile(sidecar); err == nil {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"lyrics": string(content),
+				"found":  true,
+				"source": "sidecar",
+			})
+			return
+		}
 	}
-	content, err := os.ReadFile(sidecar)
-	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"lyrics": "", "found": false})
-		return
+	if file, err := os.Open(path); err == nil {
+		defer file.Close()
+		if metadata, err := tag.ReadFrom(file); err == nil {
+			lyrics := strings.TrimSpace(metadata.Lyrics())
+			if lyrics != "" && len(lyrics) <= 512*1024 {
+				writeJSON(w, http.StatusOK, map[string]any{
+					"lyrics": lyrics,
+					"found":  true,
+					"source": "embedded",
+				})
+				return
+			}
+		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"lyrics": string(content), "found": true})
+	writeJSON(w, http.StatusOK, map[string]any{"lyrics": "", "found": false})
 }
 
 func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {

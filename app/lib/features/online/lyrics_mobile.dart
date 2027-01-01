@@ -5,9 +5,11 @@ import '../../core/lyrics.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../shared/cover_art.dart';
+import '../shared/karaoke_lyrics.dart';
+import '../shared/lyrics_settings_sheet.dart';
 
 /// Immersive mobile lyrics screen with a dark gradient, compact player header,
-/// mode pills, and auto-scrolling synced lines.
+/// karaoke lyrics, settings, and source switching.
 class MobileLyricsView extends StatefulWidget {
   const MobileLyricsView({
     super.key,
@@ -16,8 +18,6 @@ class MobileLyricsView extends StatefulWidget {
     required this.sourceLabel,
     required this.loading,
     required this.error,
-    required this.modeIndex,
-    required this.onModeChanged,
     required this.onChangeSource,
   });
 
@@ -26,8 +26,6 @@ class MobileLyricsView extends StatefulWidget {
   final String sourceLabel;
   final bool loading;
   final String? error;
-  final int modeIndex;
-  final ValueChanged<int> onModeChanged;
   final VoidCallback? onChangeSource;
 
   @override
@@ -35,32 +33,6 @@ class MobileLyricsView extends StatefulWidget {
 }
 
 class _MobileLyricsViewState extends State<MobileLyricsView> {
-  final _scroll = ScrollController();
-  int _lastActive = -1;
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  void _followActive(int active, int count) {
-    if (active < 0 || active == _lastActive || !_scroll.hasClients) return;
-    _lastActive = active;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
-      final target = (active * 62.0 - 130).clamp(
-        0.0,
-        _scroll.position.maxScrollExtent,
-      );
-      _scroll.animateTo(
-        target,
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOutCubic,
-      );
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
@@ -81,7 +53,7 @@ class _MobileLyricsViewState extends State<MobileLyricsView> {
                 children: [
                   _playerHeader(context, player, track),
                   const SizedBox(height: 10),
-                  _modeRow(),
+                  _headerRow(),
                   const SizedBox(height: 6),
                   Expanded(child: _lyricsArea(player, track)),
                 ],
@@ -234,13 +206,8 @@ class _MobileLyricsViewState extends State<MobileLyricsView> {
     );
   }
 
-  Widget _modeRow() {
+  Widget _headerRow() {
     final parsed = widget.parsed;
-    final modes = <(int, String, bool)>[
-      (0, '原文', true),
-      (1, '译文', parsed.hasTranslation),
-      (2, '罗马音', parsed.hasRomanization),
-    ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
@@ -256,16 +223,23 @@ class _MobileLyricsViewState extends State<MobileLyricsView> {
               ),
             ),
           ),
-          for (final (index, label, enabled) in modes)
-            if (enabled)
-              Padding(
-                padding: const EdgeInsets.only(left: 6),
-                child: _ModePill(
-                  label: label,
-                  active: widget.modeIndex == index,
-                  onTap: () => widget.onModeChanged(index),
-                ),
+          if (parsed.isTimed)
+            IconButton(
+              tooltip: '歌词设置',
+              onPressed: () => showLyricsSettingsSheet(
+                context,
+                hasTranslation: parsed.hasTranslation,
+                hasRomanization: parsed.hasRomanization,
               ),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+              icon: Icon(
+                Icons.tune_rounded,
+                size: 18,
+                color: Colors.white.withValues(alpha: .72),
+              ),
+            ),
           if (widget.onChangeSource != null)
             Padding(
               padding: const EdgeInsets.only(left: 4),
@@ -399,58 +373,13 @@ class _MobileLyricsViewState extends State<MobileLyricsView> {
         ),
       );
     }
-    final active = parsed.activeIndexAt(player.position);
-    _followActive(active, parsed.lines.length);
-    return ListView.builder(
-      controller: _scroll,
-      padding: const EdgeInsets.fromLTRB(22, 16, 22, 34),
-      itemCount: parsed.lines.length,
-      itemBuilder: (context, index) {
-        final line = parsed.lines[index];
-        final current = index == active;
-        final primary = switch (widget.modeIndex) {
-          1 => line.translation.isEmpty ? line.text : line.translation,
-          2 => line.romanization.isEmpty ? line.text : line.romanization,
-          _ => line.text,
-        };
-        final secondary = widget.modeIndex == 0
-            ? [
-                if (line.translation.isNotEmpty) line.translation,
-                if (line.romanization.isNotEmpty) line.romanization,
-              ].join('  ')
-            : '';
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          child: Column(
-            children: [
-              Text(
-                primary,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: current
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: .46),
-                  fontSize: current ? 21 : 16,
-                  fontWeight: current ? FontWeight.w700 : FontWeight.w500,
-                  height: 1.4,
-                ),
-              ),
-              if (current && secondary.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  secondary,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFF80CCBA),
-                    fontSize: 12.5,
-                    height: 1.45,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
+    return KaraokeLyricsView(
+      parsed: parsed,
+      position: player.position,
+      onSeek: player.seek,
+      fontSize: 15.5,
+      activeFontSize: 19.5,
+      padding: const EdgeInsets.symmetric(horizontal: 22),
     );
   }
 
@@ -458,44 +387,5 @@ class _MobileLyricsViewState extends State<MobileLyricsView> {
     final minutes = value.inMinutes;
     final seconds = value.inSeconds % 60;
     return '$minutes:${seconds.toString().padLeft(2, '0')}';
-  }
-}
-
-class _ModePill extends StatelessWidget {
-  const _ModePill({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: active
-          ? const Color(0xFF2E7C6C)
-          : Colors.white.withValues(alpha: .09),
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: active
-                  ? Colors.white
-                  : Colors.white.withValues(alpha: .72),
-              fontSize: 11.5,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
