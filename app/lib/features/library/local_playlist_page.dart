@@ -656,6 +656,7 @@ class _HeaderActions extends StatelessWidget {
         PlaylistHeaderAction(
           icon: Icons.shuffle_rounded,
           label: '随机',
+          showLabel: false,
           onTap: enabled && caps.canShuffle
               ? () => _play(context, shuffle: true)
               : null,

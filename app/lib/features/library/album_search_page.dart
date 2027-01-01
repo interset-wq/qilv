@@ -489,6 +489,7 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
                                                 PlaylistHeaderAction(
                                                   icon: Icons.shuffle_rounded,
                                                   label: '随机',
+                                                  showLabel: false,
                                                   onTap: () =>
                                                       _playLocal(shuffle: true),
                                                 ),

@@ -13,6 +13,7 @@ import '../discover/discover_widgets.dart';
 import '../online/online_common.dart';
 import '../shared/cover_art.dart';
 import '../shared/playlist_detail_widgets.dart';
+import '../shared/playlist_header_actions.dart';
 import '../shared/playlist_locate.dart';
 import '../shared/state_views.dart';
 import '../shell/player_bar.dart';
@@ -819,39 +820,11 @@ class _HeaderActions extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        SizedBox(
-          width: 47,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Material(
-                color: Colors.white.withValues(alpha: .16),
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: enabled ? onShuffle : null,
-                  child: SizedBox.square(
-                    dimension: 44,
-                    child: Icon(
-                      Icons.shuffle_rounded,
-                      size: 21,
-                      color: Colors.white.withValues(
-                        alpha: enabled ? .94 : .34,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                '随机',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: enabled ? .76 : .38),
-                  fontSize: 10.5,
-                ),
-              ),
-            ],
-          ),
+        PlaylistHeaderAction(
+          icon: Icons.shuffle_rounded,
+          label: '随机',
+          showLabel: false,
+          onTap: enabled ? onShuffle : null,
         ),
       ],
     );

@@ -144,7 +144,8 @@ void main() {
     expect(find.text('本地歌单'), findsOneWidget);
     expect(find.text('夜行歌单'), findsOneWidget);
     expect(find.text('播放全部'), findsOneWidget);
-    expect(find.text('随机'), findsOneWidget);
+    expect(find.byTooltip('随机'), findsOneWidget);
+    expect(find.text('随机'), findsNothing);
     expect(find.byTooltip('批量操作'), findsOneWidget);
     expect(find.text('批量操作'), findsNothing);
     expect(find.text('这个歌单还是空的'), findsOneWidget);
