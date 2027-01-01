@@ -13,6 +13,7 @@ import '../shared/cover_art.dart';
 import '../shared/expandable_description.dart';
 import '../shared/playlist_detail_widgets.dart';
 import '../shared/playlist_header_actions.dart';
+import '../shared/playlist_index_label.dart';
 import '../shared/playlist_locate.dart';
 import '../shared/source_logo.dart';
 import '../shared/state_views.dart';
@@ -110,11 +111,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
   }
 
   int? _currentIndex(PlayerController player) {
-    final current = player.current;
-    if (current == null) return null;
-    final index = _songs.indexWhere(
-      (track) => isCurrentRemoteTrack(current, track),
-    );
+    final index = findCurrentRemoteIndex(_songs, player.current);
     return index < 0 ? null : index;
   }
 
@@ -512,33 +509,36 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                         if (ranking)
                                           Row(
                                             children: [
-                                              SizedBox(
-                                                width: 28,
-                                                child: Text(
-                                                  '${visibleSongs[v].$1 + 1}',
-                                                  textAlign: TextAlign.center,
-                                                  style: theme.textTheme.titleMedium?.copyWith(
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w800,
-                                                    color:
-                                                        visibleSongs[v].$1 == 0
-                                                        ? theme
-                                                              .colorScheme
-                                                              .primary
-                                                        : (visibleSongs[v].$1 <
-                                                                  3
-                                                              ? const Color(
-                                                                  0xFFC97E62,
-                                                                )
-                                                              : theme
-                                                                    .colorScheme
-                                                                    .onSurfaceVariant
-                                                                    .withValues(
-                                                                      alpha:
-                                                                          .68,
-                                                                    )),
-                                                  ),
-                                                ),
+                                              PlaylistIndexLabel(
+                                                value: visibleSongs[v].$1 + 1,
+                                                width: 36,
+                                                style: theme
+                                                    .textTheme
+                                                    .titleMedium
+                                                    ?.copyWith(
+                                                      fontSize: 14,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color:
+                                                          visibleSongs[v].$1 ==
+                                                              0
+                                                          ? theme
+                                                                .colorScheme
+                                                                .primary
+                                                          : (visibleSongs[v]
+                                                                        .$1 <
+                                                                    3
+                                                                ? const Color(
+                                                                    0xFFC97E62,
+                                                                  )
+                                                                : theme
+                                                                      .colorScheme
+                                                                      .onSurfaceVariant
+                                                                      .withValues(
+                                                                        alpha:
+                                                                            .68,
+                                                                      )),
+                                                    ),
                                               ),
                                               Expanded(
                                                 child: RemoteTrackRow(

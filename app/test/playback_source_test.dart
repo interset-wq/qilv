@@ -235,4 +235,86 @@ void main() {
       expect(playbackQualityBadge(lossless, resolvedFormat: 'flac'), '无损');
     },
   );
+
+  test(
+    'source-switched remote track still matches original playlist entry',
+    () {
+      const original = RemoteTrack(
+        id: '100',
+        name: '晴天',
+        artist: '周杰伦',
+        album: '叶惠美',
+        source: 'netease',
+        duration: 269,
+      );
+      const other = RemoteTrack(
+        id: '7',
+        name: '七里香',
+        artist: '周杰伦',
+        album: '七里香',
+        source: 'netease',
+        duration: 299,
+      );
+      const switched = LocalTrack(
+        path: '',
+        title: '晴天',
+        artist: '周杰伦',
+        album: '叶惠美',
+        format: 'mp3',
+        size: 0,
+        duration: 270,
+        favorite: false,
+        remoteSource: 'qq',
+        remoteId: '9001',
+        remotePayload: {
+          'id': '9001',
+          'name': '晴天',
+          'artist': '周杰伦',
+          'source': 'qq',
+          'duration': 270,
+        },
+      );
+      expect(isCurrentRemoteTrack(switched, original), isTrue);
+      expect(findCurrentRemoteIndex([other, original], switched), 1);
+      expect(isCurrentRemoteTrack(switched, other), isFalse);
+      const exact = RemoteTrack(
+        id: '9001',
+        name: '晴天',
+        artist: '周杰伦',
+        album: '叶惠美',
+        source: 'qq',
+        duration: 270,
+      );
+      expect(findCurrentRemoteIndex([original, exact], switched), 1);
+
+      const differentDuration = LocalTrack(
+        path: '',
+        title: '晴天',
+        artist: '周杰伦',
+        album: '',
+        format: 'mp3',
+        size: 0,
+        duration: 60,
+        favorite: false,
+        remoteSource: 'qq',
+        remoteId: '2',
+        remotePayload: {'id': '2'},
+      );
+      expect(isCurrentRemoteTrack(differentDuration, original), isFalse);
+      const differentArtist = LocalTrack(
+        path: '',
+        title: '晴天',
+        artist: '其他歌手',
+        album: '',
+        format: 'mp3',
+        size: 0,
+        duration: 269,
+        favorite: false,
+        remoteSource: 'qq',
+        remoteId: '3',
+        remotePayload: {'id': '3'},
+      );
+      expect(isCurrentRemoteTrack(differentArtist, original), isFalse);
+    },
+  );
 }

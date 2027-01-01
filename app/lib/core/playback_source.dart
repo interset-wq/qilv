@@ -29,12 +29,69 @@ bool samePlaybackTrack(LocalTrack? current, LocalTrack track) {
       : current.path == track.path;
 }
 
-/// Whether [current] is the remote provider result [track].
-bool isCurrentRemoteTrack(LocalTrack? current, RemoteTrack track) =>
-    current != null &&
-    current.isRemote &&
-    current.remoteSource == track.source &&
-    current.remoteId == track.id;
+/// Whether [current] is the remote provider result [track]. When playback has
+/// switched to another provider, the replaced queue item keeps the same
+/// recording metadata, so fall back to matching title/artist/duration.
+bool isCurrentRemoteTrack(LocalTrack? current, RemoteTrack track) {
+  if (current == null || !current.isRemote) return false;
+  if (current.remoteSource == track.source && current.remoteId == track.id) {
+    return true;
+  }
+  return _sameRemoteMetadata(
+    current,
+    title: track.name,
+    artist: track.artist,
+    duration: track.duration,
+  );
+}
+
+/// Finds the playlist entry representing [current], preferring an exact
+/// provider id match before falling back to metadata after a source switch.
+int findCurrentRemoteIndex(List<RemoteTrack> tracks, LocalTrack? current) {
+  if (current == null || !current.isRemote) return -1;
+  for (var i = 0; i < tracks.length; i++) {
+    if (current.remoteSource == tracks[i].source &&
+        current.remoteId == tracks[i].id) {
+      return i;
+    }
+  }
+  for (var i = 0; i < tracks.length; i++) {
+    if (_sameRemoteMetadata(
+      current,
+      title: tracks[i].name,
+      artist: tracks[i].artist,
+      duration: tracks[i].duration,
+    )) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+bool _sameRemoteMetadata(
+  LocalTrack current, {
+  required String title,
+  required String artist,
+  required int duration,
+}) {
+  final currentTitle = _normalizeMatchText(current.title);
+  final targetTitle = _normalizeMatchText(title);
+  if (currentTitle.isEmpty || currentTitle != targetTitle) return false;
+  final currentArtist = _normalizeMatchText(current.artist);
+  final targetArtist = _normalizeMatchText(artist);
+  if (currentArtist.isNotEmpty &&
+      targetArtist.isNotEmpty &&
+      !currentArtist.contains(targetArtist) &&
+      !targetArtist.contains(currentArtist)) {
+    return false;
+  }
+  if (current.duration > 0 &&
+      duration > 0 &&
+      (current.duration - duration).abs() > 15) {
+    return false;
+  }
+  return true;
+}
 
 /// Returns the display key used to resolve a track's source logo: `local`
 /// for files on disk and the provider id for remote tracks.

@@ -10,6 +10,7 @@ import 'metadata_editor.dart';
 import 'synced_lyrics.dart';
 import 'track_actions.dart';
 import '../shared/cover_art.dart';
+import '../shared/playlist_index_label.dart';
 
 class TrackRow extends StatelessWidget {
   const TrackRow({
@@ -53,29 +54,38 @@ class TrackRow extends StatelessWidget {
                     child: Row(
                       children: [
                         if (!compact) ...[
-                          SizedBox(
-                            width: 26,
-                            child: Center(
-                              child: isCurrent
-                                  ? Icon(
-                                      Icons.graphic_eq_rounded,
-                                      size: 17,
-                                      color: theme.colorScheme.primary,
-                                    )
-                                  : Text(
-                                      index == null
-                                          ? '—'
-                                          : index!.toString().padLeft(2, '0'),
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(
-                                            fontSize: 11,
-                                            color: theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                          ),
-                                    ),
+                          if (isCurrent)
+                            SizedBox(
+                              width: 32,
+                              child: Icon(
+                                Icons.graphic_eq_rounded,
+                                size: 17,
+                                color: theme.colorScheme.primary,
+                              ),
+                            )
+                          else if (index == null)
+                            SizedBox(
+                              width: 32,
+                              child: Center(
+                                child: Text(
+                                  '—',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    fontSize: 11,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            PlaylistIndexLabel(
+                              value: index!,
+                              pad: true,
+                              width: 32,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontSize: 11,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
-                          ),
                           const SizedBox(width: 8),
                         ],
                         QilvTrackCover(track: track, size: compact ? 48 : 36),

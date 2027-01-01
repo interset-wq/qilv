@@ -10,6 +10,7 @@ import '../../core/models.dart';
 import '../../core/online_controller.dart';
 import '../online/online_common.dart';
 import '../shared/mobile_ui.dart';
+import '../shared/playlist_index_label.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
@@ -698,17 +699,17 @@ class _DiscoverPageState extends State<DiscoverPage> {
                   ),
                   child: Row(
                     children: [
-                      SizedBox(
-                        width: 24,
-                        child: Text(
-                          (i + 1).toString().padLeft(2, '0'),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: i < 2
-                                ? const Color(0xFFBD796E)
-                                : theme.colorScheme.onSurfaceVariant,
-                          ),
+                      PlaylistIndexLabel(
+                        value: i + 1,
+                        pad: true,
+                        width: 32,
+                        alignment: Alignment.centerLeft,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: i < 2
+                              ? const Color(0xFFBD796E)
+                              : theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       Expanded(

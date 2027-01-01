@@ -725,7 +725,7 @@ class _LibraryPageState extends State<LibraryPage> {
       padding: const EdgeInsets.symmetric(horizontal: 13),
       child: Row(
         children: [
-          const SizedBox(width: 82),
+          const SizedBox(width: 88),
           Expanded(flex: 5, child: Text('曲目', style: style)),
           if (showAlbum) Expanded(flex: 3, child: Text('专辑', style: style)),
           const SizedBox(width: 12),

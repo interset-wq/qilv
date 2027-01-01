@@ -163,9 +163,8 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
       if (samePlaybackTrack(current, _localTracks[i])) return 'local:$i';
     }
     final remote = _visibleRemoteTracks;
-    for (var i = 0; i < remote.length; i++) {
-      if (isCurrentRemoteTrack(current, remote[i])) return 'remote:$i';
-    }
+    final remoteIndex = findCurrentRemoteIndex(remote, current);
+    if (remoteIndex >= 0) return 'remote:$remoteIndex';
     return null;
   }
 

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/models.dart';
 import '../online/online_common.dart';
 import '../shared/mobile_ui.dart';
+import '../shared/playlist_index_label.dart';
 import '../shell/shell_navigation.dart';
 import 'discover_widgets.dart';
 
@@ -242,22 +243,19 @@ class DiscoverMobileFeed extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              SizedBox(
-                width: 26,
-                child: Text(
-                  '${i + 1}',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: i == 0
-                        ? theme.colorScheme.primary
-                        : (i < 3
-                              ? const Color(0xFFC97E62)
-                              : theme.colorScheme.onSurfaceVariant.withValues(
-                                  alpha: .65,
-                                )),
-                  ),
+              PlaylistIndexLabel(
+                value: i + 1,
+                width: 34,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: i == 0
+                      ? theme.colorScheme.primary
+                      : (i < 3
+                            ? const Color(0xFFC97E62)
+                            : theme.colorScheme.onSurfaceVariant.withValues(
+                                alpha: .65,
+                              )),
                 ),
               ),
               const SizedBox(width: 4),

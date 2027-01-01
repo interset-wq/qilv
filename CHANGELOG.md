@@ -4,6 +4,8 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Fixed the playlist locate button and current-row highlight after automatic or manual source switching: remote track matching now prefers the exact provider id and falls back to recording title/artist/duration metadata when playback has moved to another source.
+- Fixed playlist sequence numbers wrapping for three-digit indexes (for example 222) by introducing a shared fixed-width, single-line index label with shrink-to-fit behavior across library, local playlist, chart, and hot-song lists.
 - Simplified local and remote playlist detail track surfaces by removing the redundant “歌曲 / 数量” header row and moving the track count into the primary button label (`播放全部（N）`).
 - Fixed the full-screen player rendering outside the shell (including playlist detail fallback routes) by wrapping `NowPlayingView` in a `Material` surface, resolving the missing-Material errors and restoring the player page.
 - Redesigned the source manager around a shared compact source card for desktop and mobile: removed redundant explanatory text, added per-source enable switches, up/down priority controls, and a concise online-status bar; enabled sources and priority order are persisted locally and applied to discovery feeds, search, rankings, collections, lyrics matching, metadata matching, source switching, and assistant/player source lists.
