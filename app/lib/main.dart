@@ -120,18 +120,14 @@ class CoreSplashApp extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 82,
-                height: 82,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(26),
-                ),
-                child: Icon(
-                  Icons.graphic_eq_rounded,
-                  size: 38,
-                  color: Theme.of(context).colorScheme.primary,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: Image.asset(
+                  'assets/brand/qilv-icon.png',
+                  width: 82,
+                  height: 82,
+                  fit: BoxFit.cover,
+                  semanticLabel: '栖律应用图标',
                 ),
               ),
               const SizedBox(height: 22),
