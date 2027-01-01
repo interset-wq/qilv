@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/api_client.dart';
 import '../../core/local_metadata.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
@@ -132,7 +131,7 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
       return;
     }
     final generation = ++_searchGeneration;
-    final failures = <String>[];
+    var failedSources = 0;
     setState(() {
       _searching = true;
       _matchError = null;
@@ -145,11 +144,8 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
           try {
             final tracks = await online.searchTracksOnSource(source.id, query);
             return tracks.take(8).toList();
-          } on ApiException catch (exception) {
-            failures.add('${source.name}：${exception.friendlyMessage}');
-            return const <RemoteTrack>[];
-          } catch (exception) {
-            failures.add('${source.name}：$exception');
+          } catch (_) {
+            failedSources++;
             return const <RemoteTrack>[];
           }
         }(),
@@ -167,10 +163,10 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
       _searching = false;
       _matches = matches;
       _matchError = matches.isEmpty
-          ? (failures.isEmpty
-                ? '没有找到匹配的在线曲目，请调整曲名或歌手后重试'
-                : '在线匹配失败：${failures.first}')
-          : (failures.isEmpty ? null : '部分来源未返回结果：${failures.first}');
+          ? (failedSources == sources.length
+                ? '暂时无法匹配，请稍后重试'
+                : '未找到匹配曲目，请调整曲名或歌手')
+          : null;
     });
   }
 
@@ -234,29 +230,10 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
                     source: previewSource,
                   ),
                   const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '封面预览',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _coverUrl.isNotEmpty
-                              ? '已选择在线封面，保存后缓存到本地曲库。'
-                              : widget.track.cover.trim().isNotEmpty
-                              ? '当前封面来自音频内嵌图片或本地缓存。'
-                              : '暂无封面，可在下方匹配在线曲目后补全。',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 12,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    '封面预览',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -380,26 +357,18 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
                 decoration: const InputDecoration(labelText: '专辑'),
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _searching ? null : _searchOnline,
-                    icon: _searching
-                        ? const SizedBox.square(
-                            dimension: 15,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.travel_explore_rounded, size: 18),
-                    label: Text(_matches.isEmpty ? '在线匹配信息与封面' : '重新匹配'),
-                  ),
-                  if (_searching) ...[
-                    const SizedBox(width: 10),
-                    Text(
-                      '正在搜索多个音源…',
-                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
-                    ),
-                  ],
-                ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _searching ? null : _searchOnline,
+                  icon: _searching
+                      ? const SizedBox.square(
+                          dimension: 15,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.travel_explore_rounded, size: 18),
+                  label: Text(_matches.isEmpty ? '在线匹配' : '重新匹配'),
+                ),
               ),
               if (_matchError != null)
                 Padding(
@@ -414,14 +383,6 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
                 ),
               if (_matches.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text(
-                  '选择匹配结果（填入曲目信息与封面，可再手动修改）',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 6),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 236),
                   child: ListView.separated(
@@ -508,11 +469,6 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
-              Text(
-                '只修改栖律曲库里的显示信息和缓存封面，不会改写原始音频文件；重新扫描会重新读取音频内嵌标签和封面。',
-                style: theme.textTheme.bodySmall,
-              ),
             ],
           ),
         ),

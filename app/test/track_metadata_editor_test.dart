@@ -101,6 +101,47 @@ class _SearchApi extends _MetadataApi {
   };
 }
 
+class _MixedSearchApi extends _SearchApi {
+  @override
+  Future<Map<String, dynamic>> searchOnline(
+    String query,
+    List<String> sourceIds, {
+    Map<String, String> credentials = const {},
+  }) async {
+    if (sourceIds.contains('broken')) {
+      return {
+        'query': query,
+        'groups': [
+          {
+            'source': 'broken',
+            'error': 'provider upstream 502 bad gateway',
+            'songs': <Object>[],
+          },
+        ],
+      };
+    }
+    return super.searchOnline(query, sourceIds, credentials: credentials);
+  }
+}
+
+class _FailingSearchApi extends _MetadataApi {
+  @override
+  Future<Map<String, dynamic>> searchOnline(
+    String query,
+    List<String> sourceIds, {
+    Map<String, String> credentials = const {},
+  }) async => {
+    'query': query,
+    'groups': [
+      {
+        'source': sourceIds.first,
+        'error': 'provider timeout detail',
+        'songs': <Object>[],
+      },
+    ],
+  };
+}
+
 class _FakePlayer extends ChangeNotifier implements PlayerController {
   LocalTrack? updated;
 
@@ -119,19 +160,27 @@ class _FakePlayer extends ChangeNotifier implements PlayerController {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-SourceCapability _capability() => const SourceCapability(
-  id: 'mock',
-  name: 'Mock',
+SourceCapability _capability({String id = 'mock', String name = 'Mock'}) =>
+    SourceCapability(
+      id: id,
+      name: name,
+      search: true,
+      metadata: true,
+      stream: true,
+      download: true,
+      lyrics: true,
+      login: 'none',
+      region: '',
+      rateLimit: '',
+      authorization: '',
+      notes: const [],
+    );
+
+MusicSource _source({String id = 'mock', String name = 'Mock'}) => MusicSource(
+  id: id,
+  name: name,
   search: true,
-  metadata: true,
-  stream: true,
-  download: true,
-  lyrics: true,
-  login: 'none',
-  region: '',
-  rateLimit: '',
-  authorization: '',
-  notes: [],
+  capabilities: _capability(id: id, name: name),
 );
 
 Future<({_MetadataApi api, _FakePlayer player})> _openEditor(
@@ -139,19 +188,13 @@ Future<({_MetadataApi api, _FakePlayer player})> _openEditor(
   required _MetadataApi api,
   required LocalTrack track,
   bool onlineEnabled = false,
+  List<MusicSource>? sources,
 }) async {
   final library = LibraryController(api)..tracks = [track];
   final online = OnlineController(api);
   if (onlineEnabled) {
     online
-      ..sources = [
-        MusicSource(
-          id: 'mock',
-          name: 'Mock',
-          search: true,
-          capabilities: _capability(),
-        ),
-      ]
+      ..sources = sources ?? [_source()]
       ..online = const OnlineState(enabled: true, acceptedAt: '', notice: '');
   }
   final player = _FakePlayer();
@@ -242,11 +285,11 @@ void main() {
       track: api.track,
       onlineEnabled: true,
     );
-    expect(find.text('暂无封面，可在下方匹配在线曲目后补全。'), findsOneWidget);
+    expect(find.text('封面预览'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('在线匹配信息与封面'));
+    await tester.ensureVisible(find.text('在线匹配'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('在线匹配信息与封面'));
+    await tester.tap(find.text('在线匹配'));
     await tester.pumpAndSettle();
     expect(find.text('周杰伦 · 十一月的萧邦 · Mock'), findsOneWidget);
     await tester.ensureVisible(find.text('周杰伦 · 十一月的萧邦 · Mock'));
@@ -263,6 +306,67 @@ void main() {
     expect(api.savedAlbum, '十一月的萧邦');
     expect(env.player.updated?.cover, isNotEmpty);
     expect(find.text('歌曲信息与封面已更新'), findsOneWidget);
+  });
+
+  testWidgets(
+    'online match handles narrow phones and suppresses partial errors',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final api = _MixedSearchApi()
+        ..track = const LocalTrack(
+          path: '/music/night.mp3',
+          title: '夜曲',
+          artist: '周杰伦',
+          album: '',
+          format: 'mp3',
+          size: 1024,
+          duration: 225,
+          favorite: false,
+        );
+      await _openEditor(
+        tester,
+        api: api,
+        track: api.track,
+        onlineEnabled: true,
+        sources: [
+          _source(id: 'broken', name: 'Broken'),
+          _source(),
+        ],
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(find.text('在线匹配'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('在线匹配'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('周杰伦 · 十一月的萧邦 · Mock'), findsOneWidget);
+      expect(find.textContaining('部分来源'), findsNothing);
+      expect(find.textContaining('502'), findsNothing);
+      expect(find.textContaining('在线匹配失败'), findsNothing);
+    },
+  );
+
+  testWidgets('failed online match shows a concise message', (tester) async {
+    final api = _FailingSearchApi()
+      ..track = const LocalTrack(
+        path: '/music/night.mp3',
+        title: '夜曲',
+        artist: '周杰伦',
+        album: '',
+        format: 'mp3',
+        size: 1024,
+        duration: 225,
+        favorite: false,
+      );
+    await _openEditor(tester, api: api, track: api.track, onlineEnabled: true);
+    await tester.ensureVisible(find.text('在线匹配'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('在线匹配'));
+    await tester.pumpAndSettle();
+    expect(find.text('暂时无法匹配，请稍后重试'), findsOneWidget);
+    expect(find.textContaining('provider timeout'), findsNothing);
   });
 
   testWidgets('swap button reverses title and artist fields', (tester) async {
