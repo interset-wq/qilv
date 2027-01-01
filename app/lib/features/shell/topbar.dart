@@ -63,16 +63,6 @@ class QilvTopBar extends StatelessWidget {
             const SizedBox(width: 12),
           ],
           IconButton.outlined(
-            tooltip: '音源与账号',
-            onPressed: () => scope.navigate(ShellScreen.sources),
-            style: IconButton.styleFrom(
-              fixedSize: const Size(38, 38),
-              padding: EdgeInsets.zero,
-            ),
-            icon: const Icon(Icons.tune_rounded, size: 18),
-          ),
-          const SizedBox(width: 8),
-          IconButton.outlined(
             tooltip: '设置',
             onPressed: () => scope.navigate(ShellScreen.settings, root: true),
             style: IconButton.styleFrom(
@@ -112,7 +102,6 @@ class QilvTopBar extends StatelessWidget {
       (ShellScreen.discover, '推荐'),
       (ShellScreen.rankings, '榜单'),
       (ShellScreen.collections, '歌单'),
-      (ShellScreen.sources, '音源'),
     ];
     if (scope.current.isOnlineContext) {
       final selected = onlineTabs.indexWhere(

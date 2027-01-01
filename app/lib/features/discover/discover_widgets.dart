@@ -304,12 +304,10 @@ class DiscoverOnlineBanner extends StatelessWidget {
   const DiscoverOnlineBanner({
     super.key,
     required this.enabled,
-    required this.onManage,
     required this.onEnable,
   });
 
   final bool enabled;
-  final VoidCallback onManage;
   final VoidCallback onEnable;
 
   @override
@@ -318,17 +316,10 @@ class DiscoverOnlineBanner extends StatelessWidget {
     if (enabled) {
       return QilvNoteCard(
         icon: Icons.verified_user_outlined,
-        padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                '在线播放与下载已开启；仅用于你有权访问的内容。',
-                style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
-              ),
-            ),
-            TextButton(onPressed: onManage, child: const Text('管理音源')),
-          ],
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: Text(
+          '在线播放与下载已开启；仅用于你有权访问的内容。',
+          style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
         ),
       );
     }

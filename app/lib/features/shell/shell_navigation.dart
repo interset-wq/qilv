@@ -35,8 +35,7 @@ extension ShellScreenInfo on ShellScreen {
   bool get isOnlineContext =>
       this == ShellScreen.discover ||
       this == ShellScreen.rankings ||
-      this == ShellScreen.collections ||
-      this == ShellScreen.sources;
+      this == ShellScreen.collections;
 
   bool get isSecondary => !isPrimary && !isOnlineContext;
 

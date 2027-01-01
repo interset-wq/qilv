@@ -825,7 +825,7 @@ String onlineErrorText(String? code, [String? fallback]) {
   return switch (code) {
     'online_not_enabled' => '请先开启在线播放与下载，并同意使用说明。',
     'terms_not_accepted' => '需要先同意在线使用说明。',
-    'login_required' => '该音源需要有效的登录 Cookie，请在音源设置中填写。',
+    'login_required' => '该音源需要有效的登录 Cookie，请在「设置 → 音源与账号」中填写。',
     'region_restricted' => '该曲目在当前地区不可用。',
     'copyright_restricted' => '该曲目受版权限制，无法播放或下载。',
     'vip_required' => '该曲目或音质需要会员权益，当前账号不可用。',

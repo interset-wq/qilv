@@ -19,7 +19,7 @@ LocalTrack remoteQueueTrack(RemoteTrack track, {String quality = 'auto'}) =>
 bool _onlineReady(BuildContext context) {
   final online = context.read<OnlineController>();
   if (online.online.enabled) return true;
-  _toast(context, '请先在「音源与账号」中开启在线播放与下载。');
+  _toast(context, '请先在「设置 → 音源与账号」中开启在线播放与下载。');
   return false;
 }
 

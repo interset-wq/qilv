@@ -263,7 +263,7 @@ class _LyricsPageState extends State<LyricsPage> {
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(Icons.lock_outline_rounded),
                           title: Text('在线歌词未开启'),
-                          subtitle: Text('请在「音源与账号」中开启在线功能并同意使用说明。'),
+                          subtitle: Text('请在「设置 → 音源与账号」中开启在线功能并同意使用说明。'),
                         ),
                     ],
                   ),

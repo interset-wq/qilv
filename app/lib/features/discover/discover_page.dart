@@ -312,11 +312,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
                   eyebrow: '走出熟悉的旋律',
                   title: '去别处听听。',
                   subtitle: '跨音源搜歌，也看看各平台为你推荐的歌单与此刻热歌；所有来源信息都会保留。',
-                  trailing: OutlinedButton.icon(
-                    onPressed: () => showSourceSettingsSheet(context),
-                    icon: const Icon(Icons.cloud_outlined, size: 18),
-                    label: const Text('音源设置'),
-                  ),
                 ),
               SizedBox(height: compact ? 4 : 18),
               if (compact)
@@ -347,7 +342,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
               if (!compact || !online.online.enabled)
                 DiscoverOnlineBanner(
                   enabled: online.online.enabled,
-                  onManage: () => showSourceSettingsSheet(context),
                   onEnable: () => showOnlineConsentDialog(context, online),
                 ),
               if (!compact && discovery.error != null)

@@ -28,7 +28,7 @@ Future<bool> downloadPlaybackTrack(
   }
 
   if (!online.online.enabled) {
-    showMessage('在线播放与下载未开启，请先在音源与账号中开启。');
+    showMessage('在线播放与下载未开启，请先在「设置 → 音源与账号」中开启。');
     return false;
   }
   final payload = track.remotePayload;

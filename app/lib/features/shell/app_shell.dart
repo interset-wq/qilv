@@ -76,11 +76,6 @@ const _onlineItems = <_NavItem>[
     label: '同步歌词',
     screen: ShellScreen.lyrics,
   ),
-  _NavItem(
-    icon: Icons.podcasts_outlined,
-    label: '音源与账号',
-    screen: ShellScreen.sources,
-  ),
 ];
 
 const _playlistDots = <Color>[
@@ -356,7 +351,9 @@ class _AppShellState extends State<AppShell> {
 
   Widget _bottomNav(BuildContext context) {
     final theme = Theme.of(context);
-    final selected = _screen.primaryIndex ?? 1;
+    final selected = _screen == ShellScreen.sources
+        ? 4
+        : (_screen.primaryIndex ?? 1);
     final labels = {
       ShellScreen.library: '曲库',
       ShellScreen.discover: '发现',

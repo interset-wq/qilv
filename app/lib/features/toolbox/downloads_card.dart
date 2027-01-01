@@ -184,7 +184,7 @@ class DownloadsCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(right: 6, bottom: 6),
                 child: Text(
-                  '在线播放与下载当前未开启，可在“发现”页的在线与音源设置中开启。',
+                  '在线播放与下载当前未开启，可在「设置 → 音源与账号」中开启。',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
