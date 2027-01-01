@@ -404,6 +404,24 @@ class MusicPlaylist {
     );
   }
 
+  factory MusicPlaylist.songSearch(String title, {LocalTrack? seedTrack}) {
+    final name = title.trim();
+    return MusicPlaylist(
+      id: 'song-search:${_slug(name)}',
+      title: name.isEmpty ? '未命名歌曲' : name,
+      kind: PlaylistKind.search,
+      description: '',
+      sourceId: seedTrack?.remoteSource ?? '',
+      coverUrl: _seedCover(seedTrack),
+      seedTrack: seedTrack,
+      loaded: false,
+      sourceRef: PlaylistSourceRef(
+        sourceId: seedTrack?.remoteSource ?? '',
+        query: name,
+      ),
+    );
+  }
+
   factory MusicPlaylist.search(
     String query, {
     List<String> sourceIds = const [],

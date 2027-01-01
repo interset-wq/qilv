@@ -20,19 +20,35 @@ import '../shell/player_bar.dart';
 import 'track_row.dart';
 
 class _RelatedKindExt {
-  static IconData iconFor(PlaylistKind kind) =>
-      kind == PlaylistKind.artist ? Icons.person_rounded : Icons.album_rounded;
+  static IconData iconFor(PlaylistKind kind) => switch (kind) {
+    PlaylistKind.artist => Icons.person_rounded,
+    PlaylistKind.album => Icons.album_rounded,
+    _ => Icons.search_rounded,
+  };
 
-  static String labelFor(PlaylistKind kind) =>
-      kind == PlaylistKind.artist ? '歌手' : '专辑';
+  static String labelFor(PlaylistKind kind) => switch (kind) {
+    PlaylistKind.artist => '歌手',
+    PlaylistKind.album => '专辑',
+    _ => '歌曲',
+  };
+
+  static String barLabelFor(PlaylistKind kind) => switch (kind) {
+    PlaylistKind.artist => '歌手',
+    PlaylistKind.album => '专辑',
+    _ => '同名歌曲',
+  };
 }
 
-Future<void> openArtistTracksPage(BuildContext context, LocalTrack track) {
-  final artist = track.artist.trim();
-  if (artist.isEmpty) return Future.value();
+Future<void> openArtistTracksPage(
+  BuildContext context,
+  LocalTrack track, {
+  String? artist,
+}) {
+  final name = (artist ?? track.artist).trim();
+  if (name.isEmpty) return Future.value();
   return _openRelatedTracksPage(
     context,
-    playlist: MusicPlaylist.artist(artist, seedTrack: track),
+    playlist: MusicPlaylist.artist(name, seedTrack: track),
   );
 }
 
@@ -42,6 +58,15 @@ Future<void> openAlbumTracksPage(BuildContext context, LocalTrack track) {
   return _openRelatedTracksPage(
     context,
     playlist: MusicPlaylist.album(album, seedTrack: track),
+  );
+}
+
+Future<void> openTitleTracksPage(BuildContext context, LocalTrack track) {
+  final title = track.title.trim();
+  if (title.isEmpty) return Future.value();
+  return _openRelatedTracksPage(
+    context,
+    playlist: MusicPlaylist.songSearch(title, seedTrack: track),
   );
 }
 
@@ -264,17 +289,21 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
 
   bool _matchesLocal(LocalTrack track) {
     final query = _normalize(_query);
-    final field = widget.playlist.kind == PlaylistKind.artist
-        ? track.artist
-        : track.album;
+    final field = switch (widget.playlist.kind) {
+      PlaylistKind.artist => track.artist,
+      PlaylistKind.album => track.album,
+      _ => track.title,
+    };
     return query.isNotEmpty && _normalize(field).contains(query);
   }
 
   bool _matchesRemote(RemoteTrack track) {
     final query = _normalize(_query);
-    final field = widget.playlist.kind == PlaylistKind.artist
-        ? track.artist
-        : track.album;
+    final field = switch (widget.playlist.kind) {
+      PlaylistKind.artist => track.artist,
+      PlaylistKind.album => track.album,
+      _ => track.name,
+    };
     return query.isNotEmpty && _normalize(field).contains(query);
   }
 
@@ -300,7 +329,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     final theme = Theme.of(context);
     final kind = widget.playlist.kind;
     final kindIcon = _RelatedKindExt.iconFor(kind);
-    final kindLabel = _RelatedKindExt.labelFor(kind);
+    final barLabel = _RelatedKindExt.barLabelFor(kind);
     final seed = _seedTrack;
     final seedKey = seed.isRemote
         ? '${seed.remoteSource}:${seed.remoteId}'
@@ -353,7 +382,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                   child: Column(
                     children: [
                       _TopBar(
-                        label: kindLabel,
+                        label: barLabel,
                         onBack: () => Navigator.of(context).maybePop(),
                         action: PlaylistLocateButton(
                           keyForCurrent: _currentRowKey,
@@ -446,7 +475,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                                       const SizedBox(width: 5),
                                                       Flexible(
                                                         child: Text(
-                                                          '$kindLabel · $originLabel',
+                                                          '$barLabel · $originLabel',
                                                           maxLines: 1,
                                                           overflow: TextOverflow
                                                               .ellipsis,
@@ -557,7 +586,8 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 32),
         child: QilvLoadingView(
-          label: '正在查找${_RelatedKindExt.labelFor(widget.playlist.kind)}曲目…',
+          label:
+              '正在查找${widget.playlist.kind == PlaylistKind.search ? '同名' : _RelatedKindExt.labelFor(widget.playlist.kind)}曲目…',
         ),
       );
     }

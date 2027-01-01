@@ -23,12 +23,23 @@ const _track = LocalTrack(
   favorite: false,
 );
 
-Widget _app() => Provider<ApiClient>.value(
+const _multiArtistTrack = LocalTrack(
+  path: '/music/duet.flac',
+  title: '合唱歌曲',
+  artist: '周杰伦 / 费玉清、林俊杰 feat. 张惠妹',
+  album: '测试专辑',
+  format: 'flac',
+  size: 1024 * 1024 * 12,
+  duration: 215,
+  favorite: false,
+);
+
+Widget _app([LocalTrack track = _track]) => Provider<ApiClient>.value(
   value: _EmptyTracksApi(),
   child: MaterialApp(
     home: Scaffold(
       backgroundColor: const Color(0xFF152530),
-      body: Center(child: NowPlayingMetadata(track: _track)),
+      body: Center(child: NowPlayingMetadata(track: track)),
     ),
   ),
 );
@@ -41,15 +52,16 @@ void main() {
     expect(find.text('测试歌曲'), findsOneWidget);
     expect(find.text('测试歌手'), findsOneWidget);
     expect(find.text('专辑 · 测试专辑'), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+  });
 
+  testWidgets('title tap searches songs with the same name', (tester) async {
+    await tester.pumpWidget(_app());
     await tester.tap(find.text('测试歌曲'));
     await tester.pumpAndSettle();
+    expect(find.text('同名歌曲'), findsOneWidget);
+    expect(find.text('测试歌曲'), findsWidgets);
     expect(find.text('歌曲信息'), findsNothing);
-    expect(find.text('歌手'), findsOneWidget);
-    expect(find.text('专辑'), findsOneWidget);
-    expect(find.text('本地曲库'), findsOneWidget);
-    expect(find.text('FLAC'), findsOneWidget);
-    expect(find.text('测试专辑'), findsWidgets);
   });
 
   testWidgets('artist and album open related collection pages', (tester) async {
@@ -64,6 +76,21 @@ void main() {
     await tester.tap(find.text('专辑 · 测试专辑'));
     await tester.pumpAndSettle();
     expect(find.text('专辑'), findsOneWidget);
+    expect(find.text('没有找到相关曲目'), findsOneWidget);
+  });
+
+  testWidgets('multi-artist names are separately clickable', (tester) async {
+    await tester.pumpWidget(_app(_multiArtistTrack));
+    expect(find.text('周杰伦'), findsOneWidget);
+    expect(find.text('费玉清'), findsOneWidget);
+    expect(find.text('林俊杰'), findsOneWidget);
+    expect(find.text('张惠妹'), findsOneWidget);
+    expect(find.textContaining('/'), findsNWidgets(3));
+
+    await tester.tap(find.text('费玉清'));
+    await tester.pumpAndSettle();
+    expect(find.text('歌手'), findsOneWidget);
+    expect(find.text('费玉清'), findsOneWidget);
     expect(find.text('没有找到相关曲目'), findsOneWidget);
   });
 }
