@@ -39,6 +39,7 @@ class QilvApp extends StatelessWidget {
             return DiscoveryController(
               api,
               credentials: () => online.nonEmptyCredentials,
+              sourcePriority: () => online.activeSourceIds,
             )..load();
           },
         ),

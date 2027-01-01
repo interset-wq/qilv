@@ -46,10 +46,13 @@ String? extractSourceLink(String input) {
 }
 
 class DiscoveryController extends ChangeNotifier {
-  DiscoveryController(this._api, {this.credentials});
+  DiscoveryController(this._api, {this.credentials, this.sourcePriority});
 
   final ApiClient _api;
   final Map<String, String> Function()? credentials;
+
+  /// Returns enabled source IDs in priority order from the source manager.
+  final List<String> Function()? sourcePriority;
   List<MusicSource> sources = const [];
   List<SourceResults> groups = const [];
   List<SourceCollectionResults> collectionGroups = const [];
@@ -93,15 +96,39 @@ class DiscoveryController extends ChangeNotifier {
     return sourceId;
   }
 
+  List<String> _selectedOrderedSources() {
+    final priority = sourcePriority?.call();
+    final selected = <String>[];
+    final seen = <String>{};
+    if (priority != null) {
+      for (final id in priority) {
+        if (selectedSourceIds.contains(id) && seen.add(id)) selected.add(id);
+      }
+      return selected;
+    }
+    for (final source in sources) {
+      if (selectedSourceIds.contains(source.id) && seen.add(source.id)) {
+        selected.add(source.id);
+      }
+    }
+    for (final id in selectedSourceIds) {
+      if (seen.add(id)) selected.add(id);
+    }
+    return selected;
+  }
+
   List<String> _requestedSources() {
+    final selected = _selectedOrderedSources();
     if (searchKind == SearchKind.song || sources.isEmpty) {
-      return selectedSourceIds.toList();
+      return selected;
     }
     final eligible = <String>[];
-    for (final source in sources) {
-      if (selectedSourceIds.contains(source.id) &&
-          sourceSupports(source, searchKind)) {
-        eligible.add(source.id);
+    for (final id in selected) {
+      for (final source in sources) {
+        if (source.id == id && sourceSupports(source, searchKind)) {
+          eligible.add(id);
+          break;
+        }
       }
     }
     return eligible;
@@ -129,6 +156,11 @@ class DiscoveryController extends ChangeNotifier {
     }
     if (selectedSourceIds.isEmpty) {
       error = '请至少选择一个音源。';
+      notifyListeners();
+      return;
+    }
+    if (_selectedOrderedSources().isEmpty) {
+      error = '没有可用的已启用音源，请先在设置中启用音源。';
       notifyListeners();
       return;
     }

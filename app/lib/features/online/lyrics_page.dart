@@ -136,7 +136,7 @@ class _LyricsPageState extends State<LyricsPage> {
     if (track.path.startsWith('http')) return null;
     final preferred = preferredSource.trim();
     final sources = [
-      for (final source in online.sources)
+      for (final source in online.activeSources)
         if (source.capabilities?.lyrics == true &&
             source.capabilities?.search == true &&
             (preferred.isNotEmpty
@@ -199,7 +199,7 @@ class _LyricsPageState extends State<LyricsPage> {
         ));
         hasOnlineOption = true;
       }
-      for (final source in online.sources) {
+      for (final source in online.activeSources) {
         final capability = source.capabilities;
         if (capability == null || !capability.lyrics || !capability.search) {
           continue;

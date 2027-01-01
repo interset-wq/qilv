@@ -347,7 +347,7 @@ class _PlayerSourceSheetState extends State<PlayerSourceSheet> {
     final rawSize = (track.remotePayload?['size'] as num?)?.toInt() ?? 0;
     final size = track.isRemote ? rawSize : track.size;
     final switching = _switchingSource != null || _applyingQuality != null;
-    final onlineSources = online.sources
+    final onlineSources = online.activeSources
         .where(
           (item) =>
               item.supportsSearchKind(SearchKind.song) &&

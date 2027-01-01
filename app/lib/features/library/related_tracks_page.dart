@@ -183,7 +183,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     var onlineSources = const <MusicSource>[];
     if (online != null && online.online.enabled) {
       final candidates = [
-        for (final source in online.sources)
+        for (final source in online.activeSources)
           if (source.supportsSearchKind(SearchKind.song) &&
               (source.capabilities?.previewOnly != true ||
                   source.id == seed.remoteSource))

@@ -29,6 +29,7 @@ class DiscoverPage extends StatefulWidget {
 class _DiscoverPageState extends State<DiscoverPage> {
   final _query = TextEditingController();
   bool _browseRequested = false;
+  String _sourceSignature = '';
   bool _loadingHot = false;
   List<MusicSource> _hotSources = const [];
   Map<String, List<RemoteTrack>> _hotBySource = {};
@@ -46,10 +47,11 @@ class _DiscoverPageState extends State<DiscoverPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final online = context.watch<OnlineController>();
-    if (_browseRequested || !online.online.enabled || online.sources.isEmpty) {
-      return;
-    }
+    if (!online.online.enabled || online.sources.isEmpty) return;
+    final signature = online.activeSourceIds.join('|');
+    if (_browseRequested && signature == _sourceSignature) return;
     _browseRequested = true;
+    _sourceSignature = signature;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadBrowse();
     });
@@ -73,12 +75,11 @@ class _DiscoverPageState extends State<DiscoverPage> {
       ordered.add(source);
     }
 
-    for (final id in discovery.selectedSourceIds) {
-      final source = online.sourceById(id);
-      if (source != null) add(source);
+    for (final source in online.activeSources) {
+      if (discovery.selectedSourceIds.contains(source.id)) add(source);
     }
     if (ordered.isEmpty) {
-      for (final source in online.sources) {
+      for (final source in online.activeSources) {
         if (source.capabilities?.previewOnly != true) add(source);
       }
     }
@@ -159,7 +160,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
         _hotBySource = {};
         _hotErrors = {};
         _hotFilter = 'all';
-        _hotGeneralError = '当前没有支持热门歌曲的音源。';
+        _hotGeneralError = online.activeSources.isEmpty
+            ? '当前没有启用的音源，请先在设置中启用音源。'
+            : '当前没有支持热门歌曲的音源。';
       });
       return;
     }
@@ -230,7 +233,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
         _recommendedBySource = {};
         _recommendedErrors = {};
         _recommendedFilter = 'all';
-        _recommendedGeneralError = '当前没有支持推荐歌单的音源。';
+        _recommendedGeneralError = online.activeSources.isEmpty
+            ? '当前没有启用的音源，请先在设置中启用音源。'
+            : '当前没有支持推荐歌单的音源。';
       });
       return;
     }
@@ -292,7 +297,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         final compact = width < 620;
         final horizontal = width > 900 ? 36.0 : (compact ? 16.0 : 24.0);
         final sources = online.sources.isNotEmpty
-            ? online.sources.where((source) => source.search).toList()
+            ? online.activeSources.where((source) => source.search).toList()
             : discovery.sources;
         final eligibleSources = sources
             .where((source) => source.supportsSearchKind(discovery.searchKind))

@@ -29,8 +29,8 @@ Future<void> openRemotePlaylist(
             ? playlist.source
             : (discovery.selectedSourceIds.isNotEmpty
                   ? discovery.selectedSourceIds.first
-                  : (online.sources.isNotEmpty
-                        ? online.sources.first.id
+                  : (online.activeSources.isNotEmpty
+                        ? online.activeSources.first.id
                         : '')));
   if (source.isEmpty) return;
   await openMusicPlaylistPage(

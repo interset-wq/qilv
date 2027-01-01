@@ -224,7 +224,9 @@ class DiscoverSearchPanel extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  '只搜索你选中的音源，结果信息由各音源提供。',
+                  sources.isEmpty
+                      ? '当前没有启用的音源，请到设置中启用。'
+                      : '只搜索你选中的音源，结果信息由各音源提供。',
                   style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
                 ),
               ),

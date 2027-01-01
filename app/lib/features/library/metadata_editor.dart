@@ -82,10 +82,10 @@ class _MetadataEditorDialogState extends State<_MetadataEditorDialog> {
     }
     final online = context.read<OnlineController>();
     if (!online.online.enabled) {
-      setState(() => _matchError = '请先在「音源」页开启在线功能');
+      setState(() => _matchError = '请先在「设置 → 音源与账号」中开启在线功能');
       return;
     }
-    final sources = online.sources
+    final sources = online.activeSources
         .where(
           (source) =>
               source.search &&

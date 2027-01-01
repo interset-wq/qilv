@@ -48,7 +48,7 @@ class _DiscoverSearchPageState extends State<DiscoverSearchPage> {
     return Consumer2<DiscoveryController, OnlineController>(
       builder: (context, discovery, online, _) {
         final sources = online.sources.isNotEmpty
-            ? online.sources.where((source) => source.search).toList()
+            ? online.activeSources.where((source) => source.search).toList()
             : discovery.sources;
         final eligibleSources = sources
             .where((source) => source.supportsSearchKind(discovery.searchKind))

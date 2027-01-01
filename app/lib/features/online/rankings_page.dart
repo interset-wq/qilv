@@ -25,7 +25,7 @@ class _RankingsPageState extends State<RankingsPage> {
   List<RemoteTopList> _topLists = const [];
   bool _loadingLists = false;
   String? _error;
-  bool _initialized = false;
+  String? _pendingAutoSource;
   int _listsRequest = 0;
   final Map<String, List<RemoteTrack>> _previews = {};
   final Set<String> _previewLoading = {};
@@ -34,16 +34,42 @@ class _RankingsPageState extends State<RankingsPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final online = context.watch<OnlineController>();
-    if (_initialized || !online.online.enabled || online.sources.isEmpty) {
+    if (!online.online.enabled) return;
+    final available = online.activeSources
+        .where(
+          (source) => source.capabilities?.ranking == true && source.search,
+        )
+        .toList();
+    if (available.isEmpty) {
+      _pendingAutoSource = null;
+      final message = online.activeSources.isEmpty
+          ? '当前没有启用的音源，请先在设置中启用音源。'
+          : '当前没有支持榜单的音源。';
+      if (_source != null || _error != message) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          setState(() {
+            _source = null;
+            _topLists = const [];
+            _previews.clear();
+            _previewLoading.clear();
+            _error = message;
+          });
+        });
+      }
       return;
     }
-    _initialized = true;
-    final source = _firstRankingSource(online.sources);
-    if (source != null) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _selectSource(source),
-      );
+    if (_source != null && available.any((source) => source.id == _source)) {
+      _pendingAutoSource = null;
+      return;
     }
+    final next = available.first.id;
+    if (_pendingAutoSource == next) return;
+    _pendingAutoSource = next;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pendingAutoSource = null;
+      if (mounted) _selectSource(next);
+    });
   }
 
   String? _firstRankingSource(List<MusicSource> sources) {
@@ -127,7 +153,7 @@ class _RankingsPageState extends State<RankingsPage> {
       await _selectSource(_source!, refresh: true);
       return;
     }
-    final source = _firstRankingSource(online.sources);
+    final source = _firstRankingSource(online.activeSources);
     if (source != null) await _selectSource(source, refresh: true);
   }
 
@@ -141,7 +167,7 @@ class _RankingsPageState extends State<RankingsPage> {
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < 620;
     final horizontal = width > 900 ? 36.0 : (compact ? 16.0 : 24.0);
-    final rankingSources = online.sources
+    final rankingSources = online.activeSources
         .where((source) => source.capabilities?.ranking == true)
         .toList();
     final enabled = online.online.enabled;

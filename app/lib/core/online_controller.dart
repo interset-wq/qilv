@@ -2,10 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
 import 'models.dart';
 import 'playback_source.dart';
+
+const onlineDisabledSourcesKey = 'online.disabledSources.v1';
+const onlineSourcePriorityKey = 'online.sourcePriority.v1';
 
 /// Summary returned when a remote collection is imported into a local playlist.
 class RemotePlaylistImportResult {
@@ -38,6 +42,9 @@ class OnlineController extends ChangeNotifier {
   final Map<String, String> _cookies = {};
   final Map<String, List<QualityOption>> _qualitiesCache = {};
   final Map<String, Set<int>> _pendingPlaylistJobs = {};
+  final Set<String> _disabledSourceIds = {};
+  List<String> _sourcePriorityIds = [];
+  bool _sourcePrefsLoaded = false;
   bool loading = false;
   String? error;
   Timer? _pollTimer;
@@ -54,6 +61,123 @@ class OnlineController extends ChangeNotifier {
     return null;
   }
 
+  bool isSourceEnabled(String id) => !_disabledSourceIds.contains(id);
+
+  /// All catalog sources ordered by the user's priority list. Disabled sources
+  /// stay in the list so the source manager can re-enable them in place.
+  List<MusicSource> get orderedSources {
+    if (sources.isEmpty) return const [];
+    final byId = {for (final source in sources) source.id: source};
+    final ordered = <MusicSource>[];
+    final added = <String>{};
+    for (final id in _sourcePriorityIds) {
+      if (!added.add(id)) continue;
+      final source = byId[id];
+      if (source != null) ordered.add(source);
+    }
+    for (final source in sources) {
+      if (added.add(source.id)) ordered.add(source);
+    }
+    return ordered;
+  }
+
+  /// Enabled sources in priority order used by discovery, search, and
+  /// playback source switching.
+  List<MusicSource> get activeSources => [
+    for (final source in orderedSources)
+      if (isSourceEnabled(source.id)) source,
+  ];
+
+  List<String> get activeSourceIds => [
+    for (final source in activeSources) source.id,
+  ];
+
+  Future<void> _loadSourcePreferences() async {
+    if (_sourcePrefsLoaded) return;
+    _sourcePrefsLoaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final disabled =
+          prefs.getStringList(onlineDisabledSourcesKey) ?? const [];
+      final priority = prefs.getStringList(onlineSourcePriorityKey) ?? const [];
+      _disabledSourceIds
+        ..clear()
+        ..addAll(disabled.map((id) => id.trim()).where((id) => id.isNotEmpty));
+      _sourcePriorityIds = [
+        for (final id in priority)
+          if (id.trim().isNotEmpty) id.trim(),
+      ];
+      _normalizeSourcePriority();
+    } catch (_) {
+      // Source preferences are best-effort; catalog order remains usable.
+    }
+  }
+
+  void _normalizeSourcePriority() {
+    final ids = {for (final source in sources) source.id};
+    if (ids.isEmpty) return;
+    final normalized = <String>[];
+    final seen = <String>{};
+    for (final id in _sourcePriorityIds) {
+      if (ids.contains(id) && seen.add(id)) normalized.add(id);
+    }
+    for (final source in sources) {
+      if (seen.add(source.id)) normalized.add(source.id);
+    }
+    _sourcePriorityIds = normalized;
+  }
+
+  Future<void> _saveSourcePreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        onlineDisabledSourcesKey,
+        _disabledSourceIds.toList(),
+      );
+      await prefs.setStringList(onlineSourcePriorityKey, _sourcePriorityIds);
+    } catch (_) {
+      // Keep the in-memory state for this session when persistence fails.
+    }
+  }
+
+  Future<void> setSourceEnabled(String sourceId, bool enabled) async {
+    if (enabled) {
+      _disabledSourceIds.remove(sourceId);
+    } else {
+      _disabledSourceIds.add(sourceId);
+    }
+    await _saveSourcePreferences();
+    notifyListeners();
+  }
+
+  Future<void> setSourcePriority(List<String> orderedIds) async {
+    final available = {for (final source in sources) source.id};
+    final normalized = <String>[];
+    final seen = <String>{};
+    for (final raw in orderedIds) {
+      final id = raw.trim();
+      if (id.isEmpty || !available.contains(id) || !seen.add(id)) continue;
+      normalized.add(id);
+    }
+    for (final source in orderedSources) {
+      if (seen.add(source.id)) normalized.add(source.id);
+    }
+    _sourcePriorityIds = normalized;
+    await _saveSourcePreferences();
+    notifyListeners();
+  }
+
+  Future<void> moveSourcePriority(String sourceId, int delta) async {
+    final current = orderedSources;
+    final index = current.indexWhere((source) => source.id == sourceId);
+    final target = index + delta;
+    if (index < 0 || target < 0 || target >= current.length) return;
+    final ids = [for (final source in current) source.id];
+    final moved = ids.removeAt(index);
+    ids.insert(target, moved);
+    await setSourcePriority(ids);
+  }
+
   String cookieFor(String sourceId) => _cookies[sourceId] ?? '';
 
   Map<String, String> get nonEmptyCredentials => {
@@ -66,8 +190,10 @@ class OnlineController extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
+      await _loadSourcePreferences();
       final catalog = await _api.sourceCatalog();
       sources = catalog.sources;
+      _normalizeSourcePriority();
       online = catalog.online;
       await _loadCookies();
       downloads = await _api.downloads();
@@ -99,8 +225,10 @@ class OnlineController extends ChangeNotifier {
 
   Future<void> refreshSources() async {
     try {
+      await _loadSourcePreferences();
       final catalog = await _api.sourceCatalog();
       sources = catalog.sources;
+      _normalizeSourcePriority();
       online = catalog.online;
       error = null;
     } on ApiException catch (exception) {
@@ -305,7 +433,7 @@ class OnlineController extends ChangeNotifier {
     ].where((part) => part.trim().isNotEmpty).join(' ').trim();
     if (query.isEmpty) return null;
     final candidates = [
-      for (final source in sources)
+      for (final source in activeSources)
         if (source.id != track.remoteSource &&
             !excludedSources.contains(source.id) &&
             source.supportsSearchKind(SearchKind.song) &&

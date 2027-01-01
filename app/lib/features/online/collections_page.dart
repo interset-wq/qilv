@@ -21,9 +21,9 @@ class CollectionsPage extends StatefulWidget {
 
 class _CollectionsPageState extends State<CollectionsPage> {
   String? _source;
-  bool _initialized = false;
   bool _loading = false;
   String? _error;
+  String? _pendingAutoSource;
   int _request = 0;
   List<PlaylistCategory> _categories = const [];
   PlaylistCategory? _selectedCategory;
@@ -33,25 +33,42 @@ class _CollectionsPageState extends State<CollectionsPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final online = context.watch<OnlineController>();
-    if (_initialized || !online.online.enabled || online.sources.isEmpty) {
+    if (!online.online.enabled) return;
+    final available = online.activeSources
+        .where(
+          (source) => source.search && source.capabilities?.category == true,
+        )
+        .toList();
+    if (available.isEmpty) {
+      _pendingAutoSource = null;
+      final message = online.activeSources.isEmpty
+          ? '当前没有启用的音源，请先在设置中启用音源。'
+          : '当前没有支持分类歌单的音源。';
+      if (_source != null || _error != message) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          setState(() {
+            _source = null;
+            _categories = const [];
+            _selectedCategory = null;
+            _playlists = const [];
+            _error = message;
+          });
+        });
+      }
       return;
     }
-    _initialized = true;
-    final source = _firstCollectionSource(online.sources);
-    if (source != null) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _selectSource(source),
-      );
+    if (_source != null && available.any((source) => source.id == _source)) {
+      _pendingAutoSource = null;
+      return;
     }
-  }
-
-  String? _firstCollectionSource(List<MusicSource> sources) {
-    for (final source in sources) {
-      if (source.search && source.capabilities?.category == true) {
-        return source.id;
-      }
-    }
-    return null;
+    final next = available.first.id;
+    if (_pendingAutoSource == next) return;
+    _pendingAutoSource = next;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pendingAutoSource = null;
+      if (mounted) _selectSource(next);
+    });
   }
 
   Future<void> _selectSource(String sourceId, {bool refresh = false}) async {
@@ -167,7 +184,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < 620;
     final horizontal = width > 900 ? 36.0 : (compact ? 16.0 : 24.0);
-    final collectionSources = online.sources
+    final collectionSources = online.activeSources
         .where(
           (source) => source.search && source.capabilities?.category == true,
         )

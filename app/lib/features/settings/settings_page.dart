@@ -468,7 +468,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     const SizedBox(height: 3),
                     Text(
                       enabled
-                          ? '已开启 · ${online.sources.length} 个音源已接入'
+                          ? '已开启 · ${online.activeSources.length} / ${online.sources.length} 个音源启用'
                           : '未开启 · 可在音源页查看说明并开启',
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontSize: 12,
