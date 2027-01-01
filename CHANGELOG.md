@@ -4,6 +4,7 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Fixed the full-screen player rendering outside the shell (including playlist detail fallback routes) by wrapping `NowPlayingView` in a `Material` surface, resolving the missing-Material errors and restoring the player page.
 - Redesigned the source manager around a shared compact source card for desktop and mobile: removed redundant explanatory text, added per-source enable switches, up/down priority controls, and a concise online-status bar; enabled sources and priority order are persisted locally and applied to discovery feeds, search, rankings, collections, lyrics matching, metadata matching, source switching, and assistant/player source lists.
 - Moved online source management into Settings: removed the Discover header source shortcut, source settings sheet, global top-bar/sidebar source links, and mobile online-context source tab; source and account management now opens from Settings as a secondary page with back navigation, and guidance text points to Settings → 音源与账号.
 - Added local playlist reordering: drag handles on local playlist rows persist order through `POST /api/v1/playlists/{id}/tracks/reorder`, with optimistic UI updates and rollback on failure; search filtering temporarily disables reordering.
