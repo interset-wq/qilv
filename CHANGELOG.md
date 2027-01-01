@@ -4,6 +4,7 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## Unreleased
 
+- Simplified local and remote playlist detail track surfaces by removing the redundant “歌曲 / 数量” header row and moving the track count into the primary button label (`播放全部（N）`).
 - Fixed the full-screen player rendering outside the shell (including playlist detail fallback routes) by wrapping `NowPlayingView` in a `Material` surface, resolving the missing-Material errors and restoring the player page.
 - Redesigned the source manager around a shared compact source card for desktop and mobile: removed redundant explanatory text, added per-source enable switches, up/down priority controls, and a concise online-status bar; enabled sources and priority order are persisted locally and applied to discovery feeds, search, rankings, collections, lyrics matching, metadata matching, source switching, and assistant/player source lists.
 - Moved online source management into Settings: removed the Discover header source shortcut, source settings sheet, global top-bar/sidebar source links, and mobile online-context source tab; source and account management now opens from Settings as a secondary page with back navigation, and guidance text points to Settings → 音源与账号.

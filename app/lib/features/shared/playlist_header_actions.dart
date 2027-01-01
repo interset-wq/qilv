@@ -2,12 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 /// Primary play button shared by full-screen playlist detail headers.
 class PlaylistPlayAllButton extends StatelessWidget {
-  const PlaylistPlayAllButton({super.key, required this.onPressed});
+  const PlaylistPlayAllButton({super.key, required this.onPressed, this.count});
 
   final VoidCallback? onPressed;
+  final int? count;
 
   @override
   Widget build(BuildContext context) {
+    final label = (count ?? 0) > 0 ? '播放全部（$count）' : '播放全部';
     return SizedBox(
       height: 46,
       child: FilledButton.icon(
@@ -21,9 +23,9 @@ class PlaylistPlayAllButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18),
         ),
         icon: const Icon(Icons.play_arrow_rounded, size: 24),
-        label: const Text(
-          '播放全部',
-          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+        label: Text(
+          label,
+          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
         ),
       ),
     );

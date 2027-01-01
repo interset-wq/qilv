@@ -204,11 +204,10 @@ void main() {
     await tester.pump();
     expect(find.text('第一首'), findsNothing);
     expect(find.text('第二首'), findsOneWidget);
-    expect(find.text('1 / 2 首'), findsOneWidget);
+    expect(find.text('播放全部（2）'), findsOneWidget);
     await tester.tap(find.byTooltip('清空搜索'));
     await tester.pump();
     expect(find.text('第一首'), findsOneWidget);
-    expect(find.text('1 / 2 首'), findsNothing);
 
     await tester.tap(find.text('批量操作'));
     await tester.pumpAndSettle();

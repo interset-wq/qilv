@@ -410,47 +410,17 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            '歌曲',
-                                            style: theme.textTheme.titleMedium
-                                                ?.copyWith(
-                                                  fontSize: 17,
-                                                  fontWeight: FontWeight.w800,
-                                                  letterSpacing: -.2,
-                                                ),
-                                          ),
-                                        ),
-                                        Text(
-                                          _loading
-                                              ? '正在读取…'
-                                              : filtering
-                                              ? '${visibleTracks.length} / ${_tracks.length} 首'
-                                              : '${_tracks.length} 首',
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                fontSize: 11.5,
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
                                     if (!_loading &&
                                         _error == null &&
                                         _tracks.isNotEmpty) ...[
-                                      const SizedBox(height: 10),
                                       PlaylistTrackSearchField(
                                         hintText: '在歌单中搜索歌曲、歌手或专辑',
                                         onChanged: (value) => setState(
                                           () => _filterQuery = value,
                                         ),
                                       ),
+                                      const SizedBox(height: 8),
                                     ],
-                                    const SizedBox(height: 8),
                                     if (_loading)
                                       const Padding(
                                         padding: EdgeInsets.symmetric(
@@ -605,6 +575,7 @@ class _HeaderActions extends StatelessWidget {
       children: [
         Expanded(
           child: PlaylistPlayAllButton(
+            count: tracks.length,
             onPressed: enabled ? () => _play(context, shuffle: false) : null,
           ),
         ),

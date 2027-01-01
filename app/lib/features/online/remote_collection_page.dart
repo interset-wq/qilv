@@ -226,7 +226,6 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
         ))
           (i, _songs[i]),
     ];
-    final filtering = _filterQuery.trim().isNotEmpty;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -442,47 +441,17 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            '歌曲',
-                                            style: theme.textTheme.titleMedium
-                                                ?.copyWith(
-                                                  fontSize: 17,
-                                                  fontWeight: FontWeight.w800,
-                                                  letterSpacing: -.2,
-                                                ),
-                                          ),
-                                        ),
-                                        Text(
-                                          _loading
-                                              ? '正在读取…'
-                                              : filtering
-                                              ? '${visibleSongs.length} / ${_songs.length} 首'
-                                              : '${_songs.length} 首',
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                fontSize: 11.5,
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
                                     if (!_loading &&
                                         _error == null &&
                                         _songs.isNotEmpty) ...[
-                                      const SizedBox(height: 10),
                                       PlaylistTrackSearchField(
                                         hintText: '在歌单中搜索歌曲、歌手或专辑',
                                         onChanged: (value) => setState(
                                           () => _filterQuery = value,
                                         ),
                                       ),
+                                      const SizedBox(height: 8),
                                     ],
-                                    const SizedBox(height: 8),
                                     if (_loading)
                                       Padding(
                                         padding: const EdgeInsets.symmetric(
@@ -655,6 +624,7 @@ class _HeaderActions extends StatelessWidget {
         if (caps.canPlay) ...[
           Expanded(
             child: PlaylistPlayAllButton(
+              count: songs.length,
               onPressed: enabled
                   ? () => playRemoteTracks(
                       context,
