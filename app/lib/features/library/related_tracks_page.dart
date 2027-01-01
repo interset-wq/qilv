@@ -135,6 +135,10 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
       if ((_remoteBySource[source.id] ?? const []).isNotEmpty) source,
   ];
 
+  bool get _showSourceFilter =>
+      _resultSources.isNotEmpty &&
+      (_localTracks.isNotEmpty || _resultSources.length > 1);
+
   OnlineController? _maybeOnline() {
     try {
       return context.read<OnlineController>();
@@ -328,32 +332,27 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final kind = widget.playlist.kind;
-    final kindIcon = _RelatedKindExt.iconFor(kind);
     final barLabel = _RelatedKindExt.barLabelFor(kind);
     final seed = _seedTrack;
     final seedKey = seed.isRemote
         ? '${seed.remoteSource}:${seed.remoteId}'
         : seed.path;
     final coverUrl = trackCoverUrl(seed);
-    final sourceId = seed.isRemote ? seed.remoteSource : '';
-    final sourceName = sourceId.isEmpty ? '' : _sourceName(sourceId);
     final remoteTracks = _allRemoteTracks;
-    final resultSources = _resultSources;
-    final originLabel = sourceId.isEmpty
-        ? (resultSources.isNotEmpty ? '本地曲库 · 在线音源' : '本地曲库')
-        : (resultSources.length > 1
-              ? '${resultSources.length} 个在线音源'
-              : sourceName);
     final total = _localTracks.length + remoteTracks.length;
-    final tags = <String>[
-      if (total > 0) '$total 首',
-      if (_localTracks.isNotEmpty) '${_localTracks.length} 首本地',
-      if (remoteTracks.isNotEmpty) '${remoteTracks.length} 首在线',
-      if (resultSources.length > 1) '${resultSources.length} 个音源',
-    ];
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final isArtist = kind == PlaylistKind.artist;
     final artSize = isArtist ? (wide ? 56.0 : 52.0) : (wide ? 154.0 : 128.0);
+    final showSourceFilter = _showSourceFilter;
+    final generalError = _remoteErrors[''] ?? '';
+    final hasSourceErrors = _remoteErrors.keys.any((key) => key.isNotEmpty);
+    final showSongsCard =
+        _loading ||
+        _localError != null ||
+        generalError.isNotEmpty ||
+        hasSourceErrors ||
+        total == 0 ||
+        showSourceFilter;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -455,69 +454,6 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                                         CrossAxisAlignment
                                                             .start,
                                                     children: [
-                                                      if (!isArtist) ...[
-                                                        Container(
-                                                          padding:
-                                                              const EdgeInsets.symmetric(
-                                                                horizontal: 9,
-                                                                vertical: 5,
-                                                              ),
-                                                          decoration: BoxDecoration(
-                                                            color: Colors.white
-                                                                .withValues(
-                                                                  alpha: .15,
-                                                                ),
-                                                            borderRadius:
-                                                                BorderRadius.circular(
-                                                                  12,
-                                                                ),
-                                                          ),
-                                                          child: Row(
-                                                            mainAxisSize:
-                                                                MainAxisSize
-                                                                    .min,
-                                                            children: [
-                                                              Icon(
-                                                                kindIcon,
-                                                                size: 14,
-                                                                color: Colors
-                                                                    .white
-                                                                    .withValues(
-                                                                      alpha: .9,
-                                                                    ),
-                                                              ),
-                                                              const SizedBox(
-                                                                width: 5,
-                                                              ),
-                                                              Flexible(
-                                                                child: Text(
-                                                                  '$barLabel · $originLabel',
-                                                                  maxLines: 1,
-                                                                  overflow:
-                                                                      TextOverflow
-                                                                          .ellipsis,
-                                                                  style: TextStyle(
-                                                                    color: Colors
-                                                                        .white
-                                                                        .withValues(
-                                                                          alpha:
-                                                                              .88,
-                                                                        ),
-                                                                    fontSize:
-                                                                        10.5,
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w700,
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                        ),
-                                                        const SizedBox(
-                                                          height: 10,
-                                                        ),
-                                                      ],
                                                       Text(
                                                         widget.playlist.title,
                                                         maxLines: 3,
@@ -539,18 +475,6 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                                 ),
                                               ],
                                             ),
-                                            if (!isArtist &&
-                                                tags.isNotEmpty) ...[
-                                              const SizedBox(height: 14),
-                                              Wrap(
-                                                spacing: 6,
-                                                runSpacing: 6,
-                                                children: [
-                                                  for (final tag in tags)
-                                                    _HeaderTag(label: tag),
-                                                ],
-                                              ),
-                                            ],
                                             if (widget.playlist.description
                                                 .trim()
                                                 .isNotEmpty) ...[
@@ -580,27 +504,33 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                         ),
                                       ),
                                     ),
-                                    SliverToBoxAdapter(
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          color: theme.colorScheme.surface,
-                                          borderRadius:
-                                              const BorderRadius.vertical(
-                                                top: Radius.circular(28),
-                                              ),
+                                    if (showSongsCard)
+                                      SliverToBoxAdapter(
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: theme.colorScheme.surface,
+                                            borderRadius:
+                                                const BorderRadius.vertical(
+                                                  top: Radius.circular(28),
+                                                ),
+                                          ),
+                                          padding: const EdgeInsets.fromLTRB(
+                                            16,
+                                            14,
+                                            16,
+                                            8,
+                                          ),
+                                          child: _songsHeader(context),
                                         ),
-                                        padding: const EdgeInsets.fromLTRB(
-                                          16,
-                                          18,
-                                          16,
-                                          8,
-                                        ),
-                                        child: _songsHeader(context, theme),
                                       ),
-                                    ),
                                     DecoratedSliver(
                                       decoration: BoxDecoration(
                                         color: theme.colorScheme.surface,
+                                        borderRadius: showSongsCard
+                                            ? null
+                                            : const BorderRadius.vertical(
+                                                top: Radius.circular(28),
+                                              ),
                                       ),
                                       sliver: SliverMainAxisGroup(
                                         slivers: [
@@ -638,7 +568,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     );
   }
 
-  Widget _songsHeader(BuildContext context, ThemeData theme) {
+  Widget _songsHeader(BuildContext context) {
     if (_loading) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 32),
@@ -648,46 +578,28 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
         ),
       );
     }
-    final resultSources = _resultSources;
     final total = _localTracks.length + _allRemoteTracks.length;
     final generalError = _remoteErrors[''] ?? '';
     final hasSourceErrors = _remoteErrors.keys.any((key) => key.isNotEmpty);
     final hasRemoteError = generalError.isNotEmpty || hasSourceErrors;
+    final showSourceFilter = _showSourceFilter;
+    final hasStatus =
+        _localError != null ||
+        generalError.isNotEmpty ||
+        hasSourceErrors ||
+        total == 0;
+    if (!showSourceFilter && !hasStatus) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '曲目',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.2,
-                ),
-              ),
-            ),
-            Text(
-              '$total 首',
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 11.5,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-        if (resultSources.isNotEmpty &&
-            (_localTracks.isNotEmpty || resultSources.length > 1)) ...[
-          const SizedBox(height: 8),
+        if (showSourceFilter)
           DiscoverSourceFilter(
-            sources: resultSources,
+            sources: _resultSources,
             selectedSourceId: _sourceFilter,
             includeLocal: _localTracks.isNotEmpty,
             onSelected: (id) => setState(() => _sourceFilter = id),
           ),
-        ],
-        const SizedBox(height: 8),
+        if (showSourceFilter && hasStatus) const SizedBox(height: 8),
         if (_localError != null)
           const Padding(
             padding: EdgeInsets.only(bottom: 8),
@@ -725,11 +637,9 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     return [
       if (local.isNotEmpty) ...[
         if (remote.isNotEmpty)
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverToBoxAdapter(
-              child: _GroupLabel(label: '本地曲库 · ${local.length} 首'),
-            ),
+          const SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverToBoxAdapter(child: _GroupLabel(label: '本地曲库')),
           ),
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -756,8 +666,8 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
           sliver: SliverToBoxAdapter(
             child: _GroupLabel(
               label: _sourceFilter == 'all'
-                  ? '在线音源 · ${remote.length} 首'
-                  : '${_sourceName(_sourceFilter)} · ${remote.length} 首',
+                  ? '在线音源'
+                  : _sourceName(_sourceFilter),
             ),
           ),
         ),
@@ -866,31 +776,6 @@ class _GlassIconButton extends StatelessWidget {
               color: Colors.white.withValues(alpha: .94),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeaderTag extends StatelessWidget {
-  const _HeaderTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .13),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: Colors.white.withValues(alpha: .88),
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
         ),
       ),
     );

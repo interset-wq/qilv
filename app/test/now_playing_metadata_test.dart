@@ -107,6 +107,11 @@ void main() {
     expect(find.text('同名歌曲'), findsOneWidget);
     expect(find.text('测试歌曲'), findsWidgets);
     expect(find.text('歌曲信息'), findsNothing);
+    expect(find.textContaining('个在线音源'), findsNothing);
+    expect(find.textContaining('个音源'), findsNothing);
+    expect(find.textContaining('首在线'), findsNothing);
+    expect(find.textContaining('首本地'), findsNothing);
+    expect(find.text('曲目'), findsNothing);
   });
 
   testWidgets('artist and album open related collection pages', (tester) async {
