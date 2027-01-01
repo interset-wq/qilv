@@ -20,54 +20,56 @@ class PlaylistDetailBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final surface = Theme.of(context).colorScheme.surface;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(color: surface),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 440,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Opacity(
-                opacity: .78,
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38),
-                  child: Transform.scale(
-                    scale: 1.22,
-                    child: QilvCoverArt(
-                      seed: seed,
-                      size: 440,
-                      width: double.infinity,
-                      radius: 0,
-                      coverUrl: coverUrl,
-                      source: source,
-                      fit: BoxFit.cover,
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: surface),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 440,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Opacity(
+                  opacity: .78,
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                    child: Transform.scale(
+                      scale: 1.22,
+                      child: QilvCoverArt(
+                        seed: seed,
+                        size: 440,
+                        width: double.infinity,
+                        radius: 0,
+                        coverUrl: coverUrl,
+                        source: source,
+                        fit: BoxFit.cover,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0, .5, 1],
-                    colors: [
-                      Colors.black.withValues(alpha: .30),
-                      Colors.black.withValues(alpha: .48),
-                      surface,
-                    ],
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0, .5, 1],
+                      colors: [
+                        Colors.black.withValues(alpha: .30),
+                        Colors.black.withValues(alpha: .48),
+                        surface,
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

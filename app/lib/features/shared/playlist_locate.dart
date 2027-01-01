@@ -20,9 +20,12 @@ class CurrentTrackMatcher extends StatelessWidget {
   Widget build(BuildContext context) {
     try {
       context.read<PlayerController>();
-      return Selector<PlayerController, bool>(
-        selector: (_, player) => matches(player),
-        builder: (context, matched, _) => builder(context, matched),
+      return Selector<PlayerController, LocalTrack?>(
+        selector: (_, player) => player.current,
+        builder: (context, _, _) {
+          final player = context.read<PlayerController>();
+          return builder(context, matches(player));
+        },
       );
     } catch (_) {
       return builder(context, false);
@@ -168,9 +171,12 @@ class PlaylistLocateButton extends StatelessWidget {
 
     try {
       context.read<PlayerController>();
-      return Selector<PlayerController, Object?>(
-        selector: (_, player) => keyForCurrent(player),
-        builder: (context, key, _) => buildButton(key),
+      return Selector<PlayerController, LocalTrack?>(
+        selector: (_, player) => player.current,
+        builder: (context, _, _) {
+          final player = context.read<PlayerController>();
+          return buildButton(keyForCurrent(player));
+        },
       );
     } catch (_) {
       return buildButton(null);

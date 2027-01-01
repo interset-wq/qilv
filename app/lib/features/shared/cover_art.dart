@@ -82,22 +82,11 @@ class QilvCoverArt extends StatelessWidget {
           fit: fit,
           cacheWidth: cacheWidth,
           gaplessPlayback: true,
-          filterQuality: FilterQuality.medium,
+          filterQuality: size <= 160 ? FilterQuality.low : FilterQuality.medium,
           errorBuilder: (_, _, _) => fallback,
           frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-            if (wasSynchronouslyLoaded) return child;
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                fallback,
-                AnimatedOpacity(
-                  opacity: frame == null ? 0 : 1,
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeOut,
-                  child: child,
-                ),
-              ],
-            );
+            if (wasSynchronouslyLoaded || frame != null) return child;
+            return fallback;
           },
         ),
       ),

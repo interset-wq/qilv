@@ -36,9 +36,10 @@ class TrackRow extends StatelessWidget {
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 560;
         final showAlbum = constraints.maxWidth >= 620;
-        return Selector<PlayerController, bool>(
-          selector: (_, value) => samePlaybackTrack(value.current, track),
-          builder: (context, isCurrent, _) {
+        return Selector<PlayerController, LocalTrack?>(
+          selector: (_, value) => value.current,
+          builder: (context, current, _) {
+            final isCurrent = samePlaybackTrack(current, track);
             final theme = Theme.of(context);
             return Material(
               color: isCurrent

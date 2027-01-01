@@ -35,7 +35,6 @@ class MobileLyricsView extends StatefulWidget {
 class _MobileLyricsViewState extends State<MobileLyricsView> {
   @override
   Widget build(BuildContext context) {
-    final player = context.watch<PlayerController>();
     final track = widget.track;
     return Container(
       decoration: const BoxDecoration(
@@ -51,11 +50,11 @@ class _MobileLyricsViewState extends State<MobileLyricsView> {
             ? _emptyState()
             : Column(
                 children: [
-                  _playerHeader(context, player, track),
+                  _playerHeader(context, track),
                   const SizedBox(height: 10),
                   _headerRow(),
                   const SizedBox(height: 6),
-                  Expanded(child: _lyricsArea(player, track)),
+                  Expanded(child: _lyricsArea(track)),
                 ],
               ),
       ),
@@ -99,110 +98,119 @@ class _MobileLyricsViewState extends State<MobileLyricsView> {
     );
   }
 
-  Widget _playerHeader(
-    BuildContext context,
-    PlayerController player,
-    LocalTrack track,
-  ) {
-    final total = player.duration > Duration.zero
-        ? player.duration
-        : Duration(seconds: track.duration);
-    final totalMs = total.inMilliseconds;
-    final progress = totalMs <= 0
-        ? 0.0
-        : (player.position.inMilliseconds / totalMs).clamp(0.0, 1.0);
+  Widget _playerHeader(BuildContext context, LocalTrack track) {
     final subtitle = [
       if (track.artist.isNotEmpty) track.artist,
       if (track.album.isNotEmpty) track.album,
     ].join(' · ');
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 14, 0),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              QilvTrackCover(track: track, size: 48, radius: 13),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      track.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        height: 1.25,
-                      ),
-                    ),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: .58),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                tooltip: player.playing ? '暂停' : '播放',
-                onPressed: player.toggle,
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF172333),
-                  fixedSize: const Size.square(42),
-                ),
-                icon: Icon(
-                  player.playing
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
-                  size: 25,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: progress.toDouble(),
-              minHeight: 3,
-              backgroundColor: Colors.white.withValues(alpha: .12),
-              color: const Color(0xFF6FCDBB),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Text(
-                _format(player.position),
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: .48),
-                  fontSize: 10.5,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                _format(total),
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: .48),
-                  fontSize: 10.5,
-                ),
-              ),
-            ],
-          ),
-        ],
+    return Selector<
+      PlayerController,
+      ({bool playing, Duration position, Duration duration})
+    >(
+      selector: (_, player) => (
+        playing: player.playing,
+        position: player.position,
+        duration: player.duration,
       ),
+      builder: (context, state, _) {
+        final player = context.read<PlayerController>();
+        final total = state.duration > Duration.zero
+            ? state.duration
+            : Duration(seconds: track.duration);
+        final totalMs = total.inMilliseconds;
+        final progress = totalMs <= 0
+            ? 0.0
+            : (state.position.inMilliseconds / totalMs).clamp(0.0, 1.0);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 14, 0),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  QilvTrackCover(track: track, size: 48, radius: 13),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                          ),
+                        ),
+                        if (subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: .58),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    tooltip: state.playing ? '暂停' : '播放',
+                    onPressed: player.toggle,
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF172333),
+                      fixedSize: const Size.square(42),
+                    ),
+                    icon: Icon(
+                      state.playing
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                      size: 25,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: progress.toDouble(),
+                  minHeight: 3,
+                  backgroundColor: Colors.white.withValues(alpha: .12),
+                  color: const Color(0xFF6FCDBB),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Text(
+                    _format(state.position),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .48),
+                      fontSize: 10.5,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    _format(total),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .48),
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -264,7 +272,7 @@ class _MobileLyricsViewState extends State<MobileLyricsView> {
     );
   }
 
-  Widget _lyricsArea(PlayerController player, LocalTrack track) {
+  Widget _lyricsArea(LocalTrack track) {
     if (widget.loading) {
       return const Center(
         child: CircularProgressIndicator(
@@ -373,13 +381,16 @@ class _MobileLyricsViewState extends State<MobileLyricsView> {
         ),
       );
     }
-    return KaraokeLyricsView(
-      parsed: parsed,
-      position: player.position,
-      onSeek: player.seek,
-      fontSize: 15.5,
-      activeFontSize: 19.5,
-      padding: const EdgeInsets.symmetric(horizontal: 22),
+    return Selector<PlayerController, Duration>(
+      selector: (_, player) => player.position,
+      builder: (context, position, _) => KaraokeLyricsView(
+        parsed: parsed,
+        position: position,
+        onSeek: context.read<PlayerController>().seek,
+        fontSize: 15.5,
+        activeFontSize: 19.5,
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+      ),
     );
   }
 

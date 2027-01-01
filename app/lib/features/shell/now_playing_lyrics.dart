@@ -115,26 +115,27 @@ class _NowPlayingLyricsState extends State<NowPlayingLyrics> {
             ),
           );
         }
-        return Consumer<PlayerController>(
-          builder: (context, player, _) => Stack(
-            children: [
-              Positioned.fill(
-                child: KaraokeLyricsView(
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: Selector<PlayerController, Duration>(
+                selector: (_, player) => player.position,
+                builder: (context, position, _) => KaraokeLyricsView(
                   parsed: parsed,
-                  position: player.position,
-                  onSeek: player.seek,
+                  position: position,
+                  onSeek: context.read<PlayerController>().seek,
                   fontSize: 14.5,
                   activeFontSize: 17,
                   padding: EdgeInsets.zero,
                 ),
               ),
-              Positioned(
-                top: 0,
-                right: 0,
-                child: _LyricsSettingsButton(parsed: parsed),
-              ),
-            ],
-          ),
+            ),
+            Positioned(
+              top: 0,
+              right: 0,
+              child: _LyricsSettingsButton(parsed: parsed),
+            ),
+          ],
         );
       },
     );

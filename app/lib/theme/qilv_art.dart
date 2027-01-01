@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
@@ -181,10 +180,10 @@ class QilvCoverTile extends StatelessWidget {
             children: [
               ColoredBox(color: background),
               Center(
-                child: SvgPicture.asset(
-                  'assets/brand/qilv-mark-transparent.svg',
-                  width: markSize,
-                  height: markSize,
+                child: Icon(
+                  Icons.graphic_eq_rounded,
+                  size: markSize * .42,
+                  color: const Color(0xFF3B5B56).withValues(alpha: .72),
                 ),
               ),
             ],

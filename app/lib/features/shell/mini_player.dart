@@ -17,6 +17,7 @@ class MiniPlayer extends StatefulWidget {
     required this.onPrevious,
     required this.onOpen,
     required this.onOpenQueue,
+    this.progressBar,
   });
 
   final LocalTrack track;
@@ -28,6 +29,10 @@ class MiniPlayer extends StatefulWidget {
   final Future<void> Function() onPrevious;
   final VoidCallback onOpen;
   final VoidCallback onOpenQueue;
+
+  /// Optional live progress widget so the rest of the mini player does not
+  /// rebuild on every playback position update.
+  final Widget? progressBar;
 
   @override
   State<MiniPlayer> createState() => _MiniPlayerState();
@@ -208,18 +213,20 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  child: LinearProgressIndicator(
-                    value: progress.toDouble(),
-                    minHeight: 2,
-                    backgroundColor: dark
-                        ? Colors.white.withValues(alpha: .1)
-                        : theme.colorScheme.outlineVariant.withValues(
-                            alpha: .45,
-                          ),
-                    color: dark
-                        ? const Color(0xFF73D0BE)
-                        : theme.colorScheme.primary,
-                  ),
+                  child:
+                      widget.progressBar ??
+                      LinearProgressIndicator(
+                        value: progress.toDouble(),
+                        minHeight: 2,
+                        backgroundColor: dark
+                            ? Colors.white.withValues(alpha: .1)
+                            : theme.colorScheme.outlineVariant.withValues(
+                                alpha: .45,
+                              ),
+                        color: dark
+                            ? const Color(0xFF73D0BE)
+                            : theme.colorScheme.primary,
+                      ),
                 ),
               ],
             ),

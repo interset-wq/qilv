@@ -240,82 +240,81 @@ class _LyricsPageState extends State<LyricsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final player = context.watch<PlayerController>();
-    final track = player.current;
-    _ensureTrack(track);
-    final width = MediaQuery.sizeOf(context).width;
-    final compact = width < 620;
-    if (compact) {
-      final parsed = parseLyrics(_lyrics);
-      return MobileLyricsView(
-        track: track,
-        parsed: parsed,
-        sourceLabel: _sourceLabel,
-        loading: _loading,
-        error: _error,
-        onChangeSource: track == null ? null : () => _changeSource(track),
-      );
-    }
-    final horizontal = width > 900 ? 36.0 : 24.0;
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        horizontal,
-        compact ? 16 : 26,
-        horizontal,
-        24,
-      ),
-      children: [
-        QilvPageHeader(
-          eyebrow: '歌词跟着音乐走，而不只是文本',
-          title: '同步歌词',
-          subtitle: '只展示音源或本地歌词实际提供的原文、翻译、罗马音与时间信息。',
-          trailing: OutlinedButton.icon(
-            onPressed: track == null ? null : () => _changeSource(track),
-            icon: const Icon(Icons.swap_horiz_rounded, size: 17),
-            label: const Text('更换歌词来源'),
+    return Selector<PlayerController, LocalTrack?>(
+      selector: (_, player) => player.current,
+      builder: (context, track, _) {
+        _ensureTrack(track);
+        final width = MediaQuery.sizeOf(context).width;
+        final compact = width < 620;
+        if (compact) {
+          final parsed = parseLyrics(_lyrics);
+          return MobileLyricsView(
+            track: track,
+            parsed: parsed,
+            sourceLabel: _sourceLabel,
+            loading: _loading,
+            error: _error,
+            onChangeSource: track == null ? null : () => _changeSource(track),
+          );
+        }
+        final horizontal = width > 900 ? 36.0 : 24.0;
+        return ListView(
+          padding: EdgeInsets.fromLTRB(
+            horizontal,
+            compact ? 16 : 26,
+            horizontal,
+            24,
           ),
-        ),
-        const SizedBox(height: 16),
-        if (track == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 30),
-            child: QilvEmptyState(
-              icon: Icons.lyrics_outlined,
-              title: '还没有正在播放的歌曲',
-              message: '从曲库或在线页面播放一首歌，歌词会跟随播放进度显示在这里。',
+          children: [
+            QilvPageHeader(
+              eyebrow: '歌词跟着音乐走，而不只是文本',
+              title: '同步歌词',
+              subtitle: '只展示音源或本地歌词实际提供的原文、翻译、罗马音与时间信息。',
+              trailing: OutlinedButton.icon(
+                onPressed: track == null ? null : () => _changeSource(track),
+                icon: const Icon(Icons.swap_horiz_rounded, size: 17),
+                label: const Text('更换歌词来源'),
+              ),
             ),
-          )
-        else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 820;
-              final panel = _lyricsPanel(context, player, track);
-              final rail = _nowPlayingRail(context, player, track);
-              if (!wide) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [rail, const SizedBox(height: 12), panel],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: panel),
-                  const SizedBox(width: 15),
-                  SizedBox(width: 250, child: rail),
-                ],
-              );
-            },
-          ),
-      ],
+            const SizedBox(height: 16),
+            if (track == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 30),
+                child: QilvEmptyState(
+                  icon: Icons.lyrics_outlined,
+                  title: '还没有正在播放的歌曲',
+                  message: '从曲库或在线页面播放一首歌，歌词会跟随播放进度显示在这里。',
+                ),
+              )
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide = constraints.maxWidth >= 820;
+                  final panel = _lyricsPanel(context, track);
+                  final rail = _nowPlayingRail(context, track);
+                  if (!wide) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [rail, const SizedBox(height: 12), panel],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: panel),
+                      const SizedBox(width: 15),
+                      SizedBox(width: 250, child: rail),
+                    ],
+                  );
+                },
+              ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _lyricsPanel(
-    BuildContext context,
-    PlayerController player,
-    LocalTrack track,
-  ) {
+  Widget _lyricsPanel(BuildContext context, LocalTrack track) {
     final parsed = parseLyrics(_lyrics);
     final hasTranslation = parsed.hasTranslation;
     final hasRomanization = parsed.hasRomanization;
@@ -433,13 +432,16 @@ class _LyricsPageState extends State<LyricsPage> {
             )
           else
             Expanded(
-              child: KaraokeLyricsView(
-                parsed: parsed,
-                position: player.position,
-                onSeek: player.seek,
-                fontSize: 14.5,
-                activeFontSize: 18,
-                padding: EdgeInsets.zero,
+              child: Selector<PlayerController, Duration>(
+                selector: (_, player) => player.position,
+                builder: (context, position, _) => KaraokeLyricsView(
+                  parsed: parsed,
+                  position: position,
+                  onSeek: context.read<PlayerController>().seek,
+                  fontSize: 14.5,
+                  activeFontSize: 18,
+                  padding: EdgeInsets.zero,
+                ),
               ),
             ),
           const SizedBox(height: 4),
@@ -453,19 +455,8 @@ class _LyricsPageState extends State<LyricsPage> {
     );
   }
 
-  Widget _nowPlayingRail(
-    BuildContext context,
-    PlayerController player,
-    LocalTrack track,
-  ) {
+  Widget _nowPlayingRail(BuildContext context, LocalTrack track) {
     final theme = Theme.of(context);
-    final total = player.duration > Duration.zero
-        ? player.duration
-        : Duration(seconds: track.duration);
-    final totalMs = total.inMilliseconds;
-    final progress = totalMs <= 0
-        ? 0.0
-        : (player.position.inMilliseconds / totalMs).clamp(0.0, 1.0);
     final online = context.watch<OnlineController>();
     final sourceName = track.isRemote
         ? (online.sourceById(track.remoteSource)?.name ?? track.remoteSource)
@@ -501,45 +492,28 @@ class _LyricsPageState extends State<LyricsPage> {
                   ],
                 ),
               ),
-              IconButton.filled(
-                tooltip: player.playing ? '暂停' : '播放',
-                onPressed: player.toggle,
-                style: IconButton.styleFrom(
-                  fixedSize: const Size(36, 36),
-                  padding: EdgeInsets.zero,
-                ),
-                icon: Icon(
-                  player.playing
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
-                  size: 18,
-                ),
+              Selector<PlayerController, bool>(
+                selector: (_, player) => player.playing,
+                builder: (context, playing, _) {
+                  final player = context.read<PlayerController>();
+                  return IconButton.filled(
+                    tooltip: playing ? '暂停' : '播放',
+                    onPressed: player.toggle,
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size(36, 36),
+                      padding: EdgeInsets.zero,
+                    ),
+                    icon: Icon(
+                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      size: 18,
+                    ),
+                  );
+                },
               ),
             ],
           ),
           const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 3,
-              backgroundColor: theme.dividerColor,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _formatDuration(player.position),
-                style: theme.textTheme.labelSmall?.copyWith(fontSize: 9),
-              ),
-              Text(
-                _formatDuration(total),
-                style: theme.textTheme.labelSmall?.copyWith(fontSize: 9),
-              ),
-            ],
-          ),
+          _RailProgress(track: track),
           const SizedBox(height: 12),
           Container(
             width: double.infinity,
@@ -582,5 +556,55 @@ class _LyricsPageState extends State<LyricsPage> {
     final minutes = value.inMinutes;
     final seconds = value.inSeconds % 60;
     return '$minutes:${seconds.toString().padLeft(2, '0')}';
+  }
+}
+
+class _RailProgress extends StatelessWidget {
+  const _RailProgress({required this.track});
+
+  final LocalTrack track;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Selector<PlayerController, ({Duration position, Duration duration})>(
+      selector: (_, player) =>
+          (position: player.position, duration: player.duration),
+      builder: (context, state, _) {
+        final total = state.duration > Duration.zero
+            ? state.duration
+            : Duration(seconds: track.duration);
+        final totalMs = total.inMilliseconds;
+        final progress = totalMs <= 0
+            ? 0.0
+            : (state.position.inMilliseconds / totalMs).clamp(0.0, 1.0);
+        return Column(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 3,
+                backgroundColor: theme.dividerColor,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _LyricsPageState._formatDuration(state.position),
+                  style: theme.textTheme.labelSmall?.copyWith(fontSize: 9),
+                ),
+                Text(
+                  _LyricsPageState._formatDuration(total),
+                  style: theme.textTheme.labelSmall?.copyWith(fontSize: 9),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
   }
 }

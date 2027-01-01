@@ -260,352 +260,376 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                             Positioned.fill(
                               child: RefreshIndicator(
                                 onRefresh: _refresh,
-                                child: ListView(
+                                child: CustomScrollView(
                                   controller: _locator.scroll,
                                   physics:
                                       const AlwaysScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.only(bottom: 76),
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        20,
-                                        8,
-                                        20,
-                                        0,
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Container(
-                                                decoration: BoxDecoration(
-                                                  borderRadius:
-                                                      BorderRadius.circular(24),
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                      color: Colors.black
-                                                          .withValues(
-                                                            alpha: .34,
-                                                          ),
-                                                      blurRadius: 28,
-                                                      offset: const Offset(
-                                                        0,
-                                                        14,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                                child: QilvCoverArt(
-                                                  seed: seed,
-                                                  size: artSize,
-                                                  radius: 24,
-                                                  coverUrl: coverUrl,
-                                                  source: coverSource,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 16),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 9,
-                                                            vertical: 5,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.white
+                                  slivers: [
+                                    SliverToBoxAdapter(
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          20,
+                                          8,
+                                          20,
+                                          0,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Container(
+                                                  decoration: BoxDecoration(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          24,
+                                                        ),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: Colors.black
                                                             .withValues(
-                                                              alpha: .15,
+                                                              alpha: .34,
                                                             ),
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              12,
-                                                            ),
-                                                      ),
-                                                      child: Row(
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        children: [
-                                                          QilvSourceLogo(
-                                                            source: coverSource,
-                                                            size: 14,
-                                                            color: Colors.white
-                                                                .withValues(
-                                                                  alpha: .9,
-                                                                ),
-                                                          ),
-                                                          const SizedBox(
-                                                            width: 5,
-                                                          ),
-                                                          Flexible(
-                                                            child: Text(
-                                                              '$sourceName · $label',
-                                                              maxLines: 1,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                              style: TextStyle(
-                                                                color: Colors
-                                                                    .white
-                                                                    .withValues(
-                                                                      alpha:
-                                                                          .88,
-                                                                    ),
-                                                                fontSize: 10.5,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w700,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                    const SizedBox(height: 10),
-                                                    Text(
-                                                      title,
-                                                      maxLines: 3,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: const TextStyle(
-                                                        color: Colors.white,
-                                                        fontSize: 23,
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                        height: 1.18,
-                                                        letterSpacing: -.5,
-                                                      ),
-                                                    ),
-                                                    if (creator.isNotEmpty) ...[
-                                                      const SizedBox(height: 7),
-                                                      Text(
-                                                        creator,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: TextStyle(
-                                                          color: Colors.white
-                                                              .withValues(
-                                                                alpha: .74,
-                                                              ),
-                                                          fontSize: 12.5,
-                                                          fontWeight:
-                                                              FontWeight.w500,
+                                                        blurRadius: 28,
+                                                        offset: const Offset(
+                                                          0,
+                                                          14,
                                                         ),
                                                       ),
                                                     ],
-                                                  ],
+                                                  ),
+                                                  child: QilvCoverArt(
+                                                    seed: seed,
+                                                    size: artSize,
+                                                    radius: 24,
+                                                    coverUrl: coverUrl,
+                                                    source: coverSource,
+                                                  ),
                                                 ),
-                                              ),
-                                            ],
-                                          ),
-                                          if (tags.isNotEmpty) ...[
-                                            const SizedBox(height: 14),
-                                            Wrap(
-                                              spacing: 6,
-                                              runSpacing: 6,
-                                              children: [
-                                                for (final tag in tags)
-                                                  PlaylistHeaderTag(label: tag),
+                                                const SizedBox(width: 16),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 9,
+                                                              vertical: 5,
+                                                            ),
+                                                        decoration: BoxDecoration(
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                alpha: .15,
+                                                              ),
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                12,
+                                                              ),
+                                                        ),
+                                                        child: Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            QilvSourceLogo(
+                                                              source:
+                                                                  coverSource,
+                                                              size: 14,
+                                                              color: Colors
+                                                                  .white
+                                                                  .withValues(
+                                                                    alpha: .9,
+                                                                  ),
+                                                            ),
+                                                            const SizedBox(
+                                                              width: 5,
+                                                            ),
+                                                            Flexible(
+                                                              child: Text(
+                                                                '$sourceName · $label',
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style: TextStyle(
+                                                                  color: Colors
+                                                                      .white
+                                                                      .withValues(
+                                                                        alpha:
+                                                                            .88,
+                                                                      ),
+                                                                  fontSize:
+                                                                      10.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                      const SizedBox(
+                                                        height: 10,
+                                                      ),
+                                                      Text(
+                                                        title,
+                                                        maxLines: 3,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 23,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          height: 1.18,
+                                                          letterSpacing: -.5,
+                                                        ),
+                                                      ),
+                                                      if (creator
+                                                          .isNotEmpty) ...[
+                                                        const SizedBox(
+                                                          height: 7,
+                                                        ),
+                                                        Text(
+                                                          creator,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: TextStyle(
+                                                            color: Colors.white
+                                                                .withValues(
+                                                                  alpha: .74,
+                                                                ),
+                                                            fontSize: 12.5,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                ),
                                               ],
                                             ),
-                                          ],
-                                          if (description.isNotEmpty) ...[
-                                            const SizedBox(height: 13),
-                                            ExpandableDescription(
-                                              text: description,
-                                              style: TextStyle(
-                                                color: Colors.white.withValues(
-                                                  alpha: .68,
-                                                ),
-                                                fontSize: 12.5,
-                                                height: 1.55,
+                                            if (tags.isNotEmpty) ...[
+                                              const SizedBox(height: 14),
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 6,
+                                                children: [
+                                                  for (final tag in tags)
+                                                    PlaylistHeaderTag(
+                                                      label: tag,
+                                                    ),
+                                                ],
                                               ),
+                                            ],
+                                            if (description.isNotEmpty) ...[
+                                              const SizedBox(height: 13),
+                                              ExpandableDescription(
+                                                text: description,
+                                                style: TextStyle(
+                                                  color: Colors.white
+                                                      .withValues(alpha: .68),
+                                                  fontSize: 12.5,
+                                                  height: 1.55,
+                                                ),
+                                              ),
+                                            ],
+                                            const SizedBox(height: 18),
+                                            _HeaderActions(
+                                              songs: _songs,
+                                              loading: _loading,
+                                              playlist: playlist,
                                             ),
+                                            const SizedBox(height: 22),
                                           ],
-                                          const SizedBox(height: 18),
-                                          _HeaderActions(
-                                            songs: _songs,
-                                            loading: _loading,
-                                            playlist: playlist,
-                                          ),
-                                          const SizedBox(height: 22),
-                                        ],
+                                        ),
                                       ),
                                     ),
-                                    Container(
-                                      decoration: BoxDecoration(
-                                        color: theme.colorScheme.surface,
-                                        borderRadius:
-                                            const BorderRadius.vertical(
-                                              top: Radius.circular(28),
-                                            ),
-                                      ),
-                                      padding: const EdgeInsets.fromLTRB(
-                                        16,
-                                        18,
-                                        16,
-                                        36,
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          if (!_loading &&
-                                              _error == null &&
-                                              _songs.isNotEmpty) ...[
-                                            PlaylistTrackSearchField(
-                                              hintText: '在歌单中搜索歌曲、歌手或专辑',
-                                              onChanged: (value) => setState(
-                                                () => _filterQuery = value,
+                                    SliverToBoxAdapter(
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: theme.colorScheme.surface,
+                                          borderRadius:
+                                              const BorderRadius.vertical(
+                                                top: Radius.circular(28),
                                               ),
-                                            ),
-                                            const SizedBox(height: 8),
-                                          ],
-                                          if (_loading)
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 32,
-                                                  ),
-                                              child: QilvLoadingView(
-                                                label: ranking
-                                                    ? '正在读取榜单曲目…'
-                                                    : '正在读取歌单曲目…',
-                                              ),
-                                            )
-                                          else if (_error != null)
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 10,
-                                                  ),
-                                              child: QilvErrorBanner(
-                                                message: _error!,
-                                                onRetry: _load,
-                                              ),
-                                            )
-                                          else if (_songs.isEmpty)
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 28,
-                                                  ),
-                                              child: QilvEmptyState(
-                                                icon: Icons.music_off_rounded,
-                                                title: ranking
-                                                    ? '这个榜单暂时没有曲目'
-                                                    : '这个歌单没有可显示的曲目',
-                                              ),
-                                            )
-                                          else if (visibleSongs.isEmpty)
-                                            const Padding(
-                                              padding: EdgeInsets.symmetric(
-                                                vertical: 28,
-                                              ),
-                                              child: QilvEmptyState(
-                                                icon: Icons.search_off_rounded,
-                                                title: '没有匹配的歌曲',
-                                                message: '换个关键词试试，或清空歌单搜索。',
-                                              ),
-                                            )
-                                          else
-                                            for (
-                                              var v = 0;
-                                              v < visibleSongs.length;
-                                              v++
-                                            ) ...[
-                                              if (v > 0)
-                                                Divider(
-                                                  height: 1,
-                                                  indent: 62,
-                                                  color: theme.dividerColor
-                                                      .withValues(alpha: .55),
+                                        ),
+                                        padding: const EdgeInsets.fromLTRB(
+                                          16,
+                                          18,
+                                          16,
+                                          8,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            if (!_loading &&
+                                                _error == null &&
+                                                _songs.isNotEmpty) ...[
+                                              PlaylistTrackSearchField(
+                                                hintText: '在歌单中搜索歌曲、歌手或专辑',
+                                                onChanged: (value) => setState(
+                                                  () => _filterQuery = value,
                                                 ),
-                                              if (ranking)
-                                                Row(
-                                                  children: [
-                                                    PlaylistIndexLabel(
-                                                      value:
-                                                          visibleSongs[v].$1 +
-                                                          1,
-                                                      width: 36,
-                                                      style: theme.textTheme.titleMedium?.copyWith(
-                                                        fontSize: 14,
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                        color:
-                                                            visibleSongs[v]
-                                                                    .$1 ==
-                                                                0
-                                                            ? theme
-                                                                  .colorScheme
-                                                                  .primary
-                                                            : (visibleSongs[v]
-                                                                          .$1 <
-                                                                      3
-                                                                  ? const Color(
-                                                                      0xFFC97E62,
-                                                                    )
-                                                                  : theme
-                                                                        .colorScheme
-                                                                        .onSurfaceVariant
-                                                                        .withValues(
-                                                                          alpha:
-                                                                              .68,
-                                                                        )),
-                                                      ),
-                                                    ),
-                                                    Expanded(
-                                                      child: RemoteTrackRow(
-                                                        key: _locator.keyFor(
-                                                          visibleSongs[v].$1,
-                                                        ),
-                                                        track:
-                                                            visibleSongs[v].$2,
-                                                        onTap: () =>
-                                                            playRemoteTracks(
-                                                              context,
-                                                              _songs,
-                                                              startIndex:
-                                                                  visibleSongs[v]
-                                                                      .$1,
-                                                              title: title,
-                                                              sourceId:
-                                                                  sourceId,
-                                                              kind:
-                                                                  playlist.kind,
-                                                            ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                )
-                                              else
-                                                RemoteTrackRow(
-                                                  key: _locator.keyFor(
-                                                    visibleSongs[v].$1,
-                                                  ),
-                                                  track: visibleSongs[v].$2,
-                                                  onTap: () => playRemoteTracks(
-                                                    context,
-                                                    _songs,
-                                                    startIndex:
-                                                        visibleSongs[v].$1,
-                                                    title: title,
-                                                    sourceId: sourceId,
-                                                    kind: playlist.kind,
-                                                  ),
-                                                ),
+                                              ),
+                                              const SizedBox(height: 8),
                                             ],
-                                        ],
+                                            if (_loading)
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      vertical: 32,
+                                                    ),
+                                                child: QilvLoadingView(
+                                                  label: ranking
+                                                      ? '正在读取榜单曲目…'
+                                                      : '正在读取歌单曲目…',
+                                                ),
+                                              )
+                                            else if (_error != null)
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      vertical: 10,
+                                                    ),
+                                                child: QilvErrorBanner(
+                                                  message: _error!,
+                                                  onRetry: _load,
+                                                ),
+                                              )
+                                            else if (_songs.isEmpty)
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      vertical: 28,
+                                                    ),
+                                                child: QilvEmptyState(
+                                                  icon: Icons.music_off_rounded,
+                                                  title: ranking
+                                                      ? '这个榜单暂时没有曲目'
+                                                      : '这个歌单没有可显示的曲目',
+                                                ),
+                                              )
+                                            else if (visibleSongs.isEmpty)
+                                              const Padding(
+                                                padding: EdgeInsets.symmetric(
+                                                  vertical: 28,
+                                                ),
+                                                child: QilvEmptyState(
+                                                  icon:
+                                                      Icons.search_off_rounded,
+                                                  title: '没有匹配的歌曲',
+                                                  message: '换个关键词试试，或清空歌单搜索。',
+                                                ),
+                                              ),
+                                          ],
+                                        ),
                                       ),
+                                    ),
+                                    if (!_loading &&
+                                        _error == null &&
+                                        _songs.isNotEmpty &&
+                                        visibleSongs.isNotEmpty)
+                                      SliverPadding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          16,
+                                          0,
+                                          16,
+                                          36,
+                                        ),
+                                        sliver: SliverList.builder(
+                                          itemCount: visibleSongs.length,
+                                          itemBuilder: (context, v) {
+                                            final entry = visibleSongs[v];
+                                            final index = entry.$1;
+                                            final song = entry.$2;
+                                            return Column(
+                                              key: _locator.keyFor(index),
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                if (v > 0)
+                                                  Divider(
+                                                    height: 1,
+                                                    indent: 62,
+                                                    color: theme.dividerColor
+                                                        .withValues(alpha: .55),
+                                                  ),
+                                                if (ranking)
+                                                  Row(
+                                                    children: [
+                                                      PlaylistIndexLabel(
+                                                        value: index + 1,
+                                                        width: 36,
+                                                        style: theme.textTheme.titleMedium?.copyWith(
+                                                          fontSize: 14,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          color: index == 0
+                                                              ? theme
+                                                                    .colorScheme
+                                                                    .primary
+                                                              : (index < 3
+                                                                    ? const Color(
+                                                                        0xFFC97E62,
+                                                                      )
+                                                                    : theme
+                                                                          .colorScheme
+                                                                          .onSurfaceVariant
+                                                                          .withValues(
+                                                                            alpha:
+                                                                                .68,
+                                                                          )),
+                                                        ),
+                                                      ),
+                                                      Expanded(
+                                                        child: RemoteTrackRow(
+                                                          track: song,
+                                                          onTap: () =>
+                                                              playRemoteTracks(
+                                                                context,
+                                                                _songs,
+                                                                startIndex:
+                                                                    index,
+                                                                title: title,
+                                                                sourceId:
+                                                                    sourceId,
+                                                                kind: playlist
+                                                                    .kind,
+                                                              ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  )
+                                                else
+                                                  RemoteTrackRow(
+                                                    track: song,
+                                                    onTap: () =>
+                                                        playRemoteTracks(
+                                                          context,
+                                                          _songs,
+                                                          startIndex: index,
+                                                          title: title,
+                                                          sourceId: sourceId,
+                                                          kind: playlist.kind,
+                                                        ),
+                                                  ),
+                                              ],
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    const SliverToBoxAdapter(
+                                      child: SizedBox(height: 76),
                                     ),
                                   ],
                                 ),

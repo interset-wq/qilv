@@ -73,27 +73,55 @@ class PlayerBar extends StatelessWidget {
     } catch (_) {
       return const SizedBox.shrink();
     }
-    return Consumer<PlayerController>(
-      builder: (context, player, _) {
+    return Selector<
+      PlayerController,
+      ({
+        LocalTrack? track,
+        bool playing,
+        bool shuffle,
+        PlaybackRepeat repeat,
+        Object? error,
+        Duration duration,
+        int queueLength,
+      })?
+    >(
+      selector: (_, player) {
         final track = player.current;
-        if (track == null) return const SizedBox.shrink();
+        if (track == null) return null;
+        return (
+          track: track,
+          playing: player.playing,
+          shuffle: player.shuffle,
+          repeat: player.repeat,
+          error: player.error,
+          duration: player.duration,
+          queueLength: player.queue.length,
+        );
+      },
+      builder: (context, state, _) {
+        final track = state?.track;
+        if (state == null || track == null) return const SizedBox.shrink();
+        final player = context.read<PlayerController>();
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (player.error != null) _errorBanner(context, player),
+            if (state.error != null) _errorBanner(context, player),
             LayoutBuilder(
               builder: (context, constraints) {
                 if (constraints.maxWidth < 640) {
                   return MiniPlayer(
                     track: track,
-                    playing: player.playing,
-                    position: player.position,
-                    duration: player.duration,
+                    playing: state.playing,
+                    position: Duration.zero,
+                    duration: state.duration,
                     onToggle: player.toggle,
                     onNext: player.next,
                     onPrevious: player.previous,
                     onOpen: () => _openNowPlaying(context),
                     onOpenQueue: () => showQueueSheet(context),
+                    progressBar: _MiniPlayerProgress(
+                      fallbackDuration: Duration(seconds: track.duration),
+                    ),
                   );
                 }
                 return Container(
@@ -105,7 +133,7 @@ class PlayerBar extends StatelessWidget {
                       top: BorderSide(color: Theme.of(context).dividerColor),
                     ),
                   ),
-                  child: _fullPlayer(context, player, track),
+                  child: _fullPlayer(context, player, track, state),
                 );
               },
             ),
@@ -119,13 +147,21 @@ class PlayerBar extends StatelessWidget {
     BuildContext context,
     PlayerController player,
     LocalTrack track,
+    ({
+      LocalTrack? track,
+      bool playing,
+      bool shuffle,
+      PlaybackRepeat repeat,
+      Object? error,
+      Duration duration,
+      int queueLength,
+    })?
+    state,
   ) {
-    final total = player.duration > Duration.zero
-        ? player.duration
+    if (state == null) return const SizedBox.shrink();
+    final total = state.duration > Duration.zero
+        ? state.duration
         : Duration(seconds: track.duration);
-    final totalMs = total.inMilliseconds;
-    final currentMs = player.position.inMilliseconds;
-    final progress = totalMs <= 0 ? 0.0 : (currentMs / totalMs).clamp(0.0, 1.0);
     return Row(
       children: [
         Expanded(flex: 3, child: _trackInfo(context, track, compact: false)),
@@ -142,9 +178,9 @@ class PlayerBar extends StatelessWidget {
                     context,
                     player,
                     player.toggleShuffle,
-                    player.shuffle ? '关闭随机播放' : '随机播放',
+                    state.shuffle ? '关闭随机播放' : '随机播放',
                     icon: Icons.shuffle_rounded,
-                    active: player.shuffle,
+                    active: state.shuffle,
                   ),
                   const SizedBox(width: 4),
                   _control(
@@ -156,7 +192,12 @@ class PlayerBar extends StatelessWidget {
                     size: 21,
                   ),
                   const SizedBox(width: 6),
-                  _playButton(context, player, size: 38),
+                  _playButton(
+                    context,
+                    player,
+                    playing: state.playing,
+                    size: 38,
+                  ),
                   const SizedBox(width: 6),
                   _control(
                     context,
@@ -171,74 +212,14 @@ class PlayerBar extends StatelessWidget {
                     context,
                     player,
                     player.cycleRepeat,
-                    _repeatTooltip(player.repeat),
-                    icon: _repeatIcon(player.repeat),
-                    active: player.repeat != PlaybackRepeat.off,
+                    _repeatTooltip(state.repeat),
+                    icon: _repeatIcon(state.repeat),
+                    active: state.repeat != PlaybackRepeat.off,
                   ),
                 ],
               ),
               const SizedBox(height: 2),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 34,
-                    child: Text(
-                      _formatDuration(player.position),
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontSize: 10,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Semantics(
-                      label: '播放进度',
-                      child: SizedBox(
-                        height: 22,
-                        child: SliderTheme(
-                          data: SliderTheme.of(context).copyWith(
-                            trackHeight: 3,
-                            thumbShape: const RoundSliderThumbShape(
-                              enabledThumbRadius: 5,
-                            ),
-                            overlayShape: const RoundSliderOverlayShape(
-                              overlayRadius: 9,
-                            ),
-                          ),
-                          child: Slider(
-                            value: progress.toDouble(),
-                            padding: EdgeInsets.zero,
-                            semanticFormatterCallback: (value) =>
-                                _formatDuration(
-                                  Duration(
-                                    milliseconds: (value * totalMs).round(),
-                                  ),
-                                ),
-                            onChanged: totalMs <= 0
-                                ? null
-                                : (value) => player.seek(
-                                    Duration(
-                                      milliseconds: (value * totalMs).round(),
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 34,
-                    child: Text(
-                      _formatDuration(total),
-                      textAlign: TextAlign.right,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontSize: 10,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              _FullProgressRow(total: total),
             ],
           ),
         ),
@@ -381,12 +362,13 @@ class PlayerBar extends StatelessWidget {
   Widget _playButton(
     BuildContext context,
     PlayerController player, {
+    required bool playing,
     required double size,
   }) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     return IconButton.filled(
-      tooltip: player.playing ? '暂停' : '播放',
+      tooltip: playing ? '暂停' : '播放',
       onPressed: player.toggle,
       style: IconButton.styleFrom(
         backgroundColor: dark ? theme.colorScheme.primary : QilvColors.ink,
@@ -396,7 +378,7 @@ class PlayerBar extends StatelessWidget {
         padding: EdgeInsets.zero,
       ),
       icon: Icon(
-        player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+        playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
         size: size * .47,
       ),
     );
@@ -408,7 +390,9 @@ class PlayerBar extends StatelessWidget {
     required bool compact,
   }) {
     final theme = Theme.of(context);
-    final count = player.queue.length;
+    final count = context.select<PlayerController, int>(
+      (value) => value.queue.length,
+    );
     return Tooltip(
       message: '播放队列',
       child: Material(
@@ -536,6 +520,112 @@ class PlayerBar extends StatelessWidget {
   };
 }
 
+class _FullProgressRow extends StatelessWidget {
+  const _FullProgressRow({required this.total});
+
+  final Duration total;
+
+  @override
+  Widget build(BuildContext context) {
+    final totalMs = total.inMilliseconds;
+    return Selector<PlayerController, Duration>(
+      selector: (_, player) => player.position,
+      builder: (context, position, _) {
+        final player = context.read<PlayerController>();
+        final progress = totalMs <= 0
+            ? 0.0
+            : (position.inMilliseconds / totalMs).clamp(0.0, 1.0);
+        final style = Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontSize: 10,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        );
+        return Row(
+          children: [
+            SizedBox(
+              width: 34,
+              child: Text(PlayerBar._formatDuration(position), style: style),
+            ),
+            Expanded(
+              child: Semantics(
+                label: '播放进度',
+                child: SizedBox(
+                  height: 22,
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 3,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 5,
+                      ),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 9,
+                      ),
+                    ),
+                    child: Slider(
+                      value: progress.toDouble(),
+                      padding: EdgeInsets.zero,
+                      semanticFormatterCallback: (value) =>
+                          PlayerBar._formatDuration(
+                            Duration(milliseconds: (value * totalMs).round()),
+                          ),
+                      onChanged: totalMs <= 0
+                          ? null
+                          : (value) => player.seek(
+                              Duration(milliseconds: (value * totalMs).round()),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 34,
+              child: Text(
+                PlayerBar._formatDuration(total),
+                textAlign: TextAlign.right,
+                style: style,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MiniPlayerProgress extends StatelessWidget {
+  const _MiniPlayerProgress({required this.fallbackDuration});
+
+  final Duration fallbackDuration;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return Selector<PlayerController, ({int position, int duration})>(
+      selector: (_, player) => (
+        position: player.position.inMilliseconds,
+        duration: player.duration.inMilliseconds,
+      ),
+      builder: (context, value, _) {
+        final total = value.duration > 0
+            ? value.duration
+            : fallbackDuration.inMilliseconds;
+        final progress = total <= 0
+            ? 0.0
+            : (value.position / total).clamp(0.0, 1.0);
+        return LinearProgressIndicator(
+          value: progress.toDouble(),
+          minHeight: 2,
+          backgroundColor: dark
+              ? Colors.white.withValues(alpha: .1)
+              : theme.colorScheme.outlineVariant.withValues(alpha: .45),
+          color: dark ? const Color(0xFF73D0BE) : theme.colorScheme.primary,
+        );
+      },
+    );
+  }
+}
+
 class _QueueSheet extends StatefulWidget {
   const _QueueSheet();
 
@@ -548,8 +638,25 @@ class _QueueSheetState extends State<_QueueSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<PlayerController>(
-      builder: (context, player, _) {
+    return Selector<
+      PlayerController,
+      ({
+        List<LocalTrack> queue,
+        int index,
+        LocalTrack? current,
+        bool shuffle,
+        PlaybackRepeat repeat,
+      })
+    >(
+      selector: (_, player) => (
+        queue: player.queue,
+        index: player.index,
+        current: player.current,
+        shuffle: player.shuffle,
+        repeat: player.repeat,
+      ),
+      builder: (context, state, _) {
+        final player = context.read<PlayerController>();
         final theme = Theme.of(context);
         final maxHeight = MediaQuery.sizeOf(context).height * .78;
         final query = _query.trim().toLowerCase();
@@ -561,7 +668,7 @@ class _QueueSheetState extends State<_QueueSheet> {
                 player.queue[i].album.toLowerCase().contains(query))
               i,
         ];
-        final current = player.current;
+        final current = state.current;
         return Semantics(
           label: '播放队列',
           container: true,

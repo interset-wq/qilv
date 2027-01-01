@@ -17,6 +17,17 @@ import 'player_source_sheet.dart';
 import 'sleep_timer_sheet.dart';
 import '../shared/cover_art.dart';
 
+/// State that affects the now-playing layout; intentionally excludes playback
+/// position so progress ticks do not rebuild the whole player surface.
+typedef _NowPlayingState = ({
+  LocalTrack? track,
+  bool playing,
+  bool shuffle,
+  PlaybackRepeat repeat,
+  bool sleepActive,
+  Duration duration,
+});
+
 /// Exposes the shell-owned now-playing overlay to the mini player without
 /// pushing a route or opening a modal sheet.
 class NowPlayingScope extends InheritedWidget {
@@ -64,19 +75,28 @@ class _NowPlayingViewState extends State<NowPlayingView> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<PlayerController>(
-      builder: (context, player, _) {
+    return Selector<PlayerController, _NowPlayingState?>(
+      selector: (_, player) {
         final track = player.current;
-        if (track == null) {
+        if (track == null) return null;
+        return (
+          track: track,
+          playing: player.playing,
+          shuffle: player.shuffle,
+          repeat: player.repeat,
+          sleepActive: player.sleepActive,
+          duration: player.duration,
+        );
+      },
+      builder: (context, state, _) {
+        final track = state?.track;
+        if (state == null || track == null) {
           return const SizedBox.shrink();
         }
-        final total = player.duration > Duration.zero
-            ? player.duration
+        final player = context.read<PlayerController>();
+        final total = state.duration > Duration.zero
+            ? state.duration
             : Duration(seconds: track.duration);
-        final totalMs = total.inMilliseconds;
-        final progress = totalMs <= 0
-            ? 0.0
-            : (player.position.inMilliseconds / totalMs).clamp(0.0, 1.0);
         return Material(
           color: const Color(0xFF0E1A22),
           child: SizedBox.expand(
@@ -84,17 +104,22 @@ class _NowPlayingViewState extends State<NowPlayingView> {
               fit: StackFit.expand,
               children: [
                 Positioned.fill(
-                  child: Opacity(
-                    opacity: .58,
-                    child: ImageFiltered(
-                      imageFilter: ui.ImageFilter.blur(sigmaX: 52, sigmaY: 52),
-                      child: Transform.scale(
-                        scale: 1.25,
-                        child: QilvTrackCover(
-                          track: track,
-                          size: 520,
-                          width: double.infinity,
-                          radius: 0,
+                  child: RepaintBoundary(
+                    child: Opacity(
+                      opacity: .58,
+                      child: ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(
+                          sigmaX: 42,
+                          sigmaY: 42,
+                        ),
+                        child: Transform.scale(
+                          scale: 1.25,
+                          child: QilvTrackCover(
+                            track: track,
+                            size: 520,
+                            width: double.infinity,
+                            radius: 0,
+                          ),
                         ),
                       ),
                     ),
@@ -340,8 +365,7 @@ class _NowPlayingViewState extends State<NowPlayingView> {
                                     player,
                                     track,
                                     total,
-                                    totalMs,
-                                    progress,
+                                    state,
                                   ),
                                 ],
                               ),
@@ -365,61 +389,20 @@ class _NowPlayingViewState extends State<NowPlayingView> {
     PlayerController player,
     LocalTrack track,
     Duration total,
-    int totalMs,
-    double progress,
+    _NowPlayingState state,
   ) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 4,
-            activeTrackColor: const Color(0xFF74D2BF),
-            inactiveTrackColor: Colors.white.withValues(alpha: .18),
-            thumbColor: Colors.white,
-            overlayColor: Colors.white.withValues(alpha: .12),
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-          ),
-          child: Slider(
-            value: progress.toDouble(),
-            onChanged: totalMs <= 0
-                ? null
-                : (value) => player.seek(
-                    Duration(milliseconds: (value * totalMs).round()),
-                  ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            children: [
-              Text(
-                _duration(player.position),
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: .6),
-                  fontSize: 11.5,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                _duration(total),
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: .6),
-                  fontSize: 11.5,
-                ),
-              ),
-            ],
-          ),
-        ),
+        _NowPlayingProgress(total: total),
         const SizedBox(height: 12),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             _SheetControl(
               icon: Icons.shuffle_rounded,
-              tooltip: player.shuffle ? '关闭随机播放' : '随机播放',
-              active: player.shuffle,
+              tooltip: state.shuffle ? '关闭随机播放' : '随机播放',
+              active: state.shuffle,
               onPressed: player.toggleShuffle,
             ),
             _SheetControl(
@@ -428,7 +411,7 @@ class _NowPlayingViewState extends State<NowPlayingView> {
               size: 34,
               onPressed: player.previous,
             ),
-            _SheetPlayButton(player: player),
+            _SheetPlayButton(playing: state.playing, onPressed: player.toggle),
             _SheetControl(
               icon: Icons.skip_next_rounded,
               tooltip: '下一首',
@@ -436,13 +419,13 @@ class _NowPlayingViewState extends State<NowPlayingView> {
               onPressed: player.next,
             ),
             _SheetControl(
-              icon: switch (player.repeat) {
+              icon: switch (state.repeat) {
                 PlaybackRepeat.off => Icons.repeat_rounded,
                 PlaybackRepeat.all => Icons.repeat_rounded,
                 PlaybackRepeat.one => Icons.repeat_one_rounded,
               },
               tooltip: '循环播放',
-              active: player.repeat != PlaybackRepeat.off,
+              active: state.repeat != PlaybackRepeat.off,
               onPressed: player.cycleRepeat,
             ),
           ],
@@ -451,19 +434,85 @@ class _NowPlayingViewState extends State<NowPlayingView> {
         _NowPlayingActions(
           track: track,
           showLyrics: _showLyrics,
-          sleepActive: player.sleepActive,
+          sleepActive: state.sleepActive,
           onToggleLyrics: _toggleLyrics,
           onOpenQueue: widget.onOpenQueue,
         ),
       ],
     );
   }
+}
 
-  static String _duration(Duration value) {
-    final minutes = value.inMinutes;
-    final seconds = value.inSeconds % 60;
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
+class _NowPlayingProgress extends StatelessWidget {
+  const _NowPlayingProgress({required this.total});
+
+  final Duration total;
+
+  @override
+  Widget build(BuildContext context) {
+    final totalMs = total.inMilliseconds;
+    return Selector<PlayerController, Duration>(
+      selector: (_, player) => player.position,
+      builder: (context, position, _) {
+        final player = context.read<PlayerController>();
+        final progress = totalMs <= 0
+            ? 0.0
+            : (position.inMilliseconds / totalMs).clamp(0.0, 1.0);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 4,
+                activeTrackColor: const Color(0xFF74D2BF),
+                inactiveTrackColor: Colors.white.withValues(alpha: .18),
+                thumbColor: Colors.white,
+                overlayColor: Colors.white.withValues(alpha: .12),
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+              ),
+              child: Slider(
+                value: progress.toDouble(),
+                onChanged: totalMs <= 0
+                    ? null
+                    : (value) => player.seek(
+                        Duration(milliseconds: (value * totalMs).round()),
+                      ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                children: [
+                  Text(
+                    _playbackDuration(position),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .6),
+                      fontSize: 11.5,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    _playbackDuration(total),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .6),
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
+}
+
+String _playbackDuration(Duration value) {
+  final minutes = value.inMinutes;
+  final seconds = value.inSeconds % 60;
+  return '$minutes:${seconds.toString().padLeft(2, '0')}';
 }
 
 class _SheetControl extends StatelessWidget {
@@ -495,22 +544,23 @@ class _SheetControl extends StatelessWidget {
 }
 
 class _SheetPlayButton extends StatelessWidget {
-  const _SheetPlayButton({required this.player});
+  const _SheetPlayButton({required this.playing, required this.onPressed});
 
-  final PlayerController player;
+  final bool playing;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     return IconButton.filled(
-      tooltip: player.playing ? '暂停' : '播放',
-      onPressed: player.toggle,
+      tooltip: playing ? '暂停' : '播放',
+      onPressed: onPressed,
       style: IconButton.styleFrom(
         backgroundColor: Colors.white,
         foregroundColor: const Color(0xFF172333),
         fixedSize: const Size.square(66),
       ),
       icon: Icon(
-        player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+        playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
         size: 34,
       ),
     );

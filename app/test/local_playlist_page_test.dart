@@ -260,10 +260,10 @@ void main() {
     await tester.tap(find.text('打开本地歌单'));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.drag_handle_rounded), findsNWidgets(2));
-    final list = tester.widget<ReorderableListView>(
-      find.byType(ReorderableListView),
+    final list = tester.widget<SliverReorderableList>(
+      find.byType(SliverReorderableList),
     );
-    expect(list.buildDefaultDragHandles, isFalse);
+    expect(list.onReorderItem, isNotNull);
     list.onReorderItem!(0, 1);
     await tester.pumpAndSettle();
     expect(api.calls, contains('reorder:3:/music/b.mp3,/music/a.flac'));

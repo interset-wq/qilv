@@ -1,4 +1,3 @@
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qilv/core/models.dart';
@@ -63,7 +62,7 @@ void main() {
     await tester.pump();
     final tile = find.byType(QilvCoverTile);
     expect(tile, findsOneWidget);
-    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.byType(Icon), findsOneWidget);
     expect(
       find.descendant(of: tile, matching: find.byType(DecoratedBox)),
       findsNothing,
