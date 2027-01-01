@@ -205,6 +205,8 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
           (i, _tracks[i]),
     ];
     final filtering = _filterQuery.trim().isNotEmpty;
+    final showStatusCard =
+        _loading || _error != null || _tracks.isEmpty || visibleTracks.isEmpty;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -231,6 +233,9 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                       PlaylistDetailTopBar(
                         label: '本地歌单',
                         onBack: () => Navigator.of(context).maybePop(),
+                        searchHint: _tracks.isEmpty ? null : '在歌单中搜索歌曲、歌手或专辑',
+                        onSearchChanged: (value) =>
+                            setState(() => _filterQuery = value),
                         menuItems: const [
                           PopupMenuItem(value: 'rename', child: Text('重命名歌单')),
                           PopupMenuItem(value: 'delete', child: Text('删除歌单')),
@@ -418,87 +423,82 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                         ),
                                       ),
                                     ),
-                                    SliverToBoxAdapter(
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          color: theme.colorScheme.surface,
-                                          borderRadius:
-                                              const BorderRadius.vertical(
-                                                top: Radius.circular(28),
-                                              ),
-                                        ),
-                                        padding: const EdgeInsets.fromLTRB(
-                                          16,
-                                          18,
-                                          16,
-                                          8,
-                                        ),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.stretch,
-                                          children: [
-                                            if (!_loading &&
-                                                _error == null &&
-                                                _tracks.isNotEmpty) ...[
-                                              PlaylistTrackSearchField(
-                                                hintText: '在歌单中搜索歌曲、歌手或专辑',
-                                                onChanged: (value) => setState(
-                                                  () => _filterQuery = value,
+                                    if (showStatusCard)
+                                      SliverToBoxAdapter(
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: theme.colorScheme.surface,
+                                            borderRadius:
+                                                const BorderRadius.vertical(
+                                                  top: Radius.circular(28),
                                                 ),
-                                              ),
-                                              const SizedBox(height: 8),
+                                          ),
+                                          padding: const EdgeInsets.fromLTRB(
+                                            16,
+                                            18,
+                                            16,
+                                            8,
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              if (_loading)
+                                                const Padding(
+                                                  padding: EdgeInsets.symmetric(
+                                                    vertical: 32,
+                                                  ),
+                                                  child: QilvLoadingView(
+                                                    label: '正在打开歌单…',
+                                                  ),
+                                                )
+                                              else if (_error != null)
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        vertical: 10,
+                                                      ),
+                                                  child: QilvErrorBanner(
+                                                    message: '无法打开歌单：$_error',
+                                                    onRetry: _load,
+                                                  ),
+                                                )
+                                              else if (_tracks.isEmpty)
+                                                const Padding(
+                                                  padding: EdgeInsets.symmetric(
+                                                    vertical: 28,
+                                                  ),
+                                                  child: QilvEmptyState(
+                                                    icon: Icons
+                                                        .queue_music_rounded,
+                                                    title: '这个歌单还是空的',
+                                                    message: '在曲目菜单中选择「加入歌单」，歌曲会出现在这里。',
+                                                  ),
+                                                )
+                                              else if (visibleTracks.isEmpty)
+                                                const Padding(
+                                                  padding: EdgeInsets.symmetric(
+                                                    vertical: 28,
+                                                  ),
+                                                  child: QilvEmptyState(
+                                                    icon: Icons
+                                                        .search_off_rounded,
+                                                    title: '没有匹配的歌曲',
+                                                    message: '换个关键词试试，或清空歌单搜索。',
+                                                  ),
+                                                ),
                                             ],
-                                            if (_loading)
-                                              const Padding(
-                                                padding: EdgeInsets.symmetric(
-                                                  vertical: 32,
-                                                ),
-                                                child: QilvLoadingView(
-                                                  label: '正在打开歌单…',
-                                                ),
-                                              )
-                                            else if (_error != null)
-                                              Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      vertical: 10,
-                                                    ),
-                                                child: QilvErrorBanner(
-                                                  message: '无法打开歌单：$_error',
-                                                  onRetry: _load,
-                                                ),
-                                              )
-                                            else if (_tracks.isEmpty)
-                                              const Padding(
-                                                padding: EdgeInsets.symmetric(
-                                                  vertical: 28,
-                                                ),
-                                                child: QilvEmptyState(
-                                                  icon:
-                                                      Icons.queue_music_rounded,
-                                                  title: '这个歌单还是空的',
-                                                  message: '在曲目菜单中选择「加入歌单」，歌曲会出现在这里。',
-                                                ),
-                                              )
-                                            else if (visibleTracks.isEmpty)
-                                              const Padding(
-                                                padding: EdgeInsets.symmetric(
-                                                  vertical: 28,
-                                                ),
-                                                child: QilvEmptyState(
-                                                  icon:
-                                                      Icons.search_off_rounded,
-                                                  title: '没有匹配的歌曲',
-                                                  message: '换个关键词试试，或清空歌单搜索。',
-                                                ),
-                                              ),
-                                          ],
+                                          ),
                                         ),
                                       ),
-                                    ),
                                     DecoratedSliver(
                                       decoration: BoxDecoration(
                                         color: theme.colorScheme.surface,
+                                        borderRadius: showStatusCard
+                                            ? null
+                                            : const BorderRadius.vertical(
+                                                top: Radius.circular(28),
+                                              ),
                                       ),
                                       sliver: SliverMainAxisGroup(
                                         slivers: [

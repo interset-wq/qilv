@@ -200,6 +200,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('第一首'), findsOneWidget);
     expect(find.text('第二首'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byTooltip('搜索歌单曲目'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '歌手乙');
     await tester.pump();
     expect(find.text('第一首'), findsNothing);
@@ -208,6 +211,10 @@ void main() {
     await tester.tap(find.byTooltip('清空搜索'));
     await tester.pump();
     expect(find.text('第一首'), findsOneWidget);
+    await tester.tap(find.byTooltip('退出搜索'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byTooltip('搜索歌单曲目'), findsOneWidget);
 
     await tester.tap(find.text('批量操作'));
     await tester.pumpAndSettle();

@@ -77,8 +77,9 @@ class PlaylistDetailBackdrop extends StatelessWidget {
 }
 
 /// Floating glass top bar shared by playlist detail pages. Local playlists can
-/// supply menu entries for rename/delete actions.
-class PlaylistDetailTopBar extends StatelessWidget {
+/// supply menu entries for rename/delete actions. Pass [searchHint] to expose a
+/// compact search button that expands into a header search field on tap.
+class PlaylistDetailTopBar extends StatefulWidget {
   const PlaylistDetailTopBar({
     super.key,
     required this.label,
@@ -87,6 +88,8 @@ class PlaylistDetailTopBar extends StatelessWidget {
     this.menuItems = const [],
     this.onMenuSelected,
     this.menuTooltip = '歌单操作',
+    this.searchHint,
+    this.onSearchChanged,
   });
 
   final String label;
@@ -95,11 +98,81 @@ class PlaylistDetailTopBar extends StatelessWidget {
   final List<PopupMenuEntry<String>> menuItems;
   final ValueChanged<String>? onMenuSelected;
   final String menuTooltip;
+  final String? searchHint;
+  final ValueChanged<String>? onSearchChanged;
+
+  @override
+  State<PlaylistDetailTopBar> createState() => _PlaylistDetailTopBarState();
+}
+
+class _PlaylistDetailTopBarState extends State<PlaylistDetailTopBar> {
+  final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
+  bool _searching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchFocus.addListener(_handleFocusChange);
+  }
+
+  @override
+  void dispose() {
+    _searchFocus.removeListener(_handleFocusChange);
+    _searchFocus.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _handleFocusChange() {
+    if (!_searchFocus.hasFocus && _searching) {
+      _closeSearch();
+    }
+  }
+
+  void _openSearch() {
+    if (_searching) return;
+    setState(() => _searching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _searching) _searchFocus.requestFocus();
+    });
+  }
+
+  void _closeSearch() {
+    if (!_searching) return;
+    final hadQuery = _searchController.text.isNotEmpty;
+    _searchController.clear();
+    setState(() => _searching = false);
+    _searchFocus.unfocus();
+    if (hadQuery) widget.onSearchChanged?.call('');
+  }
+
+  void _handleSearchChanged(String value) {
+    setState(() {});
+    widget.onSearchChanged?.call(value);
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final hasMenu = menuItems.isNotEmpty;
+    final hasMenu = widget.menuItems.isNotEmpty;
+    final canSearch = widget.searchHint != null;
+    if (_searching) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+        child: Row(
+          children: [
+            PlaylistGlassIconButton(
+              icon: Icons.close_rounded,
+              tooltip: '退出搜索',
+              onTap: _closeSearch,
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: _searchField()),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
       child: Row(
@@ -107,12 +180,12 @@ class PlaylistDetailTopBar extends StatelessWidget {
           PlaylistGlassIconButton(
             icon: Icons.arrow_back_rounded,
             tooltip: '返回',
-            onTap: onBack,
+            onTap: widget.onBack,
           ),
           Expanded(
             child: Center(
               child: Text(
-                label,
+                widget.label,
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: .94),
                   fontSize: 15.5,
@@ -123,18 +196,101 @@ class PlaylistDetailTopBar extends StatelessWidget {
             ),
           ),
           if (hasMenu) ...[
-            if (action != null) ...[action!, const SizedBox(width: 6)],
+            if (canSearch) ...[
+              PlaylistGlassIconButton(
+                icon: Icons.search_rounded,
+                tooltip: '搜索歌单曲目',
+                onTap: _openSearch,
+              ),
+              const SizedBox(width: 6),
+            ],
+            if (widget.action != null) ...[
+              widget.action!,
+              const SizedBox(width: 6),
+            ],
             PopupMenuButton<String>(
-              tooltip: menuTooltip,
+              tooltip: widget.menuTooltip,
               color: theme.colorScheme.surface,
               position: PopupMenuPosition.under,
-              onSelected: onMenuSelected,
-              itemBuilder: (_) => menuItems,
+              onSelected: widget.onMenuSelected,
+              itemBuilder: (_) => widget.menuItems,
               child: const _GlassCircleIcon(icon: Icons.more_horiz_rounded),
             ),
-          ] else
-            action ?? const SizedBox(width: 42),
+          ] else if (widget.action != null)
+            widget.action!
+          else if (canSearch)
+            PlaylistGlassIconButton(
+              icon: Icons.search_rounded,
+              tooltip: '搜索歌单曲目',
+              onTap: _openSearch,
+            )
+          else
+            const SizedBox(width: 42),
         ],
+      ),
+    );
+  }
+
+  Widget _searchField() {
+    return Container(
+      height: 42,
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: .26),
+        borderRadius: BorderRadius.circular(21),
+      ),
+      alignment: Alignment.center,
+      child: TextField(
+        controller: _searchController,
+        focusNode: _searchFocus,
+        autofocus: true,
+        onChanged: _handleSearchChanged,
+        onTapOutside: (_) => _searchFocus.unfocus(),
+        textInputAction: TextInputAction.search,
+        cursorColor: Colors.white,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          hintText: widget.searchHint,
+          hintStyle: TextStyle(
+            color: Colors.white.withValues(alpha: .58),
+            fontSize: 13.5,
+          ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 19,
+            color: Colors.white.withValues(alpha: .72),
+          ),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 38,
+            minHeight: 42,
+          ),
+          suffixIcon: _searchController.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: '清空搜索',
+                  onPressed: () {
+                    _searchController.clear();
+                    _handleSearchChanged('');
+                  },
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 17,
+                    color: Colors.white.withValues(alpha: .82),
+                  ),
+                ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 4,
+            vertical: 11,
+          ),
+        ),
       ),
     );
   }
@@ -217,73 +373,6 @@ class PlaylistHeaderTag extends StatelessWidget {
           fontSize: 10.5,
           fontWeight: FontWeight.w600,
         ),
-      ),
-    );
-  }
-}
-
-/// Local text filter shared by local and remote playlist track surfaces.
-class PlaylistTrackSearchField extends StatefulWidget {
-  const PlaylistTrackSearchField({
-    super.key,
-    required this.hintText,
-    required this.onChanged,
-  });
-
-  final String hintText;
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<PlaylistTrackSearchField> createState() =>
-      _PlaylistTrackSearchFieldState();
-}
-
-class _PlaylistTrackSearchFieldState extends State<PlaylistTrackSearchField> {
-  final _controller = TextEditingController();
-  final _focusNode = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _focusNode.hasFocus) _focusNode.unfocus();
-    });
-  }
-
-  @override
-  void dispose() {
-    _focusNode.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _clear() {
-    _controller.clear();
-    widget.onChanged('');
-    setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: _controller,
-      focusNode: _focusNode,
-      autofocus: false,
-      onChanged: (value) {
-        widget.onChanged(value);
-        setState(() {});
-      },
-      decoration: InputDecoration(
-        isDense: true,
-        hintText: widget.hintText,
-        prefixIcon: const Icon(Icons.search_rounded, size: 19),
-        suffixIcon: _controller.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: '清空搜索',
-                onPressed: _clear,
-                icon: const Icon(Icons.close_rounded, size: 17),
-              ),
       ),
     );
   }

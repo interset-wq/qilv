@@ -182,6 +182,10 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byTooltip('搜索歌单曲目'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
     await tester.enterText(find.byType(TextField), '第二首');
     await tester.pump();
     expect(find.text('第一首歌'), findsNothing);
@@ -191,6 +195,13 @@ void main() {
     await tester.pump();
     expect(find.text('第一首歌'), findsOneWidget);
     expect(find.text('播放全部（2）'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '第二首');
+    await tester.pump();
+    tester.binding.focusManager.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('第一首歌'), findsOneWidget);
+    expect(find.text('第二首歌'), findsOneWidget);
   });
 
   testWidgets('long playlist description can expand and collapse', (
