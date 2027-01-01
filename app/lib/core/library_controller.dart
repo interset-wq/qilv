@@ -41,13 +41,13 @@ class LibraryController extends ChangeNotifier {
     }
     if (error == null && !_defaultScanStarted) {
       _defaultScanStarted = true;
-      unawaited(_maybeAutoScanDefaultMusic());
+      unawaited(_maybeAutoScanDefaultDirectories());
     }
   }
 
   static const _autoScanCompletedKey = 'library.autoScan.completed.v1';
 
-  Future<void> _maybeAutoScanDefaultMusic() async {
+  Future<void> _maybeAutoScanDefaultDirectories() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (prefs.getBool(_autoScanCompletedKey) ?? false) return;
@@ -61,14 +61,7 @@ class LibraryController extends ChangeNotifier {
         await prefs.setBool(_autoScanCompletedKey, true);
         return;
       }
-      if (Platform.isAndroid) {
-        await scanWith(const AndroidLibraryBridge().autoScanDefaultMusic);
-      } else {
-        final path = defaultMusicDirectoryPath();
-        if (path != null) {
-          await scanWith(() => _api.scan(path));
-        }
-      }
+      await rescan(scanAllRoots: false);
       await prefs.setBool(_autoScanCompletedKey, true);
     } catch (_) {
       // Automatic scanning is best-effort; manual folder selection remains.
@@ -162,6 +155,39 @@ class LibraryController extends ChangeNotifier {
 
   Future<int> scan(String path) async {
     return await scanWith(() => _api.scan(path)) ?? 0;
+  }
+
+  /// Scans the default Music and Downloads folders, or every persisted library
+  /// root when [scanAllRoots] is enabled in settings.
+  Future<int> rescan({required bool scanAllRoots}) async {
+    if (kIsWeb) {
+      return await scanWith(() => _api.scan('')) ?? 0;
+    }
+    final android = Platform.isAndroid;
+    if (scanAllRoots) {
+      return await scanWith(
+            android
+                ? const AndroidLibraryBridge().scanMusicRoots
+                : () => _api.scan(''),
+          ) ??
+          0;
+    }
+    if (android) {
+      return await scanWith(
+            const AndroidLibraryBridge().autoScanDefaultDirectories,
+          ) ??
+          0;
+    }
+    final paths = defaultScanDirectoryPaths();
+    if (paths.isEmpty) return 0;
+    return await scanWith(() async {
+          var total = 0;
+          for (final path in paths) {
+            total += await _api.scan(path);
+          }
+          return total;
+        }) ??
+        0;
   }
 
   Future<int?> scanWith(Future<int?> Function() action) async {

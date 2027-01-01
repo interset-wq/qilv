@@ -222,19 +222,15 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _rescan() async {
     final library = context.read<LibraryController>();
+    final settings = context.read<SettingsController>();
     if (library.scanning) return;
     try {
-      final int? count;
-      if (_isAndroid) {
-        count = await library.scanWith(
-          const AndroidLibraryBridge().scanMusicRoots,
-        );
-      } else {
-        count = await library.scan('');
-      }
+      final count = await library.rescan(
+        scanAllRoots: settings.scanAllLibraryRoots,
+      );
       if (mounted) {
         _reloadSummary();
-        _toast('扫描完成，本次索引 ${count ?? 0} 首');
+        _toast('扫描完成，本次索引 $count 首');
       }
     } catch (error) {
       if (mounted) _toast('扫描失败：$error');
@@ -347,7 +343,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       const _SectionLabel('播放'),
                       _playbackCard(context, settings),
                       const _SectionLabel('曲库'),
-                      _libraryCard(context, library),
+                      _libraryCard(context, library, settings),
                       const _SectionLabel('在线与音源'),
                       _onlineCard(context, online),
                       if (_isAndroid) ...[
@@ -559,7 +555,11 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _libraryCard(BuildContext context, LibraryController library) {
+  Widget _libraryCard(
+    BuildContext context,
+    LibraryController library,
+    SettingsController settings,
+  ) {
     final theme = Theme.of(context);
     final scanning = library.scanning;
     return QilvMobileCard(
@@ -628,6 +628,30 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          Material(
+            color: Colors.transparent,
+            child: SwitchListTile(
+              secondary: const _SettingIcon(Icons.folder_copy_outlined),
+              title: Text(
+                '扫描所有库目录',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                '关闭时仅扫描 Music 和 Downloads；开启后重新扫描会包含所有已添加的音乐目录',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+              ),
+              value: settings.scanAllLibraryRoots,
+              onChanged: settings.setScanAllLibraryRoots,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 2,
+              ),
+            ),
+          ),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -667,7 +691,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
           const SizedBox(height: 10),
           Text(
-            '曲库和目录会持久化保存，启动时不会重复全量扫描；新增文件后可在这里手动重新扫描。',
+            '默认扫描 Music 和 Downloads 目录；曲库和目录会持久化保存，启动时不会重复全量扫描。',
             style: theme.textTheme.bodySmall?.copyWith(
               fontSize: 11.5,
               height: 1.5,

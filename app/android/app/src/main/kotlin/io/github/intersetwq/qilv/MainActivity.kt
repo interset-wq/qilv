@@ -124,7 +124,7 @@ class MainActivity : AudioServiceActivity() {
                 scanCancelled = false
                 scanMusicRoots()
             }
-            "autoScanDefaultMusic" -> {
+            "autoScanDefaultDirectories" -> {
                 when {
                     pendingAutoScanResult != null -> result.error(
                         "scan_busy",
@@ -133,7 +133,7 @@ class MainActivity : AudioServiceActivity() {
                     )
                     hasAudioPermission() -> runInBackground(result) {
                         scanCancelled = false
-                        scanMediaMusic()
+                        scanMediaDirectories()
                     }
                     else -> {
                         pendingAutoScanResult = result
@@ -207,7 +207,7 @@ class MainActivity : AudioServiceActivity() {
         if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             runInBackground(result) {
                 scanCancelled = false
-                scanMediaMusic()
+                scanMediaDirectories()
             }
         } else {
             result.success(0)
@@ -237,12 +237,12 @@ class MainActivity : AudioServiceActivity() {
             }
         }
         if (hasAudioPermission()) {
-            total += scanMediaMusic()
+            total += scanMediaDirectories()
         }
         return total
     }
 
-    private fun scanMediaMusic(): Int {
+    private fun scanMediaDirectories(): Int {
         val tracks = mutableListOf<AudioTrack>()
         val reportUri = Uri.parse(MEDIA_MUSIC_ROOT)
         reportScanProgress(0, reportUri)
@@ -260,12 +260,18 @@ class MainActivity : AudioServiceActivity() {
         val selectionArgs: Array<String>
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             columns.add(MediaStore.Audio.Media.RELATIVE_PATH)
-            selection = "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?"
-            selectionArgs = arrayOf("Music/%")
+            val patterns = listOf("Music/%", "Download/%", "Downloads/%")
+            selection = patterns.joinToString(" OR ") {
+                "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?"
+            }
+            selectionArgs = patterns.toTypedArray()
         } else {
             columns.add(MediaStore.Audio.Media.DATA)
-            selection = "${MediaStore.Audio.Media.DATA} LIKE ?"
-            selectionArgs = arrayOf("%/Music/%")
+            val patterns = listOf("%/Music/%", "%/Download/%", "%/Downloads/%")
+            selection = patterns.joinToString(" OR ") {
+                "${MediaStore.Audio.Media.DATA} LIKE ?"
+            }
+            selectionArgs = patterns.toTypedArray()
         }
         contentResolver.query(
             collection,

@@ -7,6 +7,7 @@ const settingsRestoreQueueKey = 'app.restorePlaybackQueue.v1';
 const settingsCrossfadeKey = 'app.crossfade.v1';
 const settingsShowToolboxKey = 'app.showToolbox.v1';
 const settingsShowAssistantKey = 'app.showAssistant.v1';
+const settingsScanAllLibraryRootsKey = 'app.scanAllLibraryRoots.v1';
 
 /// Persists app-level preferences such as appearance and playback behavior.
 class SettingsController extends ChangeNotifier {
@@ -15,6 +16,7 @@ class SettingsController extends ChangeNotifier {
   bool crossfadeEnabled = false;
   bool showToolbox = true;
   bool showAssistant = true;
+  bool scanAllLibraryRoots = false;
   bool loaded = false;
 
   Future<void> load() async {
@@ -29,6 +31,8 @@ class SettingsController extends ChangeNotifier {
       crossfadeEnabled = prefs.getBool(settingsCrossfadeKey) ?? false;
       showToolbox = prefs.getBool(settingsShowToolboxKey) ?? true;
       showAssistant = prefs.getBool(settingsShowAssistantKey) ?? true;
+      scanAllLibraryRoots =
+          prefs.getBool(settingsScanAllLibraryRootsKey) ?? false;
     } catch (_) {
       // Preferences are best-effort; defaults remain usable.
     } finally {
@@ -92,6 +96,18 @@ class SettingsController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(settingsShowAssistantKey, value);
+    } catch (_) {
+      // Keep the in-memory preference for this session.
+    }
+  }
+
+  Future<void> setScanAllLibraryRoots(bool value) async {
+    if (scanAllLibraryRoots == value) return;
+    scanAllLibraryRoots = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(settingsScanAllLibraryRootsKey, value);
     } catch (_) {
       // Keep the in-memory preference for this session.
     }

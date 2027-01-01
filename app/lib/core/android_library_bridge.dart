@@ -42,12 +42,12 @@ class AndroidLibraryBridge {
     return await _channel.invokeMethod<int>('scanMusicRoots') ?? 0;
   }
 
-  /// Requests audio permission when needed and indexes the device Music folder
-  /// through MediaStore. Returns the number of indexed tracks.
-  Future<int> autoScanDefaultMusic() async {
+  /// Requests audio permission when needed and indexes the device Music and
+  /// Downloads folders through MediaStore. Returns the number of indexed tracks.
+  Future<int> autoScanDefaultDirectories() async {
     _installHandler();
     scanProgress.value = 0;
-    return await _channel.invokeMethod<int>('autoScanDefaultMusic') ?? 0;
+    return await _channel.invokeMethod<int>('autoScanDefaultDirectories') ?? 0;
   }
 
   Future<void> cancelScan() async {

@@ -9,6 +9,7 @@ import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/music_playlist.dart';
 import '../../core/player_controller.dart';
+import '../../core/settings_controller.dart';
 import '../shared/playlist_locate.dart';
 import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
@@ -843,11 +844,10 @@ class _LibraryPageState extends State<LibraryPage> {
 
   Future<void> _scan(BuildContext context, LibraryController library) async {
     try {
-      final androidBridge = const AndroidLibraryBridge();
-      final count = androidBridge.isAndroid
-          ? await library.scanWith(androidBridge.scanMusicRoots)
-          : await library.scan('');
-      if (count == null) return;
+      final settings = context.read<SettingsController>();
+      final count = await library.rescan(
+        scanAllRoots: settings.scanAllLibraryRoots,
+      );
       if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('扫描完成，检查了 $count 首曲目')));

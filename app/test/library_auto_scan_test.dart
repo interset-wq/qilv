@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qilv/core/api_client.dart';
+import 'package:qilv/core/default_music.dart';
 import 'package:qilv/core/library_controller.dart';
 import 'package:qilv/core/models.dart';
 import 'package:qilv/core/play_history.dart';
@@ -45,6 +48,35 @@ void main() {
     await controller.load();
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(api.scanCalls, 0);
+  });
+
+  test('default scan includes Music and Downloads directories', () {
+    final home = Directory.systemTemp.createTempSync('qilv-home-');
+    addTearDown(() => home.deleteSync(recursive: true));
+    final sep = Platform.pathSeparator;
+    final music = Directory('${home.path}${sep}Music')..createSync();
+    final downloads = Directory('${home.path}${sep}Downloads')..createSync();
+    final paths = defaultScanDirectoryPaths(
+      environment: const {},
+      home: home.path,
+    );
+    expect(paths, [music.path, downloads.path]);
+  });
+
+  test('default scan honors XDG directories and ignores missing ones', () {
+    final home = Directory.systemTemp.createTempSync('qilv-home-');
+    addTearDown(() => home.deleteSync(recursive: true));
+    final sep = Platform.pathSeparator;
+    final music = Directory('${home.path}${sep}Music')..createSync();
+    final downloads = Directory('${home.path}${sep}Downloads')..createSync();
+    final paths = defaultScanDirectoryPaths(
+      environment: {
+        'XDG_MUSIC_DIR': music.path,
+        'XDG_DOWNLOAD_DIR': downloads.path,
+      },
+      home: home.path,
+    );
+    expect(paths, [music.path, downloads.path]);
   });
 
   test('existing library persists completion and skips scan', () async {

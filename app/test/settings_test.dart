@@ -63,6 +63,7 @@ void main() {
         settingsCrossfadeKey: true,
         settingsShowToolboxKey: false,
         settingsShowAssistantKey: true,
+        settingsScanAllLibraryRootsKey: true,
       });
       final controller = SettingsController();
       await controller.load();
@@ -71,18 +72,21 @@ void main() {
       expect(controller.crossfadeEnabled, isTrue);
       expect(controller.showToolbox, isFalse);
       expect(controller.showAssistant, isTrue);
+      expect(controller.scanAllLibraryRoots, isTrue);
 
       await controller.setThemeMode(ThemeMode.light);
       await controller.setRestorePlaybackQueue(true);
       await controller.setCrossfadeEnabled(false);
       await controller.setShowToolbox(true);
       await controller.setShowAssistant(false);
+      await controller.setScanAllLibraryRoots(false);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(settingsThemeModeKey), 'light');
       expect(prefs.getBool(settingsRestoreQueueKey), isTrue);
       expect(prefs.getBool(settingsCrossfadeKey), isFalse);
       expect(prefs.getBool(settingsShowToolboxKey), isTrue);
       expect(prefs.getBool(settingsShowAssistantKey), isFalse);
+      expect(prefs.getBool(settingsScanAllLibraryRootsKey), isFalse);
     },
   );
 
@@ -116,6 +120,7 @@ void main() {
     expect(find.text('显示工具箱'), findsOneWidget);
     expect(find.text('显示栖律助手'), findsOneWidget);
     expect(find.text('音乐曲库'), findsOneWidget);
+    expect(find.text('扫描所有库目录'), findsOneWidget);
     expect(find.text('重新扫描曲库'), findsOneWidget);
     expect(find.text('管理音源与账号'), findsOneWidget);
     expect(find.text('工具箱与备份'), findsOneWidget);
@@ -132,6 +137,14 @@ void main() {
     expect(settings.showToolbox, isFalse);
     expect(find.text('工具箱与备份'), findsNothing);
     await settings.setShowToolbox(true);
+    await tester.pump();
+
+    await tester.ensureVisible(find.text('扫描所有库目录'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(SwitchListTile, '扫描所有库目录'));
+    await tester.pump();
+    expect(settings.scanAllLibraryRoots, isTrue);
+    await settings.setScanAllLibraryRoots(false);
     await tester.pump();
 
     var openedToolbox = 0;
