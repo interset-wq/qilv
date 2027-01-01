@@ -225,7 +225,7 @@ void main() {
     expect(find.text('云村歌曲'), findsOneWidget);
     expect(find.text('QQ歌曲'), findsOneWidget);
 
-    await tester.tap(find.text('QQ 音乐'));
+    await tester.tap(find.text('QQ 音乐').first);
     await tester.pumpAndSettle();
     expect(find.text('本地歌曲'), findsNothing);
     expect(find.text('云村歌曲'), findsNothing);

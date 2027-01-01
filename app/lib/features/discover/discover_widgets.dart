@@ -383,7 +383,6 @@ class RemoteTrackRow extends StatelessWidget {
     );
     final subtitle = [
       track.artist,
-      if (sourceLabel.isNotEmpty) sourceLabel,
       track.album,
     ].where((value) => value.isNotEmpty).join(' · ');
     return Material(
@@ -405,18 +404,30 @@ class RemoteTrackRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      track.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontSize: 14.5,
-                        fontWeight: highlighted
-                            ? FontWeight.w700
-                            : FontWeight.w600,
-                        height: 1.25,
-                        color: highlighted ? theme.colorScheme.primary : null,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            track.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontSize: 14.5,
+                              fontWeight: highlighted
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              height: 1.25,
+                              color: highlighted
+                                  ? theme.colorScheme.primary
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        if (sourceLabel.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          _SourceBadge(label: sourceLabel),
+                        ],
+                      ],
                     ),
                     if (subtitle.isNotEmpty) ...[
                       const SizedBox(height: 3),
@@ -701,6 +712,37 @@ class OnlineShortcutCard extends StatelessWidget {
 /// Compact entry to the synced lyrics screen kept outside the online top tabs.
 /// Horizontal provider chips for a multi-source Discover feed section.
 const discoverLocalSourceId = 'local';
+
+class _SourceBadge extends StatelessWidget {
+  const _SourceBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 88),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: .7)),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.labelSmall?.copyWith(
+          fontSize: 10,
+          height: 1.1,
+          fontWeight: FontWeight.w600,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
 
 class DiscoverSourceFilter extends StatelessWidget {
   const DiscoverSourceFilter({
