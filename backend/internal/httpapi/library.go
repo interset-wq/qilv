@@ -153,6 +153,34 @@ func (s *Server) toggleFavorite(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"favorite": favorite})
 }
 
+func (s *Server) setFavorites(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Paths    []string `json:"paths"`
+		Favorite bool     `json:"favorite"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	hasPath := false
+	for _, path := range request.Paths {
+		if strings.TrimSpace(path) != "" {
+			hasPath = true
+			break
+		}
+	}
+	if !hasPath {
+		writeError(w, http.StatusBadRequest, "invalid_paths", "One or more track paths are required")
+		return
+	}
+	updated, err := s.store.SetFavorites(r.Context(), request.Paths, request.Favorite)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"updated": updated})
+}
+
 func (s *Server) playlists(w http.ResponseWriter, r *http.Request) {
 	playlists, err := s.store.Playlists(r.Context())
 	if err != nil {

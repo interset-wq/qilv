@@ -5,7 +5,7 @@ import 'package:qilv/core/api_client.dart';
 import 'package:qilv/core/library_controller.dart';
 import 'package:qilv/core/models.dart';
 import 'package:qilv/core/player_controller.dart';
-import 'package:qilv/features/library/local_playlist_batch_page.dart';
+import 'package:qilv/features/library/local_tracks_batch_page.dart';
 import 'package:qilv/features/library/local_playlist_page.dart';
 import 'package:qilv/theme/app_theme.dart';
 
@@ -193,14 +193,14 @@ void main() {
 
     await tester.tap(find.text('批量操作'));
     await tester.pumpAndSettle();
-    expect(find.byType(LocalPlaylistBatchPage), findsOneWidget);
+    expect(find.byType(LocalTracksBatchPage), findsOneWidget);
     await tester.tap(find.byType(Checkbox).at(1));
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, '移出'));
     await tester.pumpAndSettle();
 
     expect(api.calls, contains('remove:3:/music/a.flac'));
-    expect(find.byType(LocalPlaylistBatchPage), findsNothing);
+    expect(find.byType(LocalTracksBatchPage), findsNothing);
     expect(find.text('第一首'), findsNothing);
     expect(find.text('第二首'), findsOneWidget);
   });

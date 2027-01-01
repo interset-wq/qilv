@@ -5,7 +5,7 @@ import 'package:qilv/core/api_client.dart';
 import 'package:qilv/core/library_controller.dart';
 import 'package:qilv/core/models.dart';
 import 'package:qilv/core/music_playlist.dart';
-import 'package:qilv/features/library/local_playlist_batch_page.dart';
+import 'package:qilv/features/library/local_tracks_batch_page.dart';
 import 'package:qilv/theme/app_theme.dart';
 
 class _FakePlaylistApi extends ApiClient {
@@ -30,6 +30,20 @@ class _FakePlaylistApi extends ApiClient {
     calls.add('remove:$playlistId:${paths.join(',')}');
     return paths.length;
   }
+
+  List<LocalTrack> favoriteTracks = const [];
+
+  @override
+  Future<int> setFavorites(List<String> paths, {required bool favorite}) async {
+    calls.add('favorites:${favorite ? 1 : 0}:${paths.join(',')}');
+    return paths.length;
+  }
+
+  @override
+  Future<List<LocalTrack>> favorites() async => favoriteTracks;
+
+  @override
+  Future<List<LocalTrack>> tracks({String query = ''}) async => favoriteTracks;
 }
 
 const _tracks = [
@@ -60,13 +74,9 @@ const _playlist = PlaylistInfo(id: 3, name: '夜行歌单', trackCount: 2);
 Widget _app({
   required _FakePlaylistApi api,
   required LibraryController library,
+  required MusicPlaylist viewPlaylist,
   required void Function(bool?) onResult,
 }) {
-  final viewPlaylist = MusicPlaylist.local(
-    _playlist,
-    tracks: _tracks,
-    loaded: true,
-  );
   return MultiProvider(
     providers: [
       Provider<ApiClient>.value(value: api),
@@ -79,10 +89,9 @@ Widget _app({
           body: Center(
             child: FilledButton(
               onPressed: () async {
-                final result = await openLocalPlaylistBatchPage(
+                final result = await openLocalTracksBatchPage(
                   context,
-                  playlist: _playlist,
-                  viewPlaylist: viewPlaylist,
+                  playlist: viewPlaylist,
                   tracks: _tracks,
                 );
                 onResult(result);
@@ -104,12 +113,21 @@ void main() {
     final library = LibraryController(api)..playlists = api.items;
     bool? result;
     await tester.pumpWidget(
-      _app(api: api, library: library, onResult: (value) => result = value),
+      _app(
+        api: api,
+        library: library,
+        viewPlaylist: MusicPlaylist.local(
+          _playlist,
+          tracks: _tracks,
+          loaded: true,
+        ),
+        onResult: (value) => result = value,
+      ),
     );
 
     await tester.tap(find.text('打开批量操作'));
     await tester.pumpAndSettle();
-    expect(find.byType(LocalPlaylistBatchPage), findsOneWidget);
+    expect(find.byType(LocalTracksBatchPage), findsOneWidget);
     expect(find.text('全选'), findsOneWidget);
     expect(find.text('已选择 0 / 2 首'), findsOneWidget);
     expect(find.text('请先勾选要操作的曲目'), findsOneWidget);
@@ -150,7 +168,18 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final api = _FakePlaylistApi();
     final library = LibraryController(api)..playlists = api.items;
-    await tester.pumpWidget(_app(api: api, library: library, onResult: (_) {}));
+    await tester.pumpWidget(
+      _app(
+        api: api,
+        library: library,
+        viewPlaylist: MusicPlaylist.local(
+          _playlist,
+          tracks: _tracks,
+          loaded: true,
+        ),
+        onResult: (_) {},
+      ),
+    );
 
     await tester.tap(find.text('打开批量操作'));
     await tester.pumpAndSettle();
@@ -165,6 +194,38 @@ void main() {
     await tester.tap(find.text('清晨歌单'));
     await tester.pumpAndSettle();
     expect(api.calls, contains('add:4:/music/b.mp3'));
-    expect(find.byType(LocalPlaylistBatchPage), findsOneWidget);
+    expect(find.byType(LocalTracksBatchPage), findsOneWidget);
+  });
+
+  testWidgets('favorites batch page unfavorites checked tracks', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = _FakePlaylistApi();
+    final library = LibraryController(api)
+      ..playlists = api.items
+      ..favorites = _tracks;
+    bool? result;
+    await tester.pumpWidget(
+      _app(
+        api: api,
+        library: library,
+        viewPlaylist: MusicPlaylist.favorites(_tracks),
+        onResult: (value) => result = value,
+      ),
+    );
+
+    await tester.tap(find.text('打开批量操作'));
+    await tester.pumpAndSettle();
+    expect(find.text('取消收藏'), findsOneWidget);
+    expect(find.text('移出'), findsNothing);
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '取消收藏'));
+    await tester.pumpAndSettle();
+    expect(api.calls, contains('favorites:0:/music/a.flac'));
+    expect(result, isTrue);
+    expect(find.text('打开批量操作'), findsOneWidget);
   });
 }

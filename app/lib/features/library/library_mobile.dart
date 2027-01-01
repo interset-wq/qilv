@@ -13,6 +13,7 @@ import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
 import 'library_search_page.dart';
 import 'local_playlist_page.dart';
+import 'local_tracks_batch_page.dart';
 import 'track_row.dart';
 
 /// Mobile-first library with top-level Song, Playlist, and Favorite sections.
@@ -115,6 +116,9 @@ class MobileLibraryView extends StatelessWidget {
                   showPlay: tracks.isNotEmpty,
                   onPlayAll: () => _playAll(context, tracks, shuffle: false),
                   onShuffle: () => _playAll(context, tracks, shuffle: true),
+                  onBatch: tracks.isEmpty
+                      ? null
+                      : () => _openBatch(context, tracks),
                 ),
                 if (library.error != null)
                   Padding(
@@ -261,6 +265,13 @@ class MobileLibraryView extends StatelessWidget {
                     shuffle: true,
                     kind: PlaylistKind.recent,
                   ),
+                  onBatch: tracks.isEmpty
+                      ? null
+                      : () => openLocalLibraryBatchPage(
+                          context,
+                          tracks: tracks,
+                          recent: true,
+                        ),
                 ),
                 if (tracks.isNotEmpty)
                   Align(
@@ -349,6 +360,13 @@ class MobileLibraryView extends StatelessWidget {
                     shuffle: true,
                     kind: PlaylistKind.favorites,
                   ),
+                  onBatch: favorites.isEmpty
+                      ? null
+                      : () => openLocalLibraryBatchPage(
+                          context,
+                          tracks: favorites,
+                          favorites: true,
+                        ),
                 ),
                 if (library.error != null)
                   Padding(
@@ -443,6 +461,14 @@ class MobileLibraryView extends StatelessWidget {
       _ => MusicPlaylist.allTracks(tracks),
     };
     player.playPlaylist(playlist, shuffle: shuffle);
+  }
+
+  Future<void> _openBatch(BuildContext context, List<LocalTrack> tracks) {
+    return openLocalLibraryBatchPage(
+      context,
+      tracks: tracks,
+      query: library.query,
+    );
   }
 
   Future<void> _openActions(BuildContext context) async {
@@ -636,6 +662,7 @@ class _ListHeader extends StatelessWidget {
     required this.showPlay,
     required this.onPlayAll,
     required this.onShuffle,
+    this.onBatch,
   });
 
   final String title;
@@ -643,6 +670,7 @@ class _ListHeader extends StatelessWidget {
   final bool showPlay;
   final VoidCallback onPlayAll;
   final VoidCallback onShuffle;
+  final VoidCallback? onBatch;
 
   @override
   Widget build(BuildContext context) {
@@ -672,6 +700,16 @@ class _ListHeader extends StatelessWidget {
           ),
         ),
         if (showPlay) ...[
+          if (onBatch != null) ...[
+            QilvMobileIconButton(
+              icon: Icons.playlist_add_check_rounded,
+              tooltip: '批量操作',
+              size: 38,
+              iconSize: 18,
+              onPressed: onBatch,
+            ),
+            const SizedBox(width: 8),
+          ],
           QilvMobileIconButton(
             icon: Icons.shuffle_rounded,
             tooltip: '随机播放当前列表',

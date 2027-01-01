@@ -113,6 +113,15 @@ class ApiClient {
     return favorites();
   }
 
+  Future<int> setFavorites(List<String> paths, {required bool favorite}) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/favorites/batch',
+      body: {'paths': paths, 'favorite': favorite},
+    );
+    return (data['updated'] as num?)?.toInt() ?? 0;
+  }
+
   Future<int> deleteTracksFromLibrary(List<String> paths) async {
     final data = await _request(
       'POST',

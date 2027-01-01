@@ -15,7 +15,7 @@ import '../shared/playlist_header_actions.dart';
 import '../shared/playlist_locate.dart';
 import '../shared/state_views.dart';
 import '../shell/player_bar.dart';
-import 'local_playlist_batch_page.dart';
+import 'local_tracks_batch_page.dart';
 import 'playlist_actions.dart';
 import 'track_row.dart';
 
@@ -125,15 +125,11 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
     if (removed) await _load();
   }
 
-  Future<void> _openBatch(
-    PlaylistInfo playlist,
-    MusicPlaylist viewPlaylist,
-  ) async {
+  Future<void> _openBatch(MusicPlaylist viewPlaylist) async {
     if (_tracks.isEmpty) return;
-    final changed = await openLocalPlaylistBatchPage(
+    final changed = await openLocalTracksBatchPage(
       context,
-      playlist: playlist,
-      viewPlaylist: viewPlaylist,
+      playlist: viewPlaylist,
       tracks: _tracks,
     );
     if (changed == true) await _load();
@@ -343,8 +339,7 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                       tracks: _tracks,
                                       loading: _loading,
                                       playlist: viewPlaylist,
-                                      onBatch: () =>
-                                          _openBatch(playlist, viewPlaylist),
+                                      onBatch: () => _openBatch(viewPlaylist),
                                     ),
                                     const SizedBox(height: 22),
                                   ],

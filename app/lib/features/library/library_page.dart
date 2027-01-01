@@ -14,6 +14,7 @@ import '../shell/shell_navigation.dart';
 import 'library_mobile.dart';
 import 'library_overview.dart';
 import 'local_playlist_page.dart';
+import 'local_tracks_batch_page.dart';
 import 'playlist_actions.dart';
 import 'track_row.dart';
 
@@ -513,8 +514,32 @@ class _LibraryPageState extends State<LibraryPage> {
               padding: EdgeInsets.zero,
             ),
           ),
+          const SizedBox(width: 8),
+          IconButton.outlined(
+            tooltip: '批量操作',
+            onPressed: () => _openBatch(context, library, tracks),
+            icon: const Icon(Icons.playlist_add_check_rounded, size: 18),
+            style: IconButton.styleFrom(
+              minimumSize: Size.square(narrow ? 42 : 38),
+              padding: EdgeInsets.zero,
+            ),
+          ),
         ],
       ],
+    );
+  }
+
+  Future<void> _openBatch(
+    BuildContext context,
+    LibraryController library,
+    List<LocalTrack> tracks,
+  ) {
+    return openLocalLibraryBatchPage(
+      context,
+      tracks: tracks,
+      favorites: _showFavorites,
+      recent: _showRecent,
+      query: library.query,
     );
   }
 

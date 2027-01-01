@@ -397,6 +397,46 @@ WHERE path = ?`, path)
 	return favorite, err
 }
 
+// SetFavorites sets the favorite flag for each indexed track path in one
+// transaction and reports how many existing library tracks were matched.
+func (s *Store) SetFavorites(ctx context.Context, paths []string, favorite bool) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	flag := 0
+	if favorite {
+		flag = 1
+	}
+	seen := make(map[string]struct{}, len(paths))
+	var updated int64
+	for _, rawPath := range paths {
+		path := strings.TrimSpace(rawPath)
+		if path == "" {
+			continue
+		}
+		if _, ok := seen[path]; ok {
+			continue
+		}
+		seen[path] = struct{}{}
+		result, err := tx.ExecContext(ctx,
+			`UPDATE tracks SET favorite = ? WHERE path = ?`, flag, path)
+		if err != nil {
+			return 0, err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return 0, err
+		}
+		updated += affected
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return updated, nil
+}
+
 func (s *Store) CreatePlaylist(ctx context.Context, name string) (Playlist, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {

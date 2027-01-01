@@ -95,6 +95,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/covers", s.coverProxy)
 	mux.HandleFunc("GET /api/v1/favorites", s.favorites)
 	mux.HandleFunc("POST /api/v1/favorites/toggle", s.toggleFavorite)
+	mux.HandleFunc("POST /api/v1/favorites/batch", s.setFavorites)
 	mux.HandleFunc("GET /api/v1/history", s.history)
 	mux.HandleFunc("POST /api/v1/history", s.recordPlay)
 	mux.HandleFunc("DELETE /api/v1/history", s.clearHistory)

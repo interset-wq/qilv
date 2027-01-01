@@ -198,6 +198,31 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<int> setFavoriteTracks(
+    Iterable<LocalTrack> selected, {
+    required bool favorite,
+  }) async {
+    final paths = <String>[];
+    final seen = <String>{};
+    for (final track in selected) {
+      if (track.isRemote || track.path.isEmpty) continue;
+      if (seen.add(track.path)) paths.add(track.path);
+    }
+    if (paths.isEmpty) return 0;
+    try {
+      final updated = await _api.setFavorites(paths, favorite: favorite);
+      favorites = await _api.favorites();
+      tracks = await _api.tracks(query: query);
+      error = null;
+      notifyListeners();
+      return updated;
+    } on ApiException catch (exception) {
+      error = exception.message;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
   Future<void> updateTrackMetadata(
     LocalTrack track, {
     required String title,

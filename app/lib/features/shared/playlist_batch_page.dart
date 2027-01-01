@@ -222,21 +222,34 @@ class _PlaylistBatchPageState<T> extends State<PlaylistBatchPage<T>> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        for (var i = 0; i < widget.actions.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 8),
-                          Expanded(
-                            child: _actionButton(
-                              context,
-                              widget.actions[i],
-                              onPressed: enabled
-                                  ? () => _runAction(widget.actions[i])
-                                  : null,
-                            ),
-                          ),
-                        ],
-                      ],
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final count = widget.actions.length;
+                        final columns = count <= 3
+                            ? count
+                            : (constraints.maxWidth >= 520 ? count : 2);
+                        const gap = 8.0;
+                        final width =
+                            (constraints.maxWidth - gap * (columns - 1)) /
+                            columns;
+                        return Wrap(
+                          spacing: gap,
+                          runSpacing: gap,
+                          children: [
+                            for (final action in widget.actions)
+                              SizedBox(
+                                width: width,
+                                child: _actionButton(
+                                  context,
+                                  action,
+                                  onPressed: enabled
+                                      ? () => _runAction(action)
+                                      : null,
+                                ),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
