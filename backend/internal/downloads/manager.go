@@ -80,6 +80,8 @@ type Request struct {
 // Manager owns download state, files, and pause/resume controls.
 type Manager struct {
 	mu          sync.Mutex
+	wg          sync.WaitGroup
+	closed      bool
 	dir         string
 	client      *http.Client
 	jobs        map[string]*Job
@@ -276,7 +278,7 @@ func (m *Manager) Enqueue(req Request) (Job, error) {
 	m.persistLocked()
 	copied := *job
 	m.mu.Unlock()
-	go m.run(id)
+	m.startJob(id)
 	return copied, nil
 }
 
@@ -344,7 +346,7 @@ func (m *Manager) Resume(id string) (Job, error) {
 	m.persistLocked()
 	copied := *job
 	m.mu.Unlock()
-	go m.run(id)
+	m.startJob(id)
 	return copied, nil
 }
 
@@ -392,16 +394,14 @@ func (m *Manager) Remove(id string) error {
 	return nil
 }
 
-// Close cancels active transfers and waits for their workers to finish.
+// Close cancels active transfers and waits for all workers, including workers
+// that were queued just before shutdown, to finish.
 func (m *Manager) Close() {
 	m.mu.Lock()
+	m.closed = true
 	cancels := make([]context.CancelFunc, 0, len(m.cancels))
 	for _, cancel := range m.cancels {
 		cancels = append(cancels, cancel)
-	}
-	done := make([]chan struct{}, 0, len(m.done))
-	for _, ch := range m.done {
-		done = append(done, ch)
 	}
 	m.mu.Unlock()
 	for _, cancel := range cancels {
@@ -409,9 +409,21 @@ func (m *Manager) Close() {
 			cancel()
 		}
 	}
-	for _, ch := range done {
-		<-ch
+	m.wg.Wait()
+}
+
+func (m *Manager) startJob(id string) {
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return
 	}
+	m.wg.Add(1)
+	m.mu.Unlock()
+	go func() {
+		defer m.wg.Done()
+		m.run(id)
+	}()
 }
 
 func (m *Manager) insideDir(path string) bool {

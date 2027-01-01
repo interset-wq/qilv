@@ -456,10 +456,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
                 ),
               )
             else if (_loadMoreError != null)
-              QilvErrorBanner(
-                message: '加载更多失败，请稍后重试',
-                onRetry: _loadMore,
-              )
+              QilvErrorBanner(message: '加载更多失败，请稍后重试', onRetry: _loadMore)
             else if (_hasMore)
               Center(
                 child: OutlinedButton.icon(
