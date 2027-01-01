@@ -9,6 +9,7 @@ import '../../core/models.dart';
 import '../../core/music_playlist.dart';
 import '../../core/player_controller.dart';
 import '../shared/mobile_ui.dart';
+import '../shared/playlist_locate.dart';
 import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
 import 'library_search_page.dart';
@@ -17,7 +18,7 @@ import 'local_tracks_batch_page.dart';
 import 'track_row.dart';
 
 /// Mobile-first library with top-level Song, Playlist, and Favorite sections.
-class MobileLibraryView extends StatelessWidget {
+class MobileLibraryView extends StatefulWidget {
   const MobileLibraryView({
     super.key,
     required this.library,
@@ -37,6 +38,21 @@ class MobileLibraryView extends StatelessWidget {
   final VoidCallback onAddFolder;
   final VoidCallback onCreatePlaylist;
 
+  @override
+  State<MobileLibraryView> createState() => _MobileLibraryViewState();
+}
+
+class _MobileLibraryViewState extends State<MobileLibraryView> {
+  final _locator = PlaylistRowLocator();
+
+  LibraryController get library => widget.library;
+  LibrarySection get section => widget.section;
+  TextEditingController get search => widget.search;
+  VoidCallback get onScan => widget.onScan;
+  VoidCallback get onCancelScan => widget.onCancelScan;
+  VoidCallback get onAddFolder => widget.onAddFolder;
+  VoidCallback get onCreatePlaylist => widget.onCreatePlaylist;
+
   static const _playlistColors = [
     [Color(0xFF2E8677), Color(0xFF1F5D55)],
     [Color(0xFFB87A66), Color(0xFF7C4C44)],
@@ -46,6 +62,12 @@ class MobileLibraryView extends StatelessWidget {
   ];
 
   @override
+  void dispose() {
+    _locator.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return switch (section) {
       LibrarySection.songs => _songsView(context),
@@ -53,6 +75,24 @@ class MobileLibraryView extends StatelessWidget {
       LibrarySection.recent => _recentView(context),
       LibrarySection.favorites => _favoritesView(context),
     };
+  }
+
+  Widget _withLocator(Widget child, List<LocalTrack> tracks) {
+    if (tracks.isEmpty) return child;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: PlaylistLocateButton(
+            keyForCurrent: (player) => localTrackLocateKey(player, tracks),
+            onLocate: _locator.locate,
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _songsView(BuildContext context) {
@@ -77,65 +117,69 @@ class MobileLibraryView extends StatelessWidget {
         ],
       );
     }
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _searchField(context),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(child: _StatusLine(library: library)),
-                    const SizedBox(width: 8),
-                    QilvMobileIconButton(
-                      icon: Icons.add_rounded,
-                      tooltip: '添加音乐',
-                      filled: true,
-                      size: 38,
-                      onPressed: () => _openActions(context),
+    return _withLocator(
+      CustomScrollView(
+        controller: _locator.scroll,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _searchField(context),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(child: _StatusLine(library: library)),
+                      const SizedBox(width: 8),
+                      QilvMobileIconButton(
+                        icon: Icons.add_rounded,
+                        tooltip: '添加音乐',
+                        filled: true,
+                        size: 38,
+                        onPressed: () => _openActions(context),
+                      ),
+                    ],
+                  ),
+                  if (library.scanning) ...[
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: const LinearProgressIndicator(minHeight: 3),
                     ),
                   ],
-                ),
-                if (library.scanning) ...[
-                  const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: const LinearProgressIndicator(minHeight: 3),
+                  const SizedBox(height: 14),
+                  _ListHeader(
+                    title: library.query.trim().isNotEmpty ? '搜索结果' : '全部歌曲',
+                    meta: library.query.trim().isNotEmpty
+                        ? '${tracks.length} 首匹配'
+                        : '${tracks.length} 首歌曲',
+                    showPlay: tracks.isNotEmpty,
+                    onPlayAll: () => _playAll(context, tracks, shuffle: false),
+                    onShuffle: () => _playAll(context, tracks, shuffle: true),
+                    onBatch: tracks.isEmpty
+                        ? null
+                        : () => _openBatch(context, tracks),
                   ),
-                ],
-                const SizedBox(height: 14),
-                _ListHeader(
-                  title: library.query.trim().isNotEmpty ? '搜索结果' : '全部歌曲',
-                  meta: library.query.trim().isNotEmpty
-                      ? '${tracks.length} 首匹配'
-                      : '${tracks.length} 首歌曲',
-                  showPlay: tracks.isNotEmpty,
-                  onPlayAll: () => _playAll(context, tracks, shuffle: false),
-                  onShuffle: () => _playAll(context, tracks, shuffle: true),
-                  onBatch: tracks.isEmpty
-                      ? null
-                      : () => _openBatch(context, tracks),
-                ),
-                if (library.error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: QilvErrorBanner(
-                      message: library.error!,
-                      onRetry: library.load,
+                  if (library.error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: QilvErrorBanner(
+                        message: library.error!,
+                        onRetry: library.load,
+                      ),
                     ),
-                  ),
-                const SizedBox(height: 4),
-              ],
+                  const SizedBox(height: 4),
+                ],
+              ),
             ),
           ),
-        ),
-        _trackContentSliver(context, tracks, _songsEmpty(context)),
-        const SliverToBoxAdapter(child: SizedBox(height: 20)),
-      ],
+          _trackContentSliver(context, tracks, _songsEmpty(context)),
+          const SliverToBoxAdapter(child: SizedBox(height: 84)),
+        ],
+      ),
+      tracks,
     );
   }
 
@@ -239,72 +283,76 @@ class MobileLibraryView extends StatelessWidget {
 
   Widget _recentView(BuildContext context) {
     final tracks = library.historyTracks;
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _ListHeader(
-                  title: '最近播放',
-                  meta: tracks.isEmpty
-                      ? '播放过的曲目会保存在本机'
-                      : '${tracks.length} 首 · 最近播放优先',
-                  showPlay: tracks.isNotEmpty,
-                  onPlayAll: () => _playAll(
-                    context,
-                    tracks,
-                    shuffle: false,
-                    kind: PlaylistKind.recent,
-                  ),
-                  onShuffle: () => _playAll(
-                    context,
-                    tracks,
-                    shuffle: true,
-                    kind: PlaylistKind.recent,
-                  ),
-                  onBatch: tracks.isEmpty
-                      ? null
-                      : () => openLocalLibraryBatchPage(
-                          context,
-                          tracks: tracks,
-                          recent: true,
-                        ),
-                ),
-                if (tracks.isNotEmpty)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: () => _clearHistory(context),
-                      icon: const Icon(Icons.delete_sweep_outlined, size: 17),
-                      label: const Text('清空记录'),
+    return _withLocator(
+      CustomScrollView(
+        controller: _locator.scroll,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _ListHeader(
+                    title: '最近播放',
+                    meta: tracks.isEmpty
+                        ? '播放过的曲目会保存在本机'
+                        : '${tracks.length} 首 · 最近播放优先',
+                    showPlay: tracks.isNotEmpty,
+                    onPlayAll: () => _playAll(
+                      context,
+                      tracks,
+                      shuffle: false,
+                      kind: PlaylistKind.recent,
                     ),
+                    onShuffle: () => _playAll(
+                      context,
+                      tracks,
+                      shuffle: true,
+                      kind: PlaylistKind.recent,
+                    ),
+                    onBatch: tracks.isEmpty
+                        ? null
+                        : () => openLocalLibraryBatchPage(
+                            context,
+                            tracks: tracks,
+                            recent: true,
+                          ),
                   ),
-                const SizedBox(height: 4),
-              ],
+                  if (tracks.isNotEmpty)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => _clearHistory(context),
+                        icon: const Icon(Icons.delete_sweep_outlined, size: 17),
+                        label: const Text('清空记录'),
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                ],
+              ),
             ),
           ),
-        ),
-        if (library.loading)
-          const SliverFillRemaining(
-            hasScrollBody: false,
-            child: QilvLoadingView(label: '正在读取最近播放…'),
-          )
-        else if (tracks.isEmpty)
-          const SliverFillRemaining(
-            hasScrollBody: false,
-            child: QilvEmptyState(
-              icon: Icons.history_rounded,
-              title: '还没有播放记录',
-              message: '开始播放歌曲后，最近听过的曲目会出现在这里。',
-            ),
-          )
-        else
-          _trackSliver(context, tracks),
-        const SliverToBoxAdapter(child: SizedBox(height: 20)),
-      ],
+          if (library.loading)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: QilvLoadingView(label: '正在读取最近播放…'),
+            )
+          else if (tracks.isEmpty)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: QilvEmptyState(
+                icon: Icons.history_rounded,
+                title: '还没有播放记录',
+                message: '开始播放歌曲后，最近听过的曲目会出现在这里。',
+              ),
+            )
+          else
+            _trackSliver(context, tracks),
+          const SliverToBoxAdapter(child: SizedBox(height: 84)),
+        ],
+      ),
+      tracks,
     );
   }
 
@@ -336,69 +384,73 @@ class MobileLibraryView extends StatelessWidget {
 
   Widget _favoritesView(BuildContext context) {
     final favorites = library.favorites;
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _ListHeader(
-                  title: '我的收藏',
-                  meta: '${favorites.length} 首歌曲',
-                  showPlay: favorites.isNotEmpty,
-                  onPlayAll: () => _playAll(
-                    context,
-                    favorites,
-                    shuffle: false,
-                    kind: PlaylistKind.favorites,
-                  ),
-                  onShuffle: () => _playAll(
-                    context,
-                    favorites,
-                    shuffle: true,
-                    kind: PlaylistKind.favorites,
-                  ),
-                  onBatch: favorites.isEmpty
-                      ? null
-                      : () => openLocalLibraryBatchPage(
-                          context,
-                          tracks: favorites,
-                          favorites: true,
-                        ),
-                ),
-                if (library.error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: QilvErrorBanner(
-                      message: library.error!,
-                      onRetry: library.load,
+    return _withLocator(
+      CustomScrollView(
+        controller: _locator.scroll,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _ListHeader(
+                    title: '我的收藏',
+                    meta: '${favorites.length} 首歌曲',
+                    showPlay: favorites.isNotEmpty,
+                    onPlayAll: () => _playAll(
+                      context,
+                      favorites,
+                      shuffle: false,
+                      kind: PlaylistKind.favorites,
                     ),
+                    onShuffle: () => _playAll(
+                      context,
+                      favorites,
+                      shuffle: true,
+                      kind: PlaylistKind.favorites,
+                    ),
+                    onBatch: favorites.isEmpty
+                        ? null
+                        : () => openLocalLibraryBatchPage(
+                            context,
+                            tracks: favorites,
+                            favorites: true,
+                          ),
                   ),
-                const SizedBox(height: 4),
-              ],
+                  if (library.error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: QilvErrorBanner(
+                        message: library.error!,
+                        onRetry: library.load,
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                ],
+              ),
             ),
           ),
-        ),
-        if (library.loading)
-          const SliverFillRemaining(
-            hasScrollBody: false,
-            child: QilvLoadingView(label: '正在读取本地曲库…'),
-          )
-        else if (favorites.isEmpty)
-          const SliverFillRemaining(
-            hasScrollBody: false,
-            child: QilvEmptyState(
-              icon: Icons.favorite_border_rounded,
-              title: '还没有收藏歌曲',
-              message: '点击曲目右侧的爱心，把喜欢的歌收进来。',
-            ),
-          )
-        else
-          _trackSliver(context, favorites),
-        const SliverToBoxAdapter(child: SizedBox(height: 20)),
-      ],
+          if (library.loading)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: QilvLoadingView(label: '正在读取本地曲库…'),
+            )
+          else if (favorites.isEmpty)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: QilvEmptyState(
+                icon: Icons.favorite_border_rounded,
+                title: '还没有收藏歌曲',
+                message: '点击曲目右侧的爱心，把喜欢的歌收进来。',
+              ),
+            )
+          else
+            _trackSliver(context, favorites),
+          const SliverToBoxAdapter(child: SizedBox(height: 84)),
+        ],
+      ),
+      favorites,
     );
   }
 
@@ -441,8 +493,12 @@ class MobileLibraryView extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       sliver: SliverList.builder(
         itemCount: tracks.length,
-        itemBuilder: (context, index) =>
-            TrackRow(track: tracks[index], queue: tracks, index: index + 1),
+        itemBuilder: (context, index) => TrackRow(
+          key: _locator.keyFor(tracks[index].path),
+          track: tracks[index],
+          queue: tracks,
+          index: index + 1,
+        ),
       ),
     );
   }

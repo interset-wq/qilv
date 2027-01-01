@@ -9,6 +9,7 @@ import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/music_playlist.dart';
 import '../../core/player_controller.dart';
+import '../shared/playlist_locate.dart';
 import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
 import 'library_mobile.dart';
@@ -27,6 +28,7 @@ class LibraryPage extends StatefulWidget {
 
 class _LibraryPageState extends State<LibraryPage> {
   final _search = TextEditingController();
+  final _locator = PlaylistRowLocator();
   bool _showFavorites = false;
   bool _showRecent = false;
   LibraryController? _linkedLibrary;
@@ -50,6 +52,7 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   void dispose() {
     _linkedLibrary?.removeListener(_syncExternalQuery);
+    _locator.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -195,7 +198,22 @@ class _LibraryPageState extends State<LibraryPage> {
         } else {
           content = _trackListSliver(context, tracks, horizontal, contentWidth);
         }
-        return _pageScroll(top, content, horizontal, topPadding);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            _pageScroll(top, content, horizontal, topPadding),
+            if (tracks.isNotEmpty)
+              Positioned(
+                right: 16,
+                bottom: 16,
+                child: PlaylistLocateButton(
+                  keyForCurrent: (player) =>
+                      localTrackLocateKey(player, tracks),
+                  onLocate: _locator.locate,
+                ),
+              ),
+          ],
+        );
       },
     );
   }
@@ -207,13 +225,14 @@ class _LibraryPageState extends State<LibraryPage> {
     double topPadding,
   ) {
     return CustomScrollView(
+      controller: _locator.scroll,
       slivers: [
         SliverPadding(
           padding: EdgeInsets.fromLTRB(horizontal, topPadding, horizontal, 0),
           sliver: SliverList.list(children: top),
         ),
         content,
-        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+        const SliverToBoxAdapter(child: SizedBox(height: 84)),
       ],
     );
   }
@@ -655,8 +674,12 @@ class _LibraryPageState extends State<LibraryPage> {
         sliver: SliverList.separated(
           itemCount: tracks.length,
           separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (context, index) =>
-              TrackRow(track: tracks[index], queue: tracks, index: index + 1),
+          itemBuilder: (context, index) => TrackRow(
+            key: _locator.keyFor(tracks[index].path),
+            track: tracks[index],
+            queue: tracks,
+            index: index + 1,
+          ),
         ),
       );
     }
@@ -700,6 +723,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 child: ClipRRect(
                   borderRadius: radius,
                   child: TrackRow(
+                    key: _locator.keyFor(tracks[index].path),
                     track: tracks[index],
                     queue: tracks,
                     index: index + 1,

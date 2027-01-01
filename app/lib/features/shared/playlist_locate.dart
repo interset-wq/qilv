@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/models.dart';
+import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
 
 /// Rebuilds [builder] only when [matches] changes for the active track.
@@ -59,7 +61,18 @@ class PlaylistRowLocator {
   }
 }
 
-/// Glass crosshair button that scrolls a playlist to the playing track.
+/// Returns the stable row key of the currently playing local track in [tracks],
+/// or null when the active track is not part of the visible list.
+Object? localTrackLocateKey(PlayerController player, List<LocalTrack> tracks) {
+  final current = player.current;
+  if (current == null) return null;
+  for (final track in tracks) {
+    if (samePlaybackTrack(current, track)) return track.path;
+  }
+  return null;
+}
+
+/// Floating crosshair button that scrolls a track list to the playing track.
 class PlaylistLocateButton extends StatelessWidget {
   const PlaylistLocateButton({
     super.key,
@@ -72,26 +85,22 @@ class PlaylistLocateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     Widget buildButton(Object? key) {
       final enabled = key != null;
-      return Tooltip(
-        message: enabled ? '定位当前播放' : '当前播放不在本页',
-        child: Material(
-          color: Colors.black.withValues(alpha: .28),
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: enabled ? () => onLocate(key) : null,
-            child: SizedBox.square(
-              dimension: 42,
-              child: Icon(
-                Icons.center_focus_strong_rounded,
-                size: 22,
-                color: Colors.white.withValues(alpha: enabled ? .94 : .34),
-              ),
-            ),
-          ),
-        ),
+      return FloatingActionButton.small(
+        heroTag: null,
+        tooltip: enabled ? '定位当前播放' : '当前播放不在本页',
+        onPressed: enabled ? () => onLocate(key) : null,
+        backgroundColor: enabled
+            ? theme.colorScheme.primary
+            : theme.colorScheme.surfaceContainerHighest,
+        foregroundColor: enabled
+            ? theme.colorScheme.onPrimary
+            : theme.colorScheme.onSurfaceVariant.withValues(alpha: .45),
+        elevation: enabled ? 2 : 0,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.center_focus_strong_rounded, size: 22),
       );
     }
 

@@ -384,189 +384,226 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                       _TopBar(
                         label: barLabel,
                         onBack: () => Navigator.of(context).maybePop(),
-                        action: PlaylistLocateButton(
-                          keyForCurrent: _currentRowKey,
-                          onLocate: _locator.locate,
-                        ),
                       ),
                       Expanded(
-                        child: RefreshIndicator(
-                          onRefresh: _load,
-                          child: ListView(
-                            controller: _locator.scroll,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: EdgeInsets.zero,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  20,
-                                  8,
-                                  20,
-                                  0,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: RefreshIndicator(
+                                onRefresh: _load,
+                                child: ListView(
+                                  controller: _locator.scroll,
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.only(bottom: 76),
                                   children: [
-                                    Row(
-                                      crossAxisAlignment: isArtist
-                                          ? CrossAxisAlignment.center
-                                          : CrossAxisAlignment.start,
-                                      children: [
-                                        if (isArtist)
-                                          QilvArtistAvatar(
-                                            name: widget.playlist.title,
-                                            size: artSize,
-                                          )
-                                        else
-                                          Container(
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(24),
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: Colors.black
-                                                      .withValues(alpha: .34),
-                                                  blurRadius: 28,
-                                                  offset: const Offset(0, 14),
-                                                ),
-                                              ],
-                                            ),
-                                            child: QilvCoverArt(
-                                              seed: seedKey,
-                                              size: artSize,
-                                              radius: 24,
-                                              coverUrl: coverUrl,
-                                              source: seed.remoteSource,
-                                            ),
-                                          ),
-                                        const SizedBox(width: 16),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        20,
+                                        8,
+                                        20,
+                                        0,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            crossAxisAlignment: isArtist
+                                                ? CrossAxisAlignment.center
+                                                : CrossAxisAlignment.start,
                                             children: [
-                                              if (!isArtist) ...[
+                                              if (isArtist)
+                                                QilvArtistAvatar(
+                                                  name: widget.playlist.title,
+                                                  size: artSize,
+                                                )
+                                              else
                                                 Container(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 9,
-                                                        vertical: 5,
-                                                      ),
                                                   decoration: BoxDecoration(
-                                                    color: Colors.white
-                                                        .withValues(alpha: .15),
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                          12,
+                                                          24,
                                                         ),
-                                                  ),
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      Icon(
-                                                        kindIcon,
-                                                        size: 14,
-                                                        color: Colors.white
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: Colors.black
                                                             .withValues(
-                                                              alpha: .9,
+                                                              alpha: .34,
                                                             ),
-                                                      ),
-                                                      const SizedBox(width: 5),
-                                                      Flexible(
-                                                        child: Text(
-                                                          '$barLabel · $originLabel',
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style: TextStyle(
-                                                            color: Colors.white
-                                                                .withValues(
-                                                                  alpha: .88,
-                                                                ),
-                                                            fontSize: 10.5,
-                                                            fontWeight:
-                                                                FontWeight.w700,
-                                                          ),
+                                                        blurRadius: 28,
+                                                        offset: const Offset(
+                                                          0,
+                                                          14,
                                                         ),
                                                       ),
                                                     ],
                                                   ),
+                                                  child: QilvCoverArt(
+                                                    seed: seedKey,
+                                                    size: artSize,
+                                                    radius: 24,
+                                                    coverUrl: coverUrl,
+                                                    source: seed.remoteSource,
+                                                  ),
                                                 ),
-                                                const SizedBox(height: 10),
-                                              ],
-                                              Text(
-                                                widget.playlist.title,
-                                                maxLines: 3,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: isArtist ? 26 : 23,
-                                                  fontWeight: FontWeight.w800,
-                                                  height: 1.18,
-                                                  letterSpacing: -.5,
+                                              const SizedBox(width: 16),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    if (!isArtist) ...[
+                                                      Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 9,
+                                                              vertical: 5,
+                                                            ),
+                                                        decoration: BoxDecoration(
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                alpha: .15,
+                                                              ),
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                12,
+                                                              ),
+                                                        ),
+                                                        child: Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            Icon(
+                                                              kindIcon,
+                                                              size: 14,
+                                                              color: Colors
+                                                                  .white
+                                                                  .withValues(
+                                                                    alpha: .9,
+                                                                  ),
+                                                            ),
+                                                            const SizedBox(
+                                                              width: 5,
+                                                            ),
+                                                            Flexible(
+                                                              child: Text(
+                                                                '$barLabel · $originLabel',
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style: TextStyle(
+                                                                  color: Colors
+                                                                      .white
+                                                                      .withValues(
+                                                                        alpha:
+                                                                            .88,
+                                                                      ),
+                                                                  fontSize:
+                                                                      10.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                      const SizedBox(
+                                                        height: 10,
+                                                      ),
+                                                    ],
+                                                    Text(
+                                                      widget.playlist.title,
+                                                      maxLines: 3,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        color: Colors.white,
+                                                        fontSize: isArtist
+                                                            ? 26
+                                                            : 23,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        height: 1.18,
+                                                        letterSpacing: -.5,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
                                             ],
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    if (!isArtist && tags.isNotEmpty) ...[
-                                      const SizedBox(height: 14),
-                                      Wrap(
-                                        spacing: 6,
-                                        runSpacing: 6,
-                                        children: [
-                                          for (final tag in tags)
-                                            _HeaderTag(label: tag),
+                                          if (!isArtist && tags.isNotEmpty) ...[
+                                            const SizedBox(height: 14),
+                                            Wrap(
+                                              spacing: 6,
+                                              runSpacing: 6,
+                                              children: [
+                                                for (final tag in tags)
+                                                  _HeaderTag(label: tag),
+                                              ],
+                                            ),
+                                          ],
+                                          if (widget.playlist.description
+                                              .trim()
+                                              .isNotEmpty) ...[
+                                            const SizedBox(height: 13),
+                                            Text(
+                                              widget.playlist.description,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: Colors.white.withValues(
+                                                  alpha: .68,
+                                                ),
+                                                fontSize: 12.5,
+                                                height: 1.55,
+                                              ),
+                                            ),
+                                          ],
+                                          const SizedBox(height: 18),
+                                          _HeaderActions(
+                                            enabled: !_loading && total > 0,
+                                            onPlay: () => _play(shuffle: false),
+                                            onShuffle: () =>
+                                                _play(shuffle: true),
+                                          ),
+                                          const SizedBox(height: 22),
                                         ],
                                       ),
-                                    ],
-                                    if (widget.playlist.description
-                                        .trim()
-                                        .isNotEmpty) ...[
-                                      const SizedBox(height: 13),
-                                      Text(
-                                        widget.playlist.description,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(
-                                            alpha: .68,
-                                          ),
-                                          fontSize: 12.5,
-                                          height: 1.55,
-                                        ),
-                                      ),
-                                    ],
-                                    const SizedBox(height: 18),
-                                    _HeaderActions(
-                                      enabled: !_loading && total > 0,
-                                      onPlay: () => _play(shuffle: false),
-                                      onShuffle: () => _play(shuffle: true),
                                     ),
-                                    const SizedBox(height: 22),
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        color: theme.colorScheme.surface,
+                                        borderRadius:
+                                            const BorderRadius.vertical(
+                                              top: Radius.circular(28),
+                                            ),
+                                      ),
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        18,
+                                        16,
+                                        36,
+                                      ),
+                                      child: _songsBody(context, theme),
+                                    ),
                                   ],
                                 ),
                               ),
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.surface,
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(28),
-                                  ),
-                                ),
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  18,
-                                  16,
-                                  36,
-                                ),
-                                child: _songsBody(context, theme),
+                            ),
+                            Positioned(
+                              right: 16,
+                              bottom: 16,
+                              child: PlaylistLocateButton(
+                                keyForCurrent: _currentRowKey,
+                                onLocate: _locator.locate,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                       SafeArea(top: false, child: const PlayerBar()),
@@ -786,11 +823,10 @@ class _RelatedBackdrop extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.label, required this.onBack, this.action});
+  const _TopBar({required this.label, required this.onBack});
 
   final String label;
   final VoidCallback onBack;
-  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -816,7 +852,7 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          action ?? const SizedBox(width: 42),
+          const SizedBox(width: 42),
         ],
       ),
     );

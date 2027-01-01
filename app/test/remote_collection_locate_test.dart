@@ -136,6 +136,7 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(find.byType(FloatingActionButton), findsOneWidget);
     expect(find.byTooltip('定位当前播放'), findsOneWidget);
     expect(find.byTooltip('当前播放不在本页'), findsNothing);
     await tester.tap(find.byTooltip('定位当前播放'));

@@ -231,10 +231,6 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                       PlaylistDetailTopBar(
                         label: '本地歌单',
                         onBack: () => Navigator.of(context).maybePop(),
-                        action: PlaylistLocateButton(
-                          keyForCurrent: _currentIndex,
-                          onLocate: _locator.locate,
-                        ),
                         menuItems: const [
                           PopupMenuItem(value: 'rename', child: Text('重命名歌单')),
                           PopupMenuItem(value: 'delete', child: Text('删除歌单')),
@@ -247,280 +243,326 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                         },
                       ),
                       Expanded(
-                        child: RefreshIndicator(
-                          onRefresh: _load,
-                          child: ListView(
-                            controller: _locator.scroll,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: EdgeInsets.zero,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  20,
-                                  8,
-                                  20,
-                                  0,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: RefreshIndicator(
+                                onRefresh: _load,
+                                child: ListView(
+                                  controller: _locator.scroll,
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.only(bottom: 76),
                                   children: [
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Container(
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(
-                                              24,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black.withValues(
-                                                  alpha: .34,
-                                                ),
-                                                blurRadius: 28,
-                                                offset: const Offset(0, 14),
-                                              ),
-                                            ],
-                                          ),
-                                          child: QilvCoverArt(
-                                            seed: seed,
-                                            size: artSize,
-                                            radius: 24,
-                                            coverUrl: coverUrl,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 16),
-                                        Expanded(
-                                          child: Column(
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        20,
+                                        8,
+                                        20,
+                                        0,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 9,
-                                                      vertical: 5,
-                                                    ),
                                                 decoration: BoxDecoration(
-                                                  color: Colors.white
-                                                      .withValues(alpha: .15),
                                                   borderRadius:
-                                                      BorderRadius.circular(12),
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Icon(
-                                                      Icons
-                                                          .library_music_rounded,
-                                                      size: 14,
-                                                      color: Colors.white
+                                                      BorderRadius.circular(24),
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                      color: Colors.black
                                                           .withValues(
-                                                            alpha: .9,
+                                                            alpha: .34,
                                                           ),
+                                                      blurRadius: 28,
+                                                      offset: const Offset(
+                                                        0,
+                                                        14,
+                                                      ),
                                                     ),
-                                                    const SizedBox(width: 5),
-                                                    Flexible(
-                                                      child: Text(
-                                                        '本地歌单 · 曲库',
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: TextStyle(
-                                                          color: Colors.white
-                                                              .withValues(
-                                                                alpha: .88,
+                                                  ],
+                                                ),
+                                                child: QilvCoverArt(
+                                                  seed: seed,
+                                                  size: artSize,
+                                                  radius: 24,
+                                                  coverUrl: coverUrl,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 16),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 9,
+                                                            vertical: 5,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.white
+                                                            .withValues(
+                                                              alpha: .15,
+                                                            ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              12,
+                                                            ),
+                                                      ),
+                                                      child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          Icon(
+                                                            Icons
+                                                                .library_music_rounded,
+                                                            size: 14,
+                                                            color: Colors.white
+                                                                .withValues(
+                                                                  alpha: .9,
+                                                                ),
+                                                          ),
+                                                          const SizedBox(
+                                                            width: 5,
+                                                          ),
+                                                          Flexible(
+                                                            child: Text(
+                                                              '本地歌单 · 曲库',
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                              style: TextStyle(
+                                                                color: Colors
+                                                                    .white
+                                                                    .withValues(
+                                                                      alpha:
+                                                                          .88,
+                                                                    ),
+                                                                fontSize: 10.5,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w700,
                                                               ),
-                                                          fontSize: 10.5,
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                        ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 10),
+                                                    Text(
+                                                      playlist.name,
+                                                      maxLines: 3,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontSize: 23,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        height: 1.18,
+                                                        letterSpacing: -.5,
                                                       ),
                                                     ),
                                                   ],
                                                 ),
                                               ),
-                                              const SizedBox(height: 10),
-                                              Text(
-                                                playlist.name,
-                                                maxLines: 3,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 23,
-                                                  fontWeight: FontWeight.w800,
-                                                  height: 1.18,
-                                                  letterSpacing: -.5,
-                                                ),
-                                              ),
                                             ],
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 14),
-                                    Wrap(
-                                      spacing: 6,
-                                      runSpacing: 6,
-                                      children: [
-                                        for (final tag in tags)
-                                          PlaylistHeaderTag(label: tag),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 13),
-                                    Text(
-                                      '歌单只保存本地曲目的引用，不会移动或复制音乐文件。',
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: Colors.white.withValues(
-                                          alpha: .68,
-                                        ),
-                                        fontSize: 12.5,
-                                        height: 1.55,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 18),
-                                    _HeaderActions(
-                                      tracks: _tracks,
-                                      loading: _loading,
-                                      playlist: viewPlaylist,
-                                      onBatch: () => _openBatch(viewPlaylist),
-                                    ),
-                                    const SizedBox(height: 22),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.surface,
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(28),
-                                  ),
-                                ),
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  18,
-                                  16,
-                                  36,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (!_loading &&
-                                        _error == null &&
-                                        _tracks.isNotEmpty) ...[
-                                      PlaylistTrackSearchField(
-                                        hintText: '在歌单中搜索歌曲、歌手或专辑',
-                                        onChanged: (value) => setState(
-                                          () => _filterQuery = value,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                    ],
-                                    if (_loading)
-                                      const Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          vertical: 32,
-                                        ),
-                                        child: QilvLoadingView(
-                                          label: '正在打开歌单…',
-                                        ),
-                                      )
-                                    else if (_error != null)
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 10,
-                                        ),
-                                        child: QilvErrorBanner(
-                                          message: '无法打开歌单：$_error',
-                                          onRetry: _load,
-                                        ),
-                                      )
-                                    else if (_tracks.isEmpty)
-                                      const Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          vertical: 28,
-                                        ),
-                                        child: QilvEmptyState(
-                                          icon: Icons.queue_music_rounded,
-                                          title: '这个歌单还是空的',
-                                          message: '在曲目菜单中选择「加入歌单」，歌曲会出现在这里。',
-                                        ),
-                                      )
-                                    else if (visibleTracks.isEmpty)
-                                      const Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          vertical: 28,
-                                        ),
-                                        child: QilvEmptyState(
-                                          icon: Icons.search_off_rounded,
-                                          title: '没有匹配的歌曲',
-                                          message: '换个关键词试试，或清空歌单搜索。',
-                                        ),
-                                      )
-                                    else
-                                      ReorderableListView.builder(
-                                        shrinkWrap: true,
-                                        primary: false,
-                                        physics:
-                                            const NeverScrollableScrollPhysics(),
-                                        padding: EdgeInsets.zero,
-                                        buildDefaultDragHandles: false,
-                                        itemCount: visibleTracks.length,
-                                        onReorderItem: _reorderTracks,
-                                        itemBuilder: (context, v) {
-                                          final original = visibleTracks[v].$1;
-                                          final track = visibleTracks[v].$2;
-                                          final canReorder =
-                                              !filtering && _tracks.length > 1;
-                                          return Column(
-                                            key: _locator.keyFor(original),
+                                          const SizedBox(height: 14),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 6,
                                             children: [
-                                              if (v > 0)
-                                                Divider(
-                                                  height: 1,
-                                                  color: theme.dividerColor
-                                                      .withValues(alpha: .55),
-                                                ),
-                                              TrackRow(
-                                                track: track,
-                                                queue: _tracks,
-                                                index: original + 1,
-                                                onRemoveFromPlaylist: () =>
-                                                    _removeTrack(track),
-                                                reorderHandle: canReorder
-                                                    ? ReorderableDragStartListener(
-                                                        index: v,
-                                                        child: Padding(
-                                                          padding:
-                                                              const EdgeInsets.symmetric(
-                                                                horizontal: 4,
-                                                              ),
-                                                          child: Icon(
-                                                            Icons
-                                                                .drag_handle_rounded,
-                                                            size: 20,
-                                                            color: theme
-                                                                .colorScheme
-                                                                .onSurfaceVariant,
-                                                          ),
-                                                        ),
-                                                      )
-                                                    : null,
-                                              ),
+                                              for (final tag in tags)
+                                                PlaylistHeaderTag(label: tag),
                                             ],
-                                          );
-                                        },
+                                          ),
+                                          const SizedBox(height: 13),
+                                          Text(
+                                            '歌单只保存本地曲目的引用，不会移动或复制音乐文件。',
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: Colors.white.withValues(
+                                                alpha: .68,
+                                              ),
+                                              fontSize: 12.5,
+                                              height: 1.55,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 18),
+                                          _HeaderActions(
+                                            tracks: _tracks,
+                                            loading: _loading,
+                                            playlist: viewPlaylist,
+                                            onBatch: () =>
+                                                _openBatch(viewPlaylist),
+                                          ),
+                                          const SizedBox(height: 22),
+                                        ],
                                       ),
+                                    ),
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        color: theme.colorScheme.surface,
+                                        borderRadius:
+                                            const BorderRadius.vertical(
+                                              top: Radius.circular(28),
+                                            ),
+                                      ),
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        18,
+                                        16,
+                                        36,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          if (!_loading &&
+                                              _error == null &&
+                                              _tracks.isNotEmpty) ...[
+                                            PlaylistTrackSearchField(
+                                              hintText: '在歌单中搜索歌曲、歌手或专辑',
+                                              onChanged: (value) => setState(
+                                                () => _filterQuery = value,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                          ],
+                                          if (_loading)
+                                            const Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                vertical: 32,
+                                              ),
+                                              child: QilvLoadingView(
+                                                label: '正在打开歌单…',
+                                              ),
+                                            )
+                                          else if (_error != null)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    vertical: 10,
+                                                  ),
+                                              child: QilvErrorBanner(
+                                                message: '无法打开歌单：$_error',
+                                                onRetry: _load,
+                                              ),
+                                            )
+                                          else if (_tracks.isEmpty)
+                                            const Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                vertical: 28,
+                                              ),
+                                              child: QilvEmptyState(
+                                                icon: Icons.queue_music_rounded,
+                                                title: '这个歌单还是空的',
+                                                message:
+                                                    '在曲目菜单中选择「加入歌单」，歌曲会出现在这里。',
+                                              ),
+                                            )
+                                          else if (visibleTracks.isEmpty)
+                                            const Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                vertical: 28,
+                                              ),
+                                              child: QilvEmptyState(
+                                                icon: Icons.search_off_rounded,
+                                                title: '没有匹配的歌曲',
+                                                message: '换个关键词试试，或清空歌单搜索。',
+                                              ),
+                                            )
+                                          else
+                                            ReorderableListView.builder(
+                                              shrinkWrap: true,
+                                              primary: false,
+                                              physics:
+                                                  const NeverScrollableScrollPhysics(),
+                                              padding: EdgeInsets.zero,
+                                              buildDefaultDragHandles: false,
+                                              itemCount: visibleTracks.length,
+                                              onReorderItem: _reorderTracks,
+                                              itemBuilder: (context, v) {
+                                                final original =
+                                                    visibleTracks[v].$1;
+                                                final track =
+                                                    visibleTracks[v].$2;
+                                                final canReorder =
+                                                    !filtering &&
+                                                    _tracks.length > 1;
+                                                return Column(
+                                                  key: _locator.keyFor(
+                                                    original,
+                                                  ),
+                                                  children: [
+                                                    if (v > 0)
+                                                      Divider(
+                                                        height: 1,
+                                                        color: theme
+                                                            .dividerColor
+                                                            .withValues(
+                                                              alpha: .55,
+                                                            ),
+                                                      ),
+                                                    TrackRow(
+                                                      track: track,
+                                                      queue: _tracks,
+                                                      index: original + 1,
+                                                      onRemoveFromPlaylist:
+                                                          () => _removeTrack(
+                                                            track,
+                                                          ),
+                                                      reorderHandle: canReorder
+                                                          ? ReorderableDragStartListener(
+                                                              index: v,
+                                                              child: Padding(
+                                                                padding:
+                                                                    const EdgeInsets.symmetric(
+                                                                      horizontal:
+                                                                          4,
+                                                                    ),
+                                                                child: Icon(
+                                                                  Icons
+                                                                      .drag_handle_rounded,
+                                                                  size: 20,
+                                                                  color: theme
+                                                                      .colorScheme
+                                                                      .onSurfaceVariant,
+                                                                ),
+                                                              ),
+                                                            )
+                                                          : null,
+                                                    ),
+                                                  ],
+                                                );
+                                              },
+                                            ),
+                                        ],
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                            Positioned(
+                              right: 16,
+                              bottom: 16,
+                              child: PlaylistLocateButton(
+                                keyForCurrent: _currentIndex,
+                                onLocate: _locator.locate,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       SafeArea(top: false, child: const PlayerBar()),
