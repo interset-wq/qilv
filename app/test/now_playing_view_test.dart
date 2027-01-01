@@ -116,6 +116,10 @@ void main() {
     expect(find.text('队列'), findsOneWidget);
     expect(find.text('喜欢'), findsOneWidget);
 
+    final sliderBefore = tester.getRect(find.byType(Slider));
+    final previousBefore = tester.getRect(find.byTooltip('上一首'));
+    final timerBefore = tester.getRect(find.text('定时'));
+
     await tester.tap(find.text('歌词'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -124,5 +128,8 @@ void main() {
     expect(find.text('专辑 · 测试专辑'), findsNothing);
     expect(find.text('封面'), findsOneWidget);
     expect(find.text('定时'), findsOneWidget);
+    expect(tester.getRect(find.byType(Slider)), sliderBefore);
+    expect(tester.getRect(find.byTooltip('上一首')), previousBefore);
+    expect(tester.getRect(find.text('定时')), timerBefore);
   });
 }

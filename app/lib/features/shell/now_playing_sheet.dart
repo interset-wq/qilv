@@ -147,8 +147,8 @@ class _NowPlayingViewState extends State<NowPlayingView> {
                         ),
                       ),
                       Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, viewport) {
+                        child: Builder(
+                          builder: (context) {
                             final lyrics = NowPlayingLyrics(
                               key: ValueKey(
                                 track.isRemote
@@ -157,88 +157,109 @@ class _NowPlayingViewState extends State<NowPlayingView> {
                               ),
                               track: track,
                             );
-                            if (_showLyrics) {
-                              return Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  20,
-                                  8,
-                                  20,
-                                  20,
-                                ),
-                                child: Column(
-                                  children: [
-                                    Expanded(child: lyrics),
-                                    const SizedBox(height: 10),
-                                    _bottomControls(
-                                      context,
-                                      player,
-                                      track,
-                                      total,
-                                      totalMs,
-                                      progress,
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }
-                            return SingleChildScrollView(
-                              padding: const EdgeInsets.fromLTRB(
-                                28,
-                                10,
-                                28,
-                                20,
-                              ),
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minHeight: (viewport.maxHeight - 30).clamp(
-                                    0.0,
-                                    double.infinity,
-                                  ),
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    LayoutBuilder(
-                                      builder: (context, constraints) {
-                                        final size = (constraints.maxWidth)
-                                            .clamp(180.0, 300.0);
-                                        return GestureDetector(
-                                          onTap: _toggleLyrics,
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(30),
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: Colors.black
-                                                      .withValues(alpha: .42),
-                                                  blurRadius: 40,
-                                                  offset: const Offset(0, 20),
+                            return Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                              child: Column(
+                                children: [
+                                  Expanded(
+                                    child: _showLyrics
+                                        ? lyrics
+                                        : LayoutBuilder(
+                                            builder: (context, contentViewport) {
+                                              final minContentHeight =
+                                                  (contentViewport.maxHeight -
+                                                          10)
+                                                      .clamp(
+                                                        0.0,
+                                                        double.infinity,
+                                                      );
+                                              return SingleChildScrollView(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                      8,
+                                                      0,
+                                                      8,
+                                                      10,
+                                                    ),
+                                                child: ConstrainedBox(
+                                                  constraints: BoxConstraints(
+                                                    minHeight: minContentHeight,
+                                                  ),
+                                                  child: Column(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      LayoutBuilder(
+                                                        builder: (context, constraints) {
+                                                          final size =
+                                                              (constraints
+                                                                      .maxWidth)
+                                                                  .clamp(
+                                                                    180.0,
+                                                                    300.0,
+                                                                  );
+                                                          return GestureDetector(
+                                                            onTap:
+                                                                _toggleLyrics,
+                                                            child: Container(
+                                                              decoration: BoxDecoration(
+                                                                borderRadius:
+                                                                    BorderRadius.circular(
+                                                                      30,
+                                                                    ),
+                                                                boxShadow: [
+                                                                  BoxShadow(
+                                                                    color: Colors
+                                                                        .black
+                                                                        .withValues(
+                                                                          alpha:
+                                                                              .42,
+                                                                        ),
+                                                                    blurRadius:
+                                                                        40,
+                                                                    offset:
+                                                                        const Offset(
+                                                                          0,
+                                                                          20,
+                                                                        ),
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                              child:
+                                                                  QilvTrackCover(
+                                                                    track:
+                                                                        track,
+                                                                    size: size,
+                                                                    radius: 28,
+                                                                  ),
+                                                            ),
+                                                          );
+                                                        },
+                                                      ),
+                                                      const SizedBox(
+                                                        height: 24,
+                                                      ),
+                                                      NowPlayingMetadata(
+                                                        track: track,
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
-                                              ],
-                                            ),
-                                            child: QilvTrackCover(
-                                              track: track,
-                                              size: size,
-                                              radius: 28,
-                                            ),
+                                              );
+                                            },
                                           ),
-                                        );
-                                      },
-                                    ),
-                                    const SizedBox(height: 24),
-                                    NowPlayingMetadata(track: track),
-                                    const SizedBox(height: 18),
-                                    _bottomControls(
-                                      context,
-                                      player,
-                                      track,
-                                      total,
-                                      totalMs,
-                                      progress,
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  _bottomControls(
+                                    context,
+                                    player,
+                                    track,
+                                    total,
+                                    totalMs,
+                                    progress,
+                                  ),
+                                ],
                               ),
                             );
                           },
