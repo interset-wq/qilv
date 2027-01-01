@@ -26,8 +26,53 @@ Future<void> showQueueSheet(BuildContext context) {
 class PlayerBar extends StatelessWidget {
   const PlayerBar({super.key});
 
+  Future<void> _openNowPlaying(BuildContext context) async {
+    final scope = NowPlayingScope.maybeOf(context);
+    if (scope != null) {
+      scope.open();
+      return;
+    }
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      PageRouteBuilder<void>(
+        opaque: true,
+        transitionDuration: const Duration(milliseconds: 240),
+        reverseTransitionDuration: const Duration(milliseconds: 210),
+        pageBuilder: (routeContext, _, _) => NowPlayingView(
+          onClose: () => Navigator.of(routeContext).maybePop(),
+          onOpenQueue: () {
+            Navigator.of(routeContext).maybePop();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) showQueueSheet(context);
+            });
+          },
+        ),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position:
+                Tween<Offset>(
+                  begin: const Offset(0, .04),
+                  end: Offset.zero,
+                ).animate(
+                  CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                  ),
+                ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    try {
+      context.read<PlayerController>();
+    } catch (_) {
+      return const SizedBox.shrink();
+    }
     return Consumer<PlayerController>(
       builder: (context, player, _) {
         final track = player.current;
@@ -47,7 +92,7 @@ class PlayerBar extends StatelessWidget {
                     onToggle: player.toggle,
                     onNext: player.next,
                     onPrevious: player.previous,
-                    onOpen: () => NowPlayingScope.maybeOf(context)?.open(),
+                    onOpen: () => _openNowPlaying(context),
                     onOpenQueue: () => showQueueSheet(context),
                   );
                 }
@@ -239,7 +284,7 @@ class PlayerBar extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: () => NowPlayingScope.maybeOf(context)?.open(),
+                  onTap: () => _openNowPlaying(context),
                   child: QilvTrackCover(track: track, size: compact ? 44 : 43),
                 ),
               ),
@@ -257,7 +302,7 @@ class PlayerBar extends StatelessWidget {
                       borderRadius: BorderRadius.circular(5),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        onTap: () => NowPlayingScope.maybeOf(context)?.open(),
+                        onTap: () => _openNowPlaying(context),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 1),
                           child: title,

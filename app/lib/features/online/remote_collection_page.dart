@@ -8,10 +8,14 @@ import '../../core/api_client.dart';
 import '../../core/models.dart';
 import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
+import '../../core/playback_source.dart';
+import '../../core/player_controller.dart';
 import '../discover/discover_widgets.dart';
 import '../shared/cover_art.dart';
+import '../shared/playlist_locate.dart';
 import '../shared/source_logo.dart';
 import '../shared/state_views.dart';
+import '../shell/player_bar.dart';
 import 'online_common.dart';
 
 /// Opens a full-screen playlist detail page for local or remote collections.
@@ -80,6 +84,7 @@ class RemoteCollectionPage extends StatefulWidget {
 }
 
 class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
+  final _locator = PlaylistRowLocator();
   late List<RemoteTrack> _songs;
   late bool _loading;
   String? _error;
@@ -92,6 +97,21 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
     if (_loading) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _load());
     }
+  }
+
+  @override
+  void dispose() {
+    _locator.dispose();
+    super.dispose();
+  }
+
+  int? _currentIndex(PlayerController player) {
+    final current = player.current;
+    if (current == null) return null;
+    final index = _songs.indexWhere(
+      (track) => isCurrentRemoteTrack(current, track),
+    );
+    return index < 0 ? null : index;
   }
 
   Future<void> _load({bool refresh = false}) async {
@@ -224,11 +244,16 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                       _TopBar(
                         label: label,
                         onBack: () => Navigator.of(context).maybePop(),
+                        action: PlaylistLocateButton(
+                          keyForCurrent: _currentIndex,
+                          onLocate: _locator.locate,
+                        ),
                       ),
                       Expanded(
                         child: RefreshIndicator(
                           onRefresh: _refresh,
                           child: ListView(
+                            controller: _locator.scroll,
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: EdgeInsets.zero,
                             children: [
@@ -511,6 +536,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                               ),
                                               Expanded(
                                                 child: RemoteTrackRow(
+                                                  key: _locator.keyFor(i),
                                                   track: _songs[i],
                                                   onTap: () => playRemoteTracks(
                                                     context,
@@ -526,6 +552,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                           )
                                         else
                                           RemoteTrackRow(
+                                            key: _locator.keyFor(i),
                                             track: _songs[i],
                                             onTap: () => playRemoteTracks(
                                               context,
@@ -544,6 +571,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                           ),
                         ),
                       ),
+                      SafeArea(top: false, child: const PlayerBar()),
                     ],
                   ),
                 ),
@@ -632,10 +660,11 @@ class _CollectionBackdrop extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.label, required this.onBack});
+  const _TopBar({required this.label, required this.onBack, this.action});
 
   final String label;
   final VoidCallback onBack;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -661,7 +690,7 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 42),
+          action ?? const SizedBox(width: 42),
         ],
       ),
     );

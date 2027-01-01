@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
+import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
 import 'metadata_editor.dart';
 import 'synced_lyrics.dart';
@@ -33,7 +34,7 @@ class TrackRow extends StatelessWidget {
         final compact = constraints.maxWidth < 560;
         final showAlbum = constraints.maxWidth >= 620;
         return Selector<PlayerController, bool>(
-          selector: (_, value) => value.current?.path == track.path,
+          selector: (_, value) => samePlaybackTrack(value.current, track),
           builder: (context, isCurrent, _) {
             final theme = Theme.of(context);
             return Material(

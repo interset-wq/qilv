@@ -8,12 +8,15 @@ import '../../core/api_client.dart';
 import '../../core/models.dart';
 import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
+import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
 import '../../theme/qilv_art.dart';
 import '../discover/discover_widgets.dart';
 import '../online/online_common.dart';
 import '../shared/cover_art.dart';
+import '../shared/playlist_locate.dart';
 import '../shared/state_views.dart';
+import '../shell/player_bar.dart';
 import 'track_row.dart';
 
 class _RelatedKindExt {
@@ -85,6 +88,7 @@ class _RelatedTracksPage extends StatefulWidget {
 class _RelatedTracksPageState extends State<_RelatedTracksPage> {
   static const _maxPerSource = 12;
 
+  final _locator = PlaylistRowLocator();
   List<LocalTrack> _localTracks = const [];
   List<MusicSource> _onlineSources = const [];
   final Map<String, List<RemoteTrack>> _remoteBySource = {};
@@ -144,6 +148,25 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _locator.dispose();
+    super.dispose();
+  }
+
+  Object? _currentRowKey(PlayerController player) {
+    final current = player.current;
+    if (current == null) return null;
+    for (var i = 0; i < _localTracks.length; i++) {
+      if (samePlaybackTrack(current, _localTracks[i])) return 'local:$i';
+    }
+    final remote = _visibleRemoteTracks;
+    for (var i = 0; i < remote.length; i++) {
+      if (isCurrentRemoteTrack(current, remote[i])) return 'remote:$i';
+    }
+    return null;
   }
 
   Future<void> _load() async {
@@ -333,11 +356,16 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                       _TopBar(
                         label: kindLabel,
                         onBack: () => Navigator.of(context).maybePop(),
+                        action: PlaylistLocateButton(
+                          keyForCurrent: _currentRowKey,
+                          onLocate: _locator.locate,
+                        ),
                       ),
                       Expanded(
                         child: RefreshIndicator(
                           onRefresh: _load,
                           child: ListView(
+                            controller: _locator.scroll,
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: EdgeInsets.zero,
                             children: [
@@ -513,6 +541,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                           ),
                         ),
                       ),
+                      SafeArea(top: false, child: const PlayerBar()),
                     ],
                   ),
                 ),
@@ -610,7 +639,12 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
               indent: 62,
               color: theme.dividerColor.withValues(alpha: .55),
             ),
-          TrackRow(track: _localTracks[i], queue: _localTracks, index: i + 1),
+          TrackRow(
+            key: _locator.keyFor('local:$i'),
+            track: _localTracks[i],
+            queue: _localTracks,
+            index: i + 1,
+          ),
         ],
         if (remote.isNotEmpty) ...[
           if (_localTracks.isNotEmpty) const SizedBox(height: 14),
@@ -622,6 +656,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
           const SizedBox(height: 4),
           for (var i = 0; i < remote.length; i++)
             RemoteTrackRow(
+              key: _locator.keyFor('remote:$i'),
               track: remote[i],
               sourceLabel: _sourceName(remote[i].source),
               onTap: () =>
@@ -722,10 +757,11 @@ class _RelatedBackdrop extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.label, required this.onBack});
+  const _TopBar({required this.label, required this.onBack, this.action});
 
   final String label;
   final VoidCallback onBack;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -751,7 +787,7 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 42),
+          action ?? const SizedBox(width: 42),
         ],
       ),
     );

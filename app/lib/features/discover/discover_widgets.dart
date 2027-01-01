@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import '../../core/playback_source.dart';
 import '../shared/mobile_ui.dart';
+import '../shared/playlist_locate.dart';
 import '../shared/source_logo.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/cover_art.dart';
@@ -371,6 +373,13 @@ class RemoteTrackRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return CurrentTrackMatcher(
+      matches: (player) => isCurrentRemoteTrack(player.current, track),
+      builder: (context, highlighted) => _buildRow(context, highlighted),
+    );
+  }
+
+  Widget _buildRow(BuildContext context, bool highlighted) {
     final theme = Theme.of(context);
     final seed = track.id.isNotEmpty ? track.id : track.name;
     final cover = QilvCoverArt(
@@ -386,7 +395,10 @@ class RemoteTrackRow extends StatelessWidget {
       track.album,
     ].where((value) => value.isNotEmpty).join(' · ');
     return Material(
-      color: Colors.transparent,
+      color: highlighted
+          ? theme.colorScheme.primaryContainer.withValues(alpha: .55)
+          : Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
@@ -407,8 +419,11 @@ class RemoteTrackRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: highlighted
+                            ? FontWeight.w700
+                            : FontWeight.w600,
                         height: 1.25,
+                        color: highlighted ? theme.colorScheme.primary : null,
                       ),
                     ),
                     if (subtitle.isNotEmpty) ...[
@@ -448,9 +463,13 @@ class RemoteTrackRow extends StatelessWidget {
                 ),
               const SizedBox(width: 2),
               Icon(
-                Icons.more_horiz_rounded,
-                size: 20,
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: .7),
+                highlighted
+                    ? Icons.graphic_eq_rounded
+                    : Icons.more_horiz_rounded,
+                size: highlighted ? 18 : 20,
+                color: highlighted
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: .7),
               ),
             ],
           ),

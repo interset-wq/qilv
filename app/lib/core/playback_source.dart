@@ -20,6 +20,22 @@ LocalTrack remotePlaybackTrack(RemoteTrack track, {String quality = 'auto'}) =>
       remotePayload: track.toJson(),
     );
 
+/// Whether [current] refers to the same local or remote queue item as [track].
+bool samePlaybackTrack(LocalTrack? current, LocalTrack track) {
+  if (current == null || current.isRemote != track.isRemote) return false;
+  return current.isRemote
+      ? current.remoteSource == track.remoteSource &&
+            current.remoteId == track.remoteId
+      : current.path == track.path;
+}
+
+/// Whether [current] is the remote provider result [track].
+bool isCurrentRemoteTrack(LocalTrack? current, RemoteTrack track) =>
+    current != null &&
+    current.isRemote &&
+    current.remoteSource == track.source &&
+    current.remoteId == track.id;
+
 /// Returns the display key used to resolve a track's source logo: `local`
 /// for files on disk and the provider id for remote tracks.
 String trackSourceKey(LocalTrack track) =>

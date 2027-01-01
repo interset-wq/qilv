@@ -8,9 +8,12 @@ import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/music_playlist.dart';
+import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
 import '../shared/cover_art.dart';
+import '../shared/playlist_locate.dart';
 import '../shared/state_views.dart';
+import '../shell/player_bar.dart';
 import 'playlist_actions.dart';
 import 'track_row.dart';
 
@@ -61,6 +64,7 @@ class LocalPlaylistPage extends StatefulWidget {
 }
 
 class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
+  final _locator = PlaylistRowLocator();
   List<LocalTrack> _tracks = const [];
   bool _loading = true;
   String? _error;
@@ -69,6 +73,21 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _locator.dispose();
+    super.dispose();
+  }
+
+  int? _currentIndex(PlayerController player) {
+    final current = player.current;
+    if (current == null) return null;
+    final index = _tracks.indexWhere(
+      (track) => samePlaybackTrack(current, track),
+    );
+    return index < 0 ? null : index;
   }
 
   Future<void> _load() async {
@@ -162,11 +181,16 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                         onBack: () => Navigator.of(context).maybePop(),
                         onRename: () => renamePlaylistAction(context, playlist),
                         onDelete: () => _deletePlaylist(playlist),
+                        action: PlaylistLocateButton(
+                          keyForCurrent: _currentIndex,
+                          onLocate: _locator.locate,
+                        ),
                       ),
                       Expanded(
                         child: RefreshIndicator(
                           onRefresh: _load,
                           child: ListView(
+                            controller: _locator.scroll,
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: EdgeInsets.zero,
                             children: [
@@ -396,6 +420,7 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                                                 .withValues(alpha: .55),
                                           ),
                                         TrackRow(
+                                          key: _locator.keyFor(i),
                                           track: _tracks[i],
                                           queue: _tracks,
                                           index: i + 1,
@@ -410,6 +435,7 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                           ),
                         ),
                       ),
+                      SafeArea(top: false, child: const PlayerBar()),
                     ],
                   ),
                 ),
@@ -497,12 +523,14 @@ class _TopBar extends StatelessWidget {
     required this.onBack,
     required this.onRename,
     required this.onDelete,
+    this.action,
   });
 
   final String label;
   final VoidCallback onBack;
   final VoidCallback onRename;
   final VoidCallback onDelete;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -529,6 +557,7 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
+          if (action != null) ...[action!, const SizedBox(width: 6)],
           PopupMenuButton<String>(
             tooltip: '歌单操作',
             color: theme.colorScheme.surface,
