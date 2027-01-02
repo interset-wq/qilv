@@ -170,6 +170,40 @@ void main() {
     },
   );
 
+  test('preview-only track searches full sources for a replacement', () async {
+    final api = _RecoveryApi();
+    final online = OnlineController(api)
+      ..sources = [
+        _source('soda', '汽水音乐', previewOnly: true),
+        _source('netease', '网易云音乐'),
+        _source('qq', 'QQ 音乐'),
+      ]
+      ..online = const OnlineState(enabled: true, acceptedAt: '', notice: '');
+    const track = LocalTrack(
+      path: 'https://cdn.example/preview',
+      title: '夜曲',
+      artist: '歌手',
+      album: '专辑',
+      format: 'm4a',
+      size: 0,
+      duration: 202,
+      favorite: false,
+      remoteSource: 'soda',
+      remoteId: 's1',
+      remotePayload: {
+        'id': 's1',
+        'name': '夜曲',
+        'artist': '歌手',
+        'source': 'soda',
+      },
+    );
+
+    final replacement = await online.findAlternateSource(track);
+    expect(replacement, isNotNull);
+    expect(replacement!.remoteSource, 'netease');
+    expect(api.searchedSources, ['netease']);
+  });
+
   test('alternate source requires online mode and remote tracks', () async {
     final api = _RecoveryApi();
     final online = OnlineController(api)

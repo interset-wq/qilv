@@ -64,6 +64,7 @@ void main() {
         settingsShowToolboxKey: false,
         settingsShowAssistantKey: true,
         settingsScanAllLibraryRootsKey: true,
+        settingsAutoSwitchPreviewSourceKey: false,
       });
       final controller = SettingsController();
       await controller.load();
@@ -73,6 +74,7 @@ void main() {
       expect(controller.showToolbox, isFalse);
       expect(controller.showAssistant, isTrue);
       expect(controller.scanAllLibraryRoots, isTrue);
+      expect(controller.autoSwitchPreviewSource, isFalse);
 
       await controller.setThemeMode(ThemeMode.light);
       await controller.setRestorePlaybackQueue(true);
@@ -80,6 +82,7 @@ void main() {
       await controller.setShowToolbox(true);
       await controller.setShowAssistant(false);
       await controller.setScanAllLibraryRoots(false);
+      await controller.setAutoSwitchPreviewSource(true);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(settingsThemeModeKey), 'light');
       expect(prefs.getBool(settingsRestoreQueueKey), isTrue);
@@ -87,6 +90,7 @@ void main() {
       expect(prefs.getBool(settingsShowToolboxKey), isTrue);
       expect(prefs.getBool(settingsShowAssistantKey), isFalse);
       expect(prefs.getBool(settingsScanAllLibraryRootsKey), isFalse);
+      expect(prefs.getBool(settingsAutoSwitchPreviewSourceKey), isTrue);
     },
   );
 
@@ -123,6 +127,14 @@ void main() {
     expect(find.text('扫描所有库目录'), findsOneWidget);
     expect(find.text('重新扫描曲库'), findsOneWidget);
     expect(find.text('管理音源与账号'), findsOneWidget);
+
+    expect(find.text('试听自动换源'), findsOneWidget);
+    expect(settings.autoSwitchPreviewSource, isTrue);
+    await tester.tap(find.widgetWithText(SwitchListTile, '试听自动换源'));
+    await tester.pump();
+    expect(settings.autoSwitchPreviewSource, isFalse);
+    await settings.setAutoSwitchPreviewSource(true);
+    await tester.pump();
 
     await tester.tap(find.text('深色'));
     await tester.pump();

@@ -548,6 +548,31 @@ class _SettingsPageState extends State<SettingsPage> {
                 vertical: 4,
               ),
             ),
+            Divider(
+              height: 1,
+              indent: 62,
+              color: theme.dividerColor.withValues(alpha: .7),
+            ),
+            SwitchListTile(
+              secondary: const _SettingIcon(Icons.sync_alt_rounded),
+              title: Text(
+                '试听自动换源',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                '当前音源只有试听片段时，自动尝试其他音源播放完整版；找不到时继续播放试听',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+              ),
+              value: settings.autoSwitchPreviewSource,
+              onChanged: settings.setAutoSwitchPreviewSource,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 4,
+              ),
+            ),
           ],
         ),
       ),

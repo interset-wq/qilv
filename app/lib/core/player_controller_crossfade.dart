@@ -2,7 +2,9 @@ part of 'player_controller.dart';
 
 extension _PlayerControllerCrossfade on PlayerController {
   bool _crossfadeAvailable() {
-    if (_disposed || _opening || _recovering || !playing) return false;
+    if (_disposed || _opening || _recovering || _previewSwitching || !playing) {
+      return false;
+    }
     if (crossfadeEnabled?.call() != true) return false;
     if (crossfadeDuration <= Duration.zero) return false;
     if (queue.length <= 1 || repeat == PlaybackRepeat.one) return false;
@@ -184,6 +186,7 @@ extension _PlayerControllerCrossfade on PlayerController {
       onPlayed?.call(track);
     }
     _notify();
+    _maybeRequestPreviewSwitch();
     unawaited(_saveSnapshot());
   }
 
