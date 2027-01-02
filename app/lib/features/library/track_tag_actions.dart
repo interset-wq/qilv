@@ -1,6 +1,10 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/android_library_bridge.dart';
 import '../../core/api_client.dart';
 import '../../core/download_preferences.dart';
 import '../../core/library_controller.dart';
@@ -8,12 +12,19 @@ import '../../core/models.dart';
 import '../../core/tag_write.dart';
 
 /// Reports whether a local track can have its metadata written into the file
-/// itself. Android SAF `content://` tracks are read-only here, and only the tag
-/// containers supported by the core can be rewritten.
+/// itself. Filesystem paths and Android `content://` tracks carrying supported
+/// tag containers (MP3/FLAC/M4A) are writable; content URIs require Android
+/// write permission when the upload is applied.
 bool supportsLocalTagWriting(LocalTrack track) {
   if (track.isRemote || track.path.trim().isEmpty) return false;
   final lower = track.path.trim().toLowerCase();
-  if (lower.startsWith('content://')) return false;
+  if (lower.startsWith('content://')) {
+    final format = track.format.trim().toLowerCase();
+    if (format.isNotEmpty) return downloadFormatSupportsTags(format);
+    final name = track.filename.toLowerCase();
+    final dot = name.lastIndexOf('.');
+    return dot >= 0 && downloadFormatSupportsTags(name.substring(dot + 1));
+  }
   final dot = lower.lastIndexOf('.');
   final slash = lower.lastIndexOf('/');
   final backslash = lower.lastIndexOf('\\');
@@ -21,6 +32,107 @@ bool supportsLocalTagWriting(LocalTrack track) {
       ? lower.substring(dot + 1)
       : track.format.trim().toLowerCase();
   return downloadFormatSupportsTags(ext);
+}
+
+bool _isContentTrack(LocalTrack track) =>
+    track.path.trim().toLowerCase().startsWith('content://');
+
+Future<TagWriteItemResult> _embedContentTrackTags({
+  required ApiClient api,
+  required LocalTrack track,
+  required bool embedCover,
+}) async {
+  const bridge = AndroidLibraryBridge();
+  String? tempPath;
+  try {
+    if (!bridge.isAndroid) {
+      return TagWriteItemResult(
+        path: track.path,
+        status: 'failed',
+        code: 'unsupported_path',
+        message: 'content:// tracks can only be written on Android',
+      );
+    }
+    tempPath = await bridge.materializeTrack(
+      track.path,
+      forceRefresh: true,
+      format: track.format,
+    );
+    final title = track.title.trim().isEmpty
+        ? track.filename
+        : track.title.trim();
+    final data = await api.embedFileMetadata(
+      path: tempPath,
+      title: title,
+      artist: track.artist.trim(),
+      album: track.album.trim(),
+      embedCover: embedCover,
+      trackPath: track.path,
+    );
+    final size = (data['size'] as num?)?.toInt() ?? 0;
+    await bridge.writeTrackContent(uri: track.path, inputPath: tempPath);
+    if (size > 0) {
+      try {
+        await api.updateTrackSize(path: track.path, size: size);
+      } catch (_) {
+        // Tags were written; the index size catches up on the next scan.
+      }
+    }
+    return TagWriteItemResult(
+      path: track.path,
+      status: 'embedded',
+      size: size,
+      coverEmbedded: data['coverEmbedded'] == true,
+    );
+  } on PlatformException catch (error) {
+    return TagWriteItemResult(
+      path: track.path,
+      status: 'failed',
+      code: error.code == 'permission_denied'
+          ? 'permission_denied'
+          : 'content_write_failed',
+      message: error.message ?? '',
+    );
+  } on UnsupportedError {
+    return TagWriteItemResult(
+      path: track.path,
+      status: 'failed',
+      code: 'unsupported_path',
+      message: 'content:// tracks can only be written on Android',
+    );
+  } catch (error) {
+    return TagWriteItemResult(
+      path: track.path,
+      status: 'failed',
+      code: 'tag_write_failed',
+      message: '$error',
+    );
+  } finally {
+    if (tempPath != null) {
+      try {
+        File(tempPath).deleteSync();
+      } catch (_) {
+        // Cache cleanup is best-effort after the content URI was written.
+      }
+    }
+  }
+}
+
+TagWriteSummary _mergeTagSummaries(
+  TagWriteSummary files,
+  List<TagWriteItemResult> contentResults,
+) {
+  final contentEmbedded = contentResults
+      .where((item) => item.isEmbedded)
+      .length;
+  final contentSkipped = contentResults.where((item) => item.isSkipped).length;
+  return TagWriteSummary(
+    embedded: files.embedded + contentEmbedded,
+    skipped: files.skipped + contentSkipped,
+    failed:
+        files.failed + contentResults.length - contentEmbedded - contentSkipped,
+    results: [...files.results, ...contentResults],
+  );
 }
 
 List<LocalTrack> _writableTracks(List<LocalTrack> tracks) {
@@ -47,6 +159,14 @@ Future<TagWriteSummary?> writeTrackTagsToFiles(
     return null;
   }
   final skippedLocally = tracks.length - writable.length;
+  final contentTracks = [
+    for (final track in writable)
+      if (_isContentTrack(track)) track,
+  ];
+  final filesystemTracks = [
+    for (final track in writable)
+      if (!_isContentTrack(track)) track,
+  ];
   final embedCover = await showDialog<bool>(
     context: context,
     builder: (dialogContext) {
@@ -65,6 +185,16 @@ Future<TagWriteSummary?> writeTrackTagsToFiles(
                   '支持 MP3、FLAC、M4A/MP4；写入会修改所选文件的标签，但不会改变音频内容或码率，'
                   '并通过临时副本完成。',
                 ),
+                if (contentTracks.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '其中 ${contentTracks.length} 首为 Android 内容 URI 曲目：会先复制到临时文件写入标签，'
+                    '再通过系统写回原曲目；需要该文件夹的写入权限，失败会逐首报告。',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 if (skippedLocally > 0) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -102,18 +232,24 @@ Future<TagWriteSummary?> writeTrackTagsToFiles(
   if (embedCover == null || !context.mounted) return null;
 
   final navigator = Navigator.of(context, rootNavigator: true);
+  final progress = ValueNotifier<String>('正在写入音频标签…');
   showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const AlertDialog(
+    builder: (_) => AlertDialog(
       content: Row(
         children: [
-          SizedBox.square(
+          const SizedBox.square(
             dimension: 22,
             child: CircularProgressIndicator(strokeWidth: 2.2),
           ),
-          SizedBox(width: 14),
-          Expanded(child: Text('正在写入音频标签…')),
+          const SizedBox(width: 14),
+          Expanded(
+            child: ValueListenableBuilder<String>(
+              valueListenable: progress,
+              builder: (_, value, _) => Text(value),
+            ),
+          ),
         ],
       ),
     ),
@@ -121,9 +257,23 @@ Future<TagWriteSummary?> writeTrackTagsToFiles(
   try {
     final api = context.read<ApiClient>();
     final library = context.read<LibraryController>();
-    final summary = await api.embedLibraryTrackTags([
-      for (final track in writable) track.path,
-    ], embedCover: embedCover);
+    final files = filesystemTracks.isEmpty
+        ? const TagWriteSummary(embedded: 0, skipped: 0, failed: 0)
+        : await api.embedLibraryTrackTags([
+            for (final track in filesystemTracks) track.path,
+          ], embedCover: embedCover);
+    final contentResults = <TagWriteItemResult>[];
+    for (var index = 0; index < contentTracks.length; index++) {
+      progress.value = '正在写回 Android 曲目（${index + 1}/${contentTracks.length}）…';
+      contentResults.add(
+        await _embedContentTrackTags(
+          api: api,
+          track: contentTracks[index],
+          embedCover: embedCover,
+        ),
+      );
+    }
+    final summary = _mergeTagSummaries(files, contentResults);
     if (summary.embedded > 0) {
       try {
         await library.refresh();

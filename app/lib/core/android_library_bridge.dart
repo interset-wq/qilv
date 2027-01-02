@@ -55,17 +55,43 @@ class AndroidLibraryBridge {
     await _channel.invokeMethod<bool>('cancelScan');
   }
 
-  Future<String> materializeTrack(String uri) async {
+  Future<String> materializeTrack(
+    String uri, {
+    bool forceRefresh = false,
+    String format = '',
+  }) async {
     if (!isAndroid || !uri.startsWith('content://')) {
       throw UnsupportedError('This track URI can only be opened on Android');
     }
     final path = await _channel.invokeMethod<String>('materializeTrack', {
       'uri': uri,
+      if (forceRefresh) 'forceRefresh': true,
+      if (format.trim().isNotEmpty) 'extension': format.trim(),
     });
     if (path == null || path.isEmpty) {
       throw StateError('Android did not provide a playable file path');
     }
     return path;
+  }
+
+  /// Replaces the bytes of an Android `content://` audio document with the
+  /// contents of [inputPath] through the system ContentResolver. Throws a
+  /// [PlatformException] with code `permission_denied` when the app does not
+  /// have write access to the document.
+  Future<void> writeTrackContent({
+    required String uri,
+    required String inputPath,
+  }) async {
+    if (!isAndroid || !uri.startsWith('content://')) {
+      throw UnsupportedError('Only Android content URIs can be written here');
+    }
+    final written = await _channel.invokeMethod<bool>('writeTrackContent', {
+      'uri': uri,
+      'inputPath': inputPath,
+    });
+    if (written != true) {
+      throw StateError('Android did not confirm the track was written');
+    }
   }
 
   Future<PlaybackCacheInfo> cacheInfo() async {

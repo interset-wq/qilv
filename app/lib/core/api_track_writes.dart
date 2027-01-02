@@ -26,4 +26,17 @@ extension ApiClientFileMetadata on ApiClient {
     },
     timeout: const Duration(seconds: 60),
   );
+
+  /// Updates a track's indexed byte size after writing tags through an Android
+  /// content URI.
+  Future<void> updateTrackSize({
+    required String path,
+    required int size,
+  }) async {
+    await _request(
+      'POST',
+      '/api/v1/library/tracks/size',
+      body: {'path': path, 'size': size},
+    );
+  }
 }

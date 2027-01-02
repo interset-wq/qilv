@@ -1,4 +1,9 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:qilv/core/api_client.dart';
@@ -15,7 +20,9 @@ import 'package:qilv/features/library/track_tag_actions.dart';
 import 'package:qilv/theme/app_theme.dart';
 
 class _TagApi extends ApiClient {
-  _TagApi() : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
+  // ignore: use_super_parameters
+  _TagApi({http.Client? client})
+    : super(baseUrl: 'http://127.0.0.1:1', token: 'test', client: client);
 
   final calls = <({List<String> paths, bool embedCover})>[];
   TagWriteSummary Function(List<String> paths)? summaryBuilder;
@@ -114,19 +121,28 @@ void main() {
     DownloadPreferences.instance.resetForTest();
   });
 
-  test('local tag writing supports filesystem audio tag formats only', () {
-    expect(supportsLocalTagWriting(_track('/music/a.mp3')), isTrue);
-    expect(supportsLocalTagWriting(_track(r'C:\Music\a.flac')), isTrue);
-    expect(supportsLocalTagWriting(_track('/music/a.m4a')), isTrue);
-    expect(supportsLocalTagWriting(_track('/music/a.wav')), isFalse);
-    expect(
-      supportsLocalTagWriting(
-        _track('content://media/external/audio/media/1', format: 'mp3'),
-      ),
-      isFalse,
-    );
-    expect(supportsLocalTagWriting(_remoteTrack), isFalse);
-  });
+  test(
+    'local tag writing supports filesystem and Android content tag formats',
+    () {
+      expect(supportsLocalTagWriting(_track('/music/a.mp3')), isTrue);
+      expect(supportsLocalTagWriting(_track(r'C:\Music\a.flac')), isTrue);
+      expect(supportsLocalTagWriting(_track('/music/a.m4a')), isTrue);
+      expect(supportsLocalTagWriting(_track('/music/a.wav')), isFalse);
+      expect(
+        supportsLocalTagWriting(
+          _track('content://media/external/audio/media/1', format: 'mp3'),
+        ),
+        isTrue,
+      );
+      expect(
+        supportsLocalTagWriting(
+          _track('content://media/external/audio/media/1', format: 'ogg'),
+        ),
+        isFalse,
+      );
+      expect(supportsLocalTagWriting(_remoteTrack), isFalse);
+    },
+  );
 
   testWidgets(
     'batch page writes selected supported tracks after confirmation',
@@ -236,7 +252,7 @@ void main() {
     final api = _TagApi();
     final tracks = [
       _track('/music/c.wav'),
-      _track('content://media/external/audio/media/4', format: 'mp3'),
+      _track('content://media/external/audio/media/4', format: 'ogg'),
     ];
     await tester.pumpWidget(_batchApp(api, tracks));
     await tester.pump();
@@ -313,5 +329,219 @@ void main() {
     expect(api.calls, hasLength(1));
     expect(api.calls.single.paths, ['/music/a.mp3']);
     expect(find.text('已写入 1 首曲目的音频标签'), findsOneWidget);
+  });
+
+  testWidgets(
+    'content URI tag write embeds through temp file and writes back',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final platformCalls = <MethodCall>[];
+      final embedded = <String>[];
+      final updatedSizes = <Map<String, dynamic>>[];
+      const channel = MethodChannel('qilv/android');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            platformCalls.add(call);
+            if (call.method == 'materializeTrack') {
+              return '/tmp/qilv-content.mp3';
+            }
+            if (call.method == 'writeTrackContent') return true;
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (request.method == 'POST' &&
+            path == '/api/v1/files/embed-metadata') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          embedded.add(body['path'] as String);
+          expect(body['trackPath'], 'content://media/external/audio/media/9');
+          return http.Response(
+            jsonEncode({'size': 2048, 'coverEmbedded': true}),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.method == 'POST' && path == '/api/v1/library/tracks/size') {
+          updatedSizes.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return http.Response(
+            jsonEncode({
+              'track': {
+                'path': 'content://media/external/audio/media/9',
+                'title': '内容歌曲',
+                'artist': '歌手',
+                'album': '专辑',
+                'format': 'mp3',
+                'size': 2048,
+                'duration': 180,
+                'favorite': false,
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response(
+          jsonEncode({}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      final api = _TagApi(client: client);
+      final library = LibraryController(api);
+      final track = _track(
+        'content://media/external/audio/media/9',
+        format: 'mp3',
+      ).withPath('content://media/external/audio/media/9');
+      final contentTrack = LocalTrack(
+        path: 'content://media/external/audio/media/9',
+        title: '内容歌曲',
+        artist: '歌手',
+        album: '专辑',
+        format: 'mp3',
+        size: 1024,
+        duration: 180,
+        favorite: false,
+      );
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ApiClient>.value(value: api),
+            ChangeNotifierProvider<LibraryController>.value(value: library),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: FilledButton(
+                    onPressed: () =>
+                        writeTrackTagsToFiles(context, [contentTrack]),
+                    child: const Text('写入内容曲目'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('写入内容曲目'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 首为 Android 内容 URI 曲目'), findsOneWidget);
+      await tester.tap(find.byType(Switch));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '写入'));
+      await tester.pumpAndSettle();
+
+      expect(embedded, ['/tmp/qilv-content.mp3']);
+      expect(updatedSizes, [
+        {'path': 'content://media/external/audio/media/9', 'size': 2048},
+      ]);
+      expect(
+        platformCalls.where((call) => call.method == 'materializeTrack'),
+        hasLength(1),
+      );
+      final materialize = platformCalls.firstWhere(
+        (call) => call.method == 'materializeTrack',
+      );
+      expect(materialize.arguments, {
+        'uri': 'content://media/external/audio/media/9',
+        'forceRefresh': true,
+        'extension': 'mp3',
+      });
+      final write = platformCalls.firstWhere(
+        (call) => call.method == 'writeTrackContent',
+      );
+      expect(write.arguments, {
+        'uri': 'content://media/external/audio/media/9',
+        'inputPath': '/tmp/qilv-content.mp3',
+      });
+      expect(find.text('已写入 1 首曲目的音频标签'), findsOneWidget);
+      expect(track.path, 'content://media/external/audio/media/9');
+    },
+  );
+
+  testWidgets('content URI tag write reports missing write permission', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const channel = MethodChannel('qilv/android');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'materializeTrack') {
+            return '/tmp/qilv-content.mp3';
+          }
+          if (call.method == 'writeTrackContent') {
+            throw PlatformException(
+              code: 'permission_denied',
+              message: 'Write denied',
+            );
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/v1/files/embed-metadata') {
+        return http.Response(
+          jsonEncode({'size': 2048, 'coverEmbedded': false}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(
+        jsonEncode({}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = _TagApi(client: client);
+    final library = LibraryController(api);
+    final contentTrack = LocalTrack(
+      path: 'content://media/external/audio/media/9',
+      title: '内容歌曲',
+      artist: '歌手',
+      album: '专辑',
+      format: 'mp3',
+      size: 1024,
+      duration: 180,
+      favorite: false,
+    );
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: api),
+          ChangeNotifierProvider<LibraryController>.value(value: library),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: FilledButton(
+                  onPressed: () =>
+                      writeTrackTagsToFiles(context, [contentTrack]),
+                  child: const Text('写入内容曲目'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('写入内容曲目'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '写入'));
+    await tester.pumpAndSettle();
+    expect(find.text('写入音频标签失败'), findsOneWidget);
+    expect(find.textContaining('没有该曲目或文件夹的写入权限'), findsOneWidget);
+    expect(find.textContaining('已写入 0 首，跳过 0 首，失败 1 首'), findsOneWidget);
   });
 }

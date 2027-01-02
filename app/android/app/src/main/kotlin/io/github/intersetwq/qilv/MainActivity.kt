@@ -25,6 +25,7 @@ import io.github.intersetwq.qilv.core.qilvcore.Qilvcore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -119,6 +120,7 @@ class MainActivity : AudioServiceActivity() {
                     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                         addFlags(
                             Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                                 Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
                                 Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
                         )
@@ -174,7 +176,27 @@ class MainActivity : AudioServiceActivity() {
                 if (uri.isNullOrBlank()) {
                     result.error("invalid_track_uri", "A content URI is required", null)
                 } else {
-                    runInBackground(result) { materializeTrack(Uri.parse(uri)) }
+                    val forceRefresh = call.argument<Boolean>("forceRefresh") == true
+                    val fallbackExtension = call.argument<String>("extension").orEmpty()
+                    runInBackground(result) {
+                        materializeTrack(Uri.parse(uri), forceRefresh, fallbackExtension)
+                    }
+                }
+            }
+            "writeTrackContent" -> {
+                val uri = call.argument<String>("uri")
+                val inputPath = call.argument<String>("inputPath")
+                if (uri.isNullOrBlank() || inputPath.isNullOrBlank()) {
+                    result.error(
+                        "invalid_path",
+                        "A content URI and updated input path are required",
+                        null,
+                    )
+                } else {
+                    runInBackground(result) {
+                        writeTrackContent(Uri.parse(uri), inputPath)
+                        true
+                    }
                 }
             }
             "analyzeLoudness" -> {
@@ -236,8 +258,10 @@ class MainActivity : AudioServiceActivity() {
             result.success(null)
             return
         }
-        val permissions = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
-        if (permissions == 0) {
+        val readPermission = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        val writePermission = Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val permissions = data.flags and (readPermission or writePermission)
+        if (permissions and readPermission == 0) {
             result.error(
                 "directory_permission_failed",
                 "The document provider did not grant read access",
@@ -802,15 +826,23 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
-    private fun materializeTrack(uri: Uri): String {
+    private fun materializeTrack(
+        uri: Uri,
+        forceRefresh: Boolean = false,
+        fallbackExtension: String = "",
+    ): String {
         if (uri.scheme != "content") {
             throw IllegalArgumentException("Only Android content URIs can be opened here")
         }
         val name = displayName(uri)
-        val extension = name.substringAfterLast('.', "audio")
+        val fromDisplayName = name.substringAfterLast('.', "")
             .lowercase(Locale.ROOT)
             .filter { it.isLetterOrDigit() }
-            .ifBlank { "audio" }
+        val extension = fromDisplayName.ifBlank {
+            fallbackExtension.lowercase(Locale.ROOT)
+                .filter { it.isLetterOrDigit() }
+                .ifBlank { "audio" }
+        }
         val directory = File(cacheDir, "qilv-audio")
         if (!directory.exists() && !directory.mkdirs()) {
             throw IOException("Unable to create the audio cache directory")
@@ -819,7 +851,7 @@ class MainActivity : AudioServiceActivity() {
             .digest(uri.toString().toByteArray())
             .joinToString("") { "%02x".format(it) }
         val target = File(directory, "$digest.$extension")
-        if (target.isFile && target.length() > 0) {
+        if (!forceRefresh && target.isFile && target.length() > 0) {
             target.setLastModified(System.currentTimeMillis())
             pruneAudioCache(directory, target)
             return target.absolutePath
@@ -839,6 +871,49 @@ class MainActivity : AudioServiceActivity() {
         }
         pruneAudioCache(directory, target)
         return target.absolutePath
+    }
+
+    private fun writeTrackContent(uri: Uri, inputPath: String) {
+        if (uri.scheme != "content") {
+            throw IllegalArgumentException("Only Android content URIs can be written here")
+        }
+        val source = File(inputPath)
+        if (!source.isFile || source.length() <= 0) {
+            throw IOException("Updated audio file is missing or empty")
+        }
+        try {
+            val descriptor = contentResolver.openFileDescriptor(uri, "rwt")
+            if (descriptor != null) {
+                descriptor.use { fileDescriptor ->
+                    FileInputStream(source).use { input ->
+                        FileOutputStream(fileDescriptor.fileDescriptor).use { output ->
+                            input.copyTo(output)
+                            output.flush()
+                        }
+                    }
+                }
+                return
+            }
+        } catch (error: SecurityException) {
+            throw SecurityException(
+                "The selected track is not writable; re-select its folder to grant write access",
+                error,
+            )
+        } catch (_: Exception) {
+            // Some document providers reject "rwt"; fall back to streaming mode.
+        }
+        try {
+            val output = contentResolver.openOutputStream(uri, "wt")
+                ?: throw IOException("Unable to open the selected track for writing")
+            output.use { stream ->
+                source.inputStream().use { input -> input.copyTo(stream) }
+            }
+        } catch (error: SecurityException) {
+            throw SecurityException(
+                "The selected track is not writable; re-select its folder to grant write access",
+                error,
+            )
+        }
     }
 
     private fun pruneAudioCache(directory: File, keep: File) {
