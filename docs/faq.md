@@ -18,13 +18,15 @@ Providers are unofficial endpoints that can rate-limit, require login, impose re
 
 Open Discover, tap "查看说明" to read the online usage notice, and accept it. You can disable online features again from the same page or the source settings sheet. Only use online features for content you are authorized to access and follow provider terms and local law.
 
-## Why is my downloaded file in app storage instead of my Music folder?
+## Where are my downloaded files saved?
 
-Downloads are saved under `<core data dir>/downloads/` to avoid overwriting originals and to keep checksum/deduplication state consistent. Optional conversion and metadata/cover embedding run on the completed download or on a new copy for local conversion; the user's original local audio file is never modified. You can play completed downloads from the toolbox's download card.
+Completed downloads are published to the public music library: `~/Music/qilv/` on desktop (respecting `XDG_MUSIC_DIR`, with `QILV_DOWNLOAD_DIR`/`--download-dir` overrides) and `Music/qilv/` on Android via MediaStore. Optional conversion and metadata/cover embedding run during download finalization or on a new copy for local conversion; QILV does not rewrite original local files unless you explicitly choose an in-place tag-writing action. You can play completed downloads from the toolbox's download card.
 
 ## Does metadata editing change my audio files?
 
-No. The toolbox metadata editor updates QILV's library display metadata only. Original files (including Android SAF `content://` documents) are untouched; rescanning a folder refreshes display metadata from embedded tags.
+Calibrating metadata updates QILV's library display metadata only, so rescanning refreshes values from embedded tags unless you keep the edited display metadata (QILV preserves user-edited display metadata across rescans). Original files (including Android SAF `content://` documents) are untouched by calibration.
+
+To write metadata into a file itself, use the track menu `写入音频标签` or the batch action `写入标签`. After confirmation, QILV writes title/artist/album (and optionally a cover already cached in the library) into local MP3, FLAC, M4A/MP4 files through a temporary copy; Android SAF `content://` tracks are not modified and are skipped. The separate `转换格式并写入标签` action always creates a new file and never touches the original.
 
 ## Does the AI assistant send my library to the provider?
 
