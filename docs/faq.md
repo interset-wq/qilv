@@ -28,6 +28,10 @@ Calibrating metadata updates QILV's library display metadata only, so rescanning
 
 To write metadata into a file itself, use the track menu `写入音频标签` or the batch action `写入标签`. After confirmation, QILV writes title/artist/album (and optionally a cover already cached in the library) into local MP3, FLAC, M4A/MP4 files through a temporary copy; Android SAF `content://` tracks are not modified and are skipped. The separate `转换格式并写入标签` action always creates a new file and never touches the original.
 
+## Can QILV rename or organize my music files?
+
+Yes, for local filesystem tracks (desktop and iOS app-managed imports): open the batch page and choose `整理文件`, or use `整理文件` in a track menu. Templates support `{artist}`, `{title}`, `{album}`, and `{id}`; templates containing `/` create subfolders under the matching library root (or the current folder when no root matches). QILV never overwrites an existing file and fails conflicting tracks individually. Successful renames update the library index, playlists, favorites, play history, listening statistics, cached local covers, same-name `.lrc` sidecars, and the live playback queue. Android SAF `content://` tracks are skipped.
+
 ## Does the AI assistant send my library to the provider?
 
 Not by default. The "发送曲库元数据作为上下文" switch is off by default. When enabled, only track titles, artists, and albums are sent; file paths are never sent. Your API key is stored in device secure storage and is not logged.
