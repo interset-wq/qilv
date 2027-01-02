@@ -54,7 +54,7 @@ Exit criteria: iOS simulator and at least one signed internal device build scan 
 
 Goal: turn the toolbox into a complete, safe set of shared Go use cases exposed through API/CLI/Flutter.
 
-- [ ] Finish duplicate inspection: group candidates with explainable reasons, preview/compare, keep/ignore actions, and confirmation before any deletion (never auto-delete). (Explanations added; keep/ignore and deletion flows not implemented.)
+- [ ] Finish duplicate inspection: group candidates with explainable reasons, preview/compare, keep/ignore actions, and confirmation before any deletion (never auto-delete). (Group reasons, preview/compare metadata, and confirmed keep-one/remove-other-index-record flow implemented; a persisted ignore action remains open.)
 - [x] Add a metadata editor with validation; implemented as non-destructive library display metadata (`POST /api/v1/tracks/metadata`) that never writes original audio files or Android SAF content.
 - [ ] Add local lyrics and cover reading/display, with cover caching and optional online lookup only after provider/authorization review. (Local `.lrc` sidecar display done; cover caching and online lookup not started.)
 - [x] Add playlist/bookmark import and export (M3U/M3U8 and JSON backup) with platform save/open flows and conflict handling. (M3U export, JSON backup merge import, and same-name M3U merge/rename/replace conflict handling done.)

@@ -36,6 +36,10 @@ Yes, for local filesystem tracks (desktop and iOS app-managed imports): open the
 
 QILV asks how to handle the conflict: `合并到现有歌单` keeps existing tracks and appends only newly matched tracks without duplicates; `创建新歌单` creates a uniquely numbered playlist such as `Mix (2)`; `覆盖现有歌单` replaces the playlist contents with tracks matched from the M3U file and refuses to clear the playlist when nothing matches the local library. Unmatched entries are always skipped and reported.
 
+## How does QILV inspect duplicate tracks?
+
+Toolbox → `疑似重复曲目` groups files that share the same title, artist, and byte size. Each candidate shows its format, duration, derived bitrate, and size, and can be previewed in the playback queue. You can remove one index record or keep a chosen copy and remove the other records in that group after confirmation. QILV never deletes files from disk; removed files that still exist are indexed again on a later rescan.
+
 ## Does the AI assistant send my library to the provider?
 
 Not by default. The "发送曲库元数据作为上下文" switch is off by default. When enabled, only track titles, artists, and albums are sent; file paths are never sent. Your API key is stored in device secure storage and is not logged.
