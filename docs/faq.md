@@ -40,6 +40,10 @@ Yes, for local filesystem tracks (desktop and iOS app-managed imports): open the
 
 QILV asks how to handle the conflict: `合并到现有歌单` keeps existing tracks and appends only newly matched tracks without duplicates; `创建新歌单` creates a uniquely numbered playlist such as `Mix (2)`; `覆盖现有歌单` replaces the playlist contents with tracks matched from the M3U file and refuses to clear the playlist when nothing matches the local library. Unmatched entries are always skipped and reported.
 
+## Can I change playback speed?
+
+Yes. In the full-screen player tap `倍速` (or open More → `播放速度`) and choose a preset from `0.5x` to `3.0x`; `恢复 1.0x` returns to normal speed. The change applies immediately without restarting the current track, is saved on this device, and is re-applied on startup and when crossfade switches tracks.
+
 ## Can I change how local songs are sorted?
 
 Yes. Use the sort button next to `全部歌曲` or `我的收藏` (and in the desktop library action row) to choose default order, title, artist, album, duration (longest first), or file size (largest first). The choice is saved on this device and applies to local songs, search results, and favorites. `最近播放` stays chronological, and local playlists keep their manual order.
