@@ -28,6 +28,10 @@ Calibrating metadata updates QILV's library display metadata only, so rescanning
 
 To write metadata into a file itself, use the track menu `写入音频标签` or the batch action `写入标签`. After confirmation, QILV writes title/artist/album (and optionally a cover already cached in the library) into local MP3, FLAC, M4A/MP4 files through a temporary copy. Android `content://` tracks are also supported: QILV copies the track to a fresh temporary file, writes tags there, and writes the bytes back through Android's ContentResolver; this requires write permission for the track or its SAF folder, and tracks without write access fail individually with a permission error. If an older Android folder grant only has read access, re-select that folder from Settings/Library to grant write access. The separate `转换格式并写入标签` action always creates a new file and never touches the original.
 
+## How do I remove a library folder?
+
+Open Settings → `曲库与扫描` → `已添加的音乐目录` and tap the remove button next to a folder, then confirm. QILV removes that library root and the indexed track records beneath it, including playlist entries referencing those records, and refreshes the library counts. Files on disk and Android SAF documents are never deleted; you can add the folder again later to re-index it.
+
 ## Are file-organize undo records included in backups?
 
 Yes. JSON backups (version 4) include pending organize batches (including Android SAF relative paths), so importing a backup on a library with the same files keeps `撤销文件整理` available. Backups v1–v3 remain importable. Moves already undone and older batch history are not exported, and importing the same backup twice does not duplicate batches.
