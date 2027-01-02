@@ -4,6 +4,11 @@ All notable changes to QILV are documented here. Versions follow Semantic Versio
 
 ## v3.1.0 - Media conversion, preview fallback and playback polish
 
+- Simplified Settings into a short first-level page with secondary pages for playback/navigation, library scanning, online/download preferences, assistant configuration, storage, and about.
+- Made the AI assistant tab opt-in: configure and enable 栖律助手 in Settings with an API key before the tab appears in mobile bottom navigation or the desktop sidebar.
+- Published online downloads to the public music library (`~/Music/qilv/` on desktop, `Music/qilv/` via MediaStore on Android), with staged Android transfer, optional conversion and tag/cover embedding, and public-path deletion/export support.
+- Added retry for failed or restart-interrupted downloads from Toolbox → 在线下载, re-resolving streams and falling back to another enabled source with a confident title/artist match.
+- Fixed Kuwo search covers to use album artwork (`web_albumpic_short`) instead of MV thumbnails (`hts_MVPIC`); the same fix was submitted upstream to `music-lib`.
 - Added download filename templates (`{artist}`, `{title}`, `{album}`, `{id}` and presets), download-time format conversion (Android M4A/AAC via MediaCodec; desktop M4A/MP3/FLAC via libmpv), and metadata/cover writing for MP3, FLAC, and M4A/MP4 with compressed covers (long edge 800px / JPEG 85; transparent PNG preserved).
 - Added a cover-in-metadata toggle and a local track “转换格式并写入标签” action that writes tags to a new file after two confirmations and never modifies the original audio.
 - Added Settings → 播放 → 试听自动换源 (enabled by default): preview-only playback automatically tries up to four other full sources and falls back to the original preview when none succeed. Source matching now requires normalized title and artist agreement and rejects unrelated durations.

@@ -1,6 +1,6 @@
 # Platform Support Matrix
 
-Last verified on 2026-12-29 on the Windows 11 development host (Flutter 3.50.2 / Go 1.26.5), with an Android 16 x86_64 emulator (`Medium_Tablet`, API 36). For `v3.0.0` (and the `v3.0.0-rc.1` candidate), the Windows portable release was smoke-tested locally, single-ABI `arm64-v8a`/`armeabi-v7a` debug APKs were built locally, `v3.0.0-rc.1` assets were published and checksum-verified by the release workflow, and the x86_64 debug APK was smoke-tested on the Android emulator (core startup plus Library, Discover, and Assistant pages).
+Last verified on 2026-12-29 on the Windows 11 development host (Flutter 3.50.2 / Go 1.26.5), with an Android 16 x86_64 emulator (`Medium_Tablet`, API 36). Additional Android physical-device verification on 2027-01-02 covered download publishing to public `Music/qilv/` and tag embedding using a temporary debug-signed package id (see [`known-issues.md`](known-issues.md)). For `v3.0.0` (and the `v3.0.0-rc.1` candidate), the Windows portable release was smoke-tested locally, single-ABI `arm64-v8a`/`armeabi-v7a` debug APKs were built locally, `v3.0.0-rc.1` assets were published and checksum-verified by the release workflow, and the x86_64 debug APK was smoke-tested on the Android emulator (core startup plus Library, Discover, and Assistant pages).
 
 | Capability | Windows | Android | iOS | macOS / Linux |
 | --- | --- | --- | --- | --- |
@@ -11,9 +11,9 @@ Last verified on 2026-12-29 on the Windows 11 development host (Flutter 3.50.2 /
 | Music toolbox (metadata, lyrics, backup, M3U, duplicates) | Verified | Verified metadata editing on emulator; backup/lyrics shared | Shared code, not compiled | Not verified |
 | AI assistant (streaming, opt-in library context, tools) | Verified with mocked provider tests and UI | UI present on emulator; live provider not exercised | Shared code, not compiled | Not verified |
 | Online search | Verified against live providers (partial results/errors shown truthfully) | Verified on emulator (`kuwo` returned results; `netease` 403 and others 0 shown as errors/empty) | Shared code, not compiled | Not verified |
-| Online playback / lyrics / downloads | Endpoint + download manager verified with mock providers and local HTTP server | Consent, source capability/cookie sheet, quality probing, and track action sheet verified on emulator | Shared code, not compiled | Not verified |
+| Online playback / lyrics / downloads | Endpoint + download manager verified with mock providers and local HTTP server | Consent, source capability/cookie sheet, quality probing, track action sheet, and public `Music/qilv/` publishing verified on emulator and physical arm64 device | Shared code, not compiled | Not verified |
 | Portable / release package | `qilv-<version>-windows-x64-portable.zip` built with `scripts/release.ps1`, includes `qilv-core.exe`; extracted zip smoke-tested (auto-start core, token-protected health check, clean exit); `v3.0.0-rc.1` release asset checksum-verified | Single-ABI debug APKs for `arm64-v8a` and `armeabi-v7a` built locally; release APKs signed and verified in the GitHub Actions release workflow using repository secrets (`v3.0.0-rc.1` published) | `scripts/release-ios.sh` provided but unverified (no macOS/Xcode) | Not configured |
-| Physical device verification | N/A | Not performed (no physical device available); `arm64-v8a`/`armeabi-v7a` hardware runs remain unverified | Not performed | N/A |
+| Physical device verification | N/A | Partial: arm64 device verified download publishing/tag embedding with a temporary debug-signed package id; full platform release matrix remains unverified | Not performed | N/A |
 
 ## Notes
 
