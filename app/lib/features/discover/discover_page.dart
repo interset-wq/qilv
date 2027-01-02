@@ -15,6 +15,7 @@ import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
 import 'discover_mobile.dart';
+import 'discover_offline.dart';
 import 'discover_results.dart';
 import 'discover_search_page.dart';
 import 'discover_widgets.dart';
@@ -123,6 +124,14 @@ class _DiscoverPageState extends State<DiscoverPage> {
   List<String> _feedSourceOrder(List<MusicSource> sources) => [
     for (final source in sources) source.id,
   ];
+
+  bool _hasSearchActivity(DiscoveryController discovery) =>
+      discovery.searching ||
+      discovery.linkParsing ||
+      discovery.parsedLink != null ||
+      discovery.linkError != null ||
+      discovery.groups.isNotEmpty ||
+      discovery.collectionGroups.isNotEmpty;
 
   Future<void> _loadBrowse({bool refresh = false}) async {
     await Future.wait([
@@ -303,6 +312,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
         final eligibleSources = sources
             .where((source) => source.supportsSearchKind(discovery.searchKind))
             .toList();
+        final showOfflineHome =
+            !online.online.enabled && !_hasSearchActivity(discovery);
         return Padding(
           padding: EdgeInsets.fromLTRB(
             horizontal,
@@ -345,9 +356,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
                   compact: compact,
                 ),
               const SizedBox(height: 10),
-              if (!compact || !online.online.enabled)
+              if (!compact && online.online.enabled)
                 DiscoverOnlineBanner(
-                  enabled: online.online.enabled,
+                  enabled: true,
                   onEnable: () => showOnlineConsentDialog(context, online),
                 ),
               if (!compact && discovery.error != null)
@@ -365,7 +376,20 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 ),
               SizedBox(height: compact ? 12 : 16),
               Expanded(
-                child: compact
+                child: showOfflineHome
+                    ? DiscoverOfflineView(
+                        sources: online.orderedSources,
+                        compact: compact,
+                        onEnable: () =>
+                            showOnlineConsentDialog(context, online),
+                        onManageSources: () =>
+                            ShellScope.of(context)
+                                .navigate(ShellScreen.sources),
+                        onOpenLibrary: () =>
+                            ShellScope.of(context)
+                                .navigate(ShellScreen.library),
+                      )
+                    : compact
                     ? _browseSection(context, discovery, online)
                     : DiscoverResultsView(
                         discovery: discovery,
