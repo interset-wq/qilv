@@ -58,7 +58,7 @@ String onlineErrorText(String? code, [String? fallback]) {
     'permission_denied' => '没有该曲目或文件夹的写入权限；请重新选择音乐文件夹并允许写入，或检查系统授权后重试。',
     'content_write_failed' => '写回 Android 曲目失败，文件可能只读、已被移动或系统拒绝写入。',
     'invalid_size' => '文件大小无效。',
-    'too_many_paths' => '一次最多写入 500 首曲目的标签，请分批操作。',
+    'too_many_paths' => '一次最多处理 500 首曲目，请分批操作。',
     'tag_write_failed' => '写入歌曲标签失败，文件可能不受支持或无法修改。',
     'invalid_template' => '重命名路径模板无效，请包含 {artist}、{title}、{album} 或 {id}。',
     'target_exists' => '目标文件已存在，未覆盖。',

@@ -8,6 +8,7 @@ import '../../core/player_controller.dart';
 import '../shared/cover_art.dart';
 import '../shared/playlist_batch_page.dart';
 import 'playlist_actions.dart';
+import 'track_metadata_batch_actions.dart';
 import 'track_organize_actions.dart';
 import 'track_tag_actions.dart';
 import '../../core/user_error.dart';
@@ -86,6 +87,9 @@ List<PlaylistBatchAction<LocalTrack>> _actionsFor(
   final playlistId = kind == PlaylistKind.local
       ? int.tryParse(playlist.sourceRef.collectionId)
       : null;
+  final hasEditableMetadata = tracks.any(
+    (track) => !track.isRemote && track.path.trim().isNotEmpty,
+  );
   final hasWritableTracks = tracks.any(supportsLocalTagWriting);
   final hasOrganizableTracks = tracks.any(supportsLocalFileOrganize);
   return [
@@ -148,6 +152,15 @@ List<PlaylistBatchAction<LocalTrack>> _actionsFor(
             }
             return false;
           }
+        },
+      ),
+    if (localCollection && hasEditableMetadata)
+      PlaylistBatchAction(
+        icon: Icons.edit_note_rounded,
+        label: '编辑信息',
+        onRun: (actionContext, selected) async {
+          await editLocalTracksMetadataBatch(actionContext, selected);
+          return false;
         },
       ),
     if (localCollection && hasWritableTracks)

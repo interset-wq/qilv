@@ -13,6 +13,7 @@ export 'user_error.dart';
 import 'play_history.dart';
 import 'stats.dart';
 import 'tag_write.dart';
+import 'track_metadata_batch.dart';
 import 'track_organize.dart';
 
 part 'api_account.dart';
@@ -253,6 +254,32 @@ class ApiClient {
           : const Duration(seconds: 45),
     );
     return LocalTrack.fromJson(data);
+  }
+
+  /// Applies optional title/artist/album changes to selected library tracks
+  /// without rewriting audio files, tags, or covers.
+  Future<TrackMetadataBatchSummary> updateLibraryTrackMetadataBatch(
+    List<String> paths, {
+    String? title,
+    String? artist,
+    String? album,
+  }) async {
+    final patch = TrackMetadataPatch(
+      title: title,
+      artist: artist,
+      album: album,
+    );
+    if (patch.isEmpty) {
+      throw const ApiException('请至少选择要修改的字段。', code: 'metadata_invalid');
+    }
+    final seconds = 30 + 2 * paths.length;
+    final data = await _request(
+      'POST',
+      '/api/v1/library/tracks/metadata/batch',
+      body: {'paths': paths, ...patch.toJson()},
+      timeout: Duration(seconds: seconds > 180 ? 180 : seconds),
+    );
+    return TrackMetadataBatchSummary.fromJson(data);
   }
 
   Future<String> trackLyrics(String path) async {
