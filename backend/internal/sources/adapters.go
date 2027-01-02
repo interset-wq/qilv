@@ -171,7 +171,7 @@ func (a *kuwoAdapter) client(cookie string) *kuwo.Kuwo {
 }
 
 func (a *kuwoAdapter) Search(query, cookie string) ([]model.Song, error) {
-	return a.client(cookie).Search(query)
+	return kuwoSearchSongs(query, cookie)
 }
 
 func (a *kuwoAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
