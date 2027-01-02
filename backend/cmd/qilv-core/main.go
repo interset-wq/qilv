@@ -22,16 +22,21 @@ import (
 func main() {
 	log.SetOutput(os.Stderr)
 	var (
-		addrFlag    = flag.String("addr", "", "listen address (defaults to QILV_PORT or 127.0.0.1:43821)")
-		dataDirFlag = flag.String("data-dir", "", "data directory (defaults to the user config directory)")
-		tokenFlag   = flag.String("token", "", "API token")
-		tokenFile   = flag.String("token-file", "", "read the API token from this file")
-		asJSON      = flag.Bool("json", false, "print one JSON line with the bound port")
-		parentPID   = flag.Int("parent-pid", 0, "exit when this desktop app process is gone")
+		addrFlag        = flag.String("addr", "", "listen address (defaults to QILV_PORT or 127.0.0.1:43821)")
+		dataDirFlag     = flag.String("data-dir", "", "data directory (defaults to the user config directory)")
+		downloadDirFlag = flag.String("download-dir", "", "download directory (defaults to Music/qilv)")
+		tokenFlag       = flag.String("token", "", "API token")
+		tokenFile       = flag.String("token-file", "", "read the API token from this file")
+		asJSON          = flag.Bool("json", false, "print one JSON line with the bound port")
+		parentPID       = flag.Int("parent-pid", 0, "exit when this desktop app process is gone")
 	)
 	flag.Parse()
 
 	dataDir, err := resolveDataDir(*dataDirFlag)
+	if err != nil {
+		log.Fatal(err)
+	}
+	downloadDir, err := resolveDownloadDir(*downloadDirFlag)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -44,9 +49,10 @@ func main() {
 		log.Fatal(err)
 	}
 	runtime, err := core.Start(core.Config{
-		DataDir: dataDir,
-		Address: address,
-		Token:   token,
+		DataDir:     dataDir,
+		DownloadDir: downloadDir,
+		Address:     address,
+		Token:       token,
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -130,6 +136,24 @@ func randomToken() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(buf), nil
+}
+
+func resolveDownloadDir(flagValue string) (string, error) {
+	if override := strings.TrimSpace(flagValue); override != "" {
+		return filepath.Abs(override)
+	}
+	if override := strings.TrimSpace(os.Getenv("QILV_DOWNLOAD_DIR")); override != "" {
+		return filepath.Abs(override)
+	}
+	musicDir := strings.TrimSpace(os.Getenv("XDG_MUSIC_DIR"))
+	if musicDir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("resolve user home directory: %w", err)
+		}
+		musicDir = filepath.Join(home, "Music")
+	}
+	return filepath.Join(musicDir, "qilv"), nil
 }
 
 func resolveDataDir(flagValue string) (string, error) {

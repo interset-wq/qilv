@@ -733,6 +733,18 @@ class ApiClient {
     await _request('POST', '/api/v1/downloads/$id/finalize'),
   );
 
+  Future<DownloadJob> publishDownload(
+    String id, {
+    required String uri,
+    required String path,
+  }) async => DownloadJob.fromJson(
+    await _request(
+      'POST',
+      '/api/v1/downloads/$id/publish',
+      body: {'uri': uri, 'path': path},
+    ),
+  );
+
   Future<DownloadJob> replaceConvertedDownload(
     String id, {
     required String path,

@@ -66,7 +66,7 @@ class _NowPlayingMoreSheetState extends State<_NowPlayingMoreSheet> {
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
         title: Text('正在加入下载队列…'),
-        subtitle: Text('按默认或所选音质保存到应用下载目录'),
+        subtitle: Text('按默认或所选音质保存到 Music/qilv'),
       );
     }
     if (job != null) {
@@ -78,7 +78,7 @@ class _NowPlayingMoreSheetState extends State<_NowPlayingMoreSheet> {
           ),
           title: const Text('已下载'),
           subtitle: Text(
-            job.quality.isEmpty ? '已保存到应用下载目录' : '已保存 · ${job.quality}',
+            job.quality.isEmpty ? '已保存到 Music/qilv' : '已保存 · ${job.quality}',
           ),
         );
       }
@@ -107,7 +107,7 @@ class _NowPlayingMoreSheetState extends State<_NowPlayingMoreSheet> {
     return ListTile(
       leading: const Icon(Icons.download_rounded),
       title: Text(failed ? '重新下载' : '下载歌曲'),
-      subtitle: Text(failed ? '上次下载失败，点击重新尝试' : '按默认或所选音质保存到应用下载目录'),
+      subtitle: Text(failed ? '上次下载失败，点击重新尝试' : '按默认或所选音质保存到 Music/qilv'),
       onTap: _download,
     );
   }

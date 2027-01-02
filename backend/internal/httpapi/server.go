@@ -41,6 +41,13 @@ func NewServer(store *storage.Store, token string) *Server {
 		sources.NewService(), assistant.NewService(store))
 }
 
+func NewServerWithDownloadDir(store *storage.Store, token, downloadDir string) *Server {
+	return NewServerWithServicesAndDownloadDir(
+		store, token, library.NewScanner(store), sources.NewService(),
+		assistant.NewService(store), downloadDir,
+	)
+}
+
 func NewServerWithServices(
 	store *storage.Store,
 	token string,
@@ -48,8 +55,25 @@ func NewServerWithServices(
 	sourceService *sources.Service,
 	assistantService *assistant.Service,
 ) *Server {
+	return NewServerWithServicesAndDownloadDir(
+		store, token, scanner, sourceService, assistantService, "",
+	)
+}
+
+func NewServerWithServicesAndDownloadDir(
+	store *storage.Store,
+	token string,
+	scanner *library.Scanner,
+	sourceService *sources.Service,
+	assistantService *assistant.Service,
+	downloadDir string,
+) *Server {
 	coverService := covers.New(store.DataDir())
-	downloadManager, downloadErr := downloads.NewManager(filepath.Join(store.DataDir(), "downloads"))
+	downloadsDir := strings.TrimSpace(downloadDir)
+	if downloadsDir == "" {
+		downloadsDir = filepath.Join(store.DataDir(), "downloads")
+	}
+	downloadManager, downloadErr := downloads.NewManager(downloadsDir)
 	if downloadManager != nil && downloadErr == nil {
 		downloadManager.SetOnComplete(func(job downloads.Job) {
 			if job.FilePath == "" {
@@ -170,6 +194,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/downloads", s.listDownloads)
 	mux.HandleFunc("POST /api/v1/downloads/{id}/finalize", s.finalizeDownload)
 	mux.HandleFunc("POST /api/v1/downloads/{id}/replace", s.replaceConvertedDownload)
+	mux.HandleFunc("POST /api/v1/downloads/{id}/publish", s.publishDownload)
 	mux.HandleFunc("POST /api/v1/files/embed-metadata", s.embedLocalFileMetadata)
 	mux.HandleFunc("POST /api/v1/downloads", s.createDownload)
 	mux.HandleFunc("GET /api/v1/downloads/{id}", s.getDownload)

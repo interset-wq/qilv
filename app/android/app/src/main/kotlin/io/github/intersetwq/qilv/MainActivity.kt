@@ -192,6 +192,34 @@ class MainActivity : AudioServiceActivity() {
                     }
                 }
             }
+            "publishAudioToMusic" -> {
+                val inputPath = call.argument<String>("inputPath")
+                val fileName = call.argument<String>("fileName")
+                if (inputPath.isNullOrBlank() || fileName.isNullOrBlank()) {
+                    result.error("invalid_path", "Input path and file name are required", null)
+                } else {
+                    runInBackground(result) {
+                        MusicLibraryPublisher.publish(
+                            this,
+                            inputPath,
+                            fileName,
+                            call.argument<String>("title").orEmpty(),
+                            call.argument<String>("artist").orEmpty(),
+                            call.argument<String>("album").orEmpty(),
+                        )
+                    }
+                }
+            }
+            "deleteMusicUri" -> {
+                val uri = call.argument<String>("uri")
+                if (uri.isNullOrBlank()) {
+                    result.success(false)
+                } else {
+                    runInBackground(result) {
+                        MusicLibraryPublisher.delete(this, uri)
+                    }
+                }
+            }
             else -> result.notImplemented()
         }
     }

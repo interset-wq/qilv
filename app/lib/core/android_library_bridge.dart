@@ -80,6 +80,35 @@ class AndroidLibraryBridge {
     return PlaybackCacheInfo.fromJson(data ?? const {});
   }
 
+  /// Copies a finished download into the public Music/qilv library through
+  /// MediaStore. Returns the content URI and public display path.
+  Future<Map<String, String>?> publishAudioToMusic({
+    required String inputPath,
+    required String fileName,
+    required String title,
+    required String artist,
+    required String album,
+  }) async {
+    if (!isAndroid) return null;
+    final data = await _channel.invokeMapMethod<String, dynamic>(
+      'publishAudioToMusic',
+      {
+        'inputPath': inputPath,
+        'fileName': fileName,
+        'title': title,
+        'artist': artist,
+        'album': album,
+      },
+    );
+    if (data == null) return null;
+    return {'uri': '${data['uri'] ?? ''}', 'path': '${data['path'] ?? ''}'};
+  }
+
+  Future<void> deleteMusicUri(String uri) async {
+    if (!isAndroid || uri.trim().isEmpty) return;
+    await _channel.invokeMethod<bool>('deleteMusicUri', {'uri': uri});
+  }
+
   /// Decodes a bounded section of a local file or remote stream with Android
   /// MediaCodec and returns its integrated loudness and peak level.
   Future<Map<String, dynamic>?> analyzeLoudness({

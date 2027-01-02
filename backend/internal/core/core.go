@@ -15,9 +15,10 @@ import (
 )
 
 type Config struct {
-	DataDir string
-	Address string
-	Token   string
+	DataDir     string
+	DownloadDir string
+	Address     string
+	Token       string
 }
 
 type Core struct {
@@ -49,7 +50,7 @@ func Start(config Config) (*Core, error) {
 		return nil, fmt.Errorf("listen on local API: %w", err)
 	}
 	server := &http.Server{
-		Handler:           httpapi.NewServer(store, config.Token).Handler(),
+		Handler:           httpapi.NewServerWithDownloadDir(store, config.Token, config.DownloadDir).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

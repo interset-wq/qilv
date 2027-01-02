@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'android_library_bridge.dart';
 import 'api_client.dart';
 import 'audio_transcoder.dart';
 import 'download_preferences.dart';
@@ -249,6 +250,7 @@ class OnlineController extends ChangeNotifier {
       downloads = await _api.downloads();
       error = null;
       await _processDownloadConversions();
+      await _publishCompletedDownloads();
       await _syncPendingPlaylistJobs();
     } on ApiException catch (exception) {
       error = exception.friendlyMessage;
@@ -263,7 +265,7 @@ class OnlineController extends ChangeNotifier {
     final existingIds = downloads.map((job) => job.id).toSet();
     _conversionFailed.removeWhere((id) => !existingIds.contains(id));
     for (final job in List<DownloadJob>.of(downloads)) {
-      if (!job.isCompleted || job.filePath.isEmpty) continue;
+      if (!job.isCompleted || job.filePath.isEmpty || job.isPublished) continue;
       // Use the format requested when the job was created so a later global
       // preference change does not rewrite older downloads.
       final jobTarget = job.targetFormat.trim().toLowerCase();
@@ -345,6 +347,76 @@ class OnlineController extends ChangeNotifier {
     return candidate;
   }
 
+  Future<void> _publishCompletedDownloads() async {
+    if (!Platform.isAndroid) return;
+    const bridge = AndroidLibraryBridge();
+    if (!bridge.isAndroid) return;
+    var libraryChanged = false;
+    final published = <String, Map<String, String>>{};
+    for (final job in List<DownloadJob>.of(downloads)) {
+      if (!job.isCompleted || job.isPublished || job.filePath.isEmpty) continue;
+      if (_convertingJobs.contains(job.id)) continue;
+      final jobTarget = job.targetFormat.trim().toLowerCase();
+      final currentFormat = job.format.trim().toLowerCase().replaceFirst(
+        '.',
+        '',
+      );
+      if (jobTarget.isNotEmpty &&
+          currentFormat != jobTarget &&
+          AudioTranscoder.platformFormats.contains(jobTarget) &&
+          !_conversionFailed.contains(job.id)) {
+        continue;
+      }
+      var ready = job;
+      if (!ready.metadataEmbedded) {
+        try {
+          ready = await _api.finalizeDownload(ready.id);
+          downloads = [
+            for (final item in downloads)
+              if (item.id == ready.id) ready else item,
+          ];
+        } catch (_) {
+          continue;
+        }
+      }
+      try {
+        final existing = published[ready.filePath];
+        final result =
+            existing ??
+            await bridge.publishAudioToMusic(
+              inputPath: ready.filePath,
+              fileName: _basename(ready.filePath),
+              title: ready.name,
+              artist: ready.artist,
+              album: ready.album,
+            );
+        if (result == null || (result['uri'] ?? '').isEmpty) {
+          throw StateError('无法写入公共音乐目录');
+        }
+        published[ready.filePath] = result;
+        final updated = await _api.publishDownload(
+          ready.id,
+          uri: result['uri']!,
+          path: result['path'] ?? '',
+        );
+        downloads = [
+          for (final item in downloads)
+            if (item.id == ready.id) updated else item,
+        ];
+        libraryChanged = true;
+      } catch (_) {
+        // Keep the staged file and retry publishing on the next refresh.
+      }
+    }
+    if (libraryChanged) onLibraryChanged?.call();
+  }
+
+  String _basename(String path) {
+    final normalized = path.replaceAll('\\', '/');
+    final slash = normalized.lastIndexOf('/');
+    return slash >= 0 ? normalized.substring(slash + 1) : normalized;
+  }
+
   Future<void> _syncPendingPlaylistJobs() async {
     if (_pendingPlaylistJobs.isEmpty) return;
     var libraryChanged = false;
@@ -352,10 +424,10 @@ class OnlineController extends ChangeNotifier {
     for (final job in downloads) {
       final playlists = _pendingPlaylistJobs[job.id];
       if (playlists == null || playlists.isEmpty) continue;
-      if (job.isCompleted && job.filePath.isNotEmpty) {
+      if (job.isCompleted && job.libraryPath.isNotEmpty) {
         for (final playlistId in playlists.toList()) {
           try {
-            await _api.addToPlaylist(playlistId, [job.filePath]);
+            await _api.addToPlaylist(playlistId, [job.libraryPath]);
             libraryChanged = true;
           } catch (_) {
             // Keep the job pending so a later refresh can retry linking.
@@ -640,8 +712,8 @@ class OnlineController extends ChangeNotifier {
           targetFormat: prefs.convertFormat,
           embedCover: prefs.embedCoverInMetadata,
         );
-        if (job.isCompleted && job.filePath.isNotEmpty) {
-          await _api.addToPlaylist(playlist.id, [job.filePath]);
+        if (job.isCompleted && job.libraryPath.isNotEmpty) {
+          await _api.addToPlaylist(playlist.id, [job.libraryPath]);
           linked++;
         } else if (job.isActive || job.isPaused) {
           _pendingPlaylistJobs
@@ -712,11 +784,47 @@ class OnlineController extends ChangeNotifier {
   }
 
   Future<void> removeDownload(String id) async {
+    DownloadJob? target;
+    for (final job in downloads) {
+      if (job.id == id) {
+        target = job;
+        break;
+      }
+    }
+    if (Platform.isAndroid && target != null && target.publicUri.isNotEmpty) {
+      final shared = downloads.any(
+        (job) => job.id != id && job.publicUri == target!.publicUri,
+      );
+      if (!shared) {
+        try {
+          await const AndroidLibraryBridge().deleteMusicUri(target.publicUri);
+        } catch (_) {
+          // Removing the job can still proceed even if the media row is gone.
+        }
+      }
+    }
     await _api.deleteDownload(id);
     await refreshDownloads();
   }
 
-  Future<Uint8List> downloadFileBytes(String id) => _api.downloadFileBytes(id);
+  Future<Uint8List> downloadFileBytes(String id) async {
+    if (Platform.isAndroid) {
+      DownloadJob? target;
+      for (final job in downloads) {
+        if (job.id == id) {
+          target = job;
+          break;
+        }
+      }
+      if (target != null && target.publicUri.isNotEmpty) {
+        final path = await const AndroidLibraryBridge().materializeTrack(
+          target.publicUri,
+        );
+        return File(path).readAsBytes();
+      }
+    }
+    return _api.downloadFileBytes(id);
+  }
 
   @override
   void dispose() {

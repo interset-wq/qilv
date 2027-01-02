@@ -129,6 +129,35 @@ void main() {
     expect(duplicate.statusLabel, '已完成（已去重）');
     expect(downloadExportFileName(duplicate), 'Artist - Track.mp3');
     expect(downloadExportMimeType(duplicate), 'audio/mpeg');
+
+    final published = DownloadJob.fromJson({
+      'id': 'job-3',
+      'source': 'mock',
+      'songId': 's3',
+      'name': 'Track',
+      'artist': 'Artist',
+      'album': 'Album',
+      'quality': 'high',
+      'format': 'mp3',
+      'status': 'completed',
+      'bytes': 10,
+      'total': 10,
+      'filePath':
+          '/data/user/0/io.github.intersetwq.qilv/files/qilv/downloads/a.mp3',
+      'publicUri': 'content://media/external/audio/media/7',
+      'publicPath': '/storage/emulated/0/Music/qilv/Artist - Track.mp3',
+    });
+    expect(published.isPublished, isTrue);
+    expect(published.canPlay, isTrue);
+    expect(
+      published.displayPath,
+      '/storage/emulated/0/Music/qilv/Artist - Track.mp3',
+    );
+    expect(published.libraryPath, 'content://media/external/audio/media/7');
+    expect(
+      published.toLocalTrack().path,
+      'content://media/external/audio/media/7',
+    );
     expect(duplicate.toLocalTrack().path, '/tmp/a.mp3');
 
     final sanitized = DownloadJob.fromJson({

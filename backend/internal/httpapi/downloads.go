@@ -11,6 +11,7 @@ import (
 
 	"github.com/interset-wq/qilv/backend/internal/downloads"
 	"github.com/interset-wq/qilv/backend/internal/sources"
+	"github.com/interset-wq/qilv/backend/internal/storage"
 )
 
 func (s *Server) downloadsAvailable(w http.ResponseWriter) bool {
@@ -111,14 +112,71 @@ func (s *Server) resumeDownload(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, job)
 }
 
+func (s *Server) publishDownload(w http.ResponseWriter, r *http.Request) {
+	if !s.downloadsAvailable(w) {
+		return
+	}
+	var request struct {
+		URI  string `json:"uri"`
+		Path string `json:"path"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	id := r.PathValue("id")
+	previous, ok := s.downloads.Get(id)
+	if !ok {
+		writeError(w, http.StatusNotFound, "download_not_found", "Download does not exist")
+		return
+	}
+	updated, err := s.downloads.Publish(id, request.URI, request.Path)
+	if err != nil {
+		writeDownloadError(w, err)
+		return
+	}
+	if s.store != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		oldPath := strings.TrimSpace(previous.FilePath)
+		if oldPath != "" && oldPath != updated.PublicURI {
+			_, _ = s.store.DeleteTracks(ctx, []string{oldPath})
+		}
+		title := strings.TrimSpace(updated.Name)
+		if title == "" {
+			title = updated.SongID
+		}
+		_ = s.store.UpsertTrack(ctx, storage.Track{
+			Path: updated.PublicURI, Title: title, Artist: updated.Artist,
+			Album: updated.Album, Format: updated.Format, Size: updated.Bytes,
+		})
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
 func (s *Server) deleteDownload(w http.ResponseWriter, r *http.Request) {
 	if !s.downloadsAvailable(w) {
 		return
 	}
 	id := r.PathValue("id")
+	job, _ := s.downloads.Get(id)
 	if err := s.downloads.Remove(id); err != nil {
 		writeDownloadError(w, err)
 		return
+	}
+	if s.store != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		paths := make([]string, 0, 2)
+		if job.PublicURI != "" {
+			paths = append(paths, job.PublicURI)
+		}
+		if job.FilePath != "" {
+			paths = append(paths, job.FilePath)
+		}
+		if len(paths) > 0 {
+			_, _ = s.store.DeleteTracks(ctx, paths)
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": true, "id": id})
 }

@@ -749,6 +749,8 @@ class DownloadJob {
     required this.bytes,
     required this.total,
     required this.filePath,
+    this.publicUri = '',
+    this.publicPath = '',
     required this.checksum,
     required this.duplicate,
     required this.duplicateOf,
@@ -771,6 +773,8 @@ class DownloadJob {
   final int bytes;
   final int total;
   final String filePath;
+  final String publicUri;
+  final String publicPath;
   final String checksum;
   final bool duplicate;
   final String duplicateOf;
@@ -784,7 +788,10 @@ class DownloadJob {
   bool get isPaused => status == 'paused';
   bool get isCompleted => status == 'completed';
   bool get isFailed => status == 'failed';
-  bool get canPlay => isCompleted && filePath.isNotEmpty;
+  bool get isPublished => publicUri.isNotEmpty;
+  String get libraryPath => publicUri.isNotEmpty ? publicUri : filePath;
+  String get displayPath => publicPath.isNotEmpty ? publicPath : filePath;
+  bool get canPlay => isCompleted && libraryPath.isNotEmpty;
 
   double get progress {
     if (isCompleted) return 1;
@@ -827,6 +834,8 @@ class DownloadJob {
     bytes: (json['bytes'] as num?)?.toInt() ?? 0,
     total: (json['total'] as num?)?.toInt() ?? 0,
     filePath: '${json['filePath'] ?? ''}',
+    publicUri: '${json['publicUri'] ?? ''}',
+    publicPath: '${json['publicPath'] ?? ''}',
     checksum: '${json['checksum'] ?? ''}',
     duplicate: json['duplicate'] == true,
     duplicateOf: '${json['duplicateOf'] ?? ''}',
@@ -838,7 +847,7 @@ class DownloadJob {
   );
 
   LocalTrack toLocalTrack() => LocalTrack(
-    path: filePath,
+    path: libraryPath,
     title: name,
     artist: artist,
     album: album,

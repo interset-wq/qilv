@@ -107,6 +107,67 @@ func TestDownloadCompletesChecksumsAndDeduplicates(t *testing.T) {
 	}
 }
 
+func TestPublishRemovesStagedFileAndMarksDuplicateJobs(t *testing.T) {
+	payload := bytes.Repeat([]byte("qilv-publish-"), 1024)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(payload)))
+		_, _ = w.Write(payload)
+	}))
+	defer server.Close()
+
+	manager, err := NewManager(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := manager.Enqueue(Request{
+		Source: "mock", SongID: "song-1", Name: "Track", Artist: "Artist",
+		Quality: "high", Format: "mp3", URL: server.URL + "/audio",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first = waitJob(t, manager, first.ID, func(job Job) bool { return job.Status == StatusCompleted })
+	duplicate, err := manager.Enqueue(Request{
+		Source: "mock", SongID: "song-2", Name: "Other", Artist: "Artist",
+		Quality: "high", Format: "mp3", URL: server.URL + "/audio",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	duplicate = waitJob(t, manager, duplicate.ID, func(job Job) bool { return job.Status == StatusCompleted })
+	if !duplicate.Duplicate || duplicate.FilePath != first.FilePath {
+		t.Fatalf("duplicate job = %#v", duplicate)
+	}
+
+	published, err := manager.Publish(
+		first.ID,
+		"content://media/external/audio/media/42",
+		"/storage/emulated/0/Music/qilv/Track.mp3",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if published.PublicURI != "content://media/external/audio/media/42" ||
+		published.PublicPath != "/storage/emulated/0/Music/qilv/Track.mp3" {
+		t.Fatalf("published job = %#v", published)
+	}
+	if _, err := os.Stat(first.FilePath); !os.IsNotExist(err) {
+		t.Fatalf("staged file still exists after publish: %v", err)
+	}
+	updatedDuplicate, ok := manager.Get(duplicate.ID)
+	if !ok || updatedDuplicate.PublicURI != published.PublicURI ||
+		updatedDuplicate.PublicPath != published.PublicPath {
+		t.Fatalf("duplicate job was not published: %#v", updatedDuplicate)
+	}
+	again, err := manager.Enqueue(Request{
+		Source: "mock", SongID: "song-1", Name: "Track", Artist: "Artist",
+		Quality: "high", Format: "mp3", URL: server.URL + "/audio",
+	})
+	if err != nil || !again.Duplicate || again.PublicURI != published.PublicURI {
+		t.Fatalf("published duplicate lookup = %#v, err = %v", again, err)
+	}
+}
+
 func TestDownloadNotifiesCompletionCallback(t *testing.T) {
 	payload := []byte("qilv-callback")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

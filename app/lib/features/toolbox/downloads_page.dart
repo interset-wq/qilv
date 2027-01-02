@@ -44,7 +44,7 @@ class DownloadsPage extends StatelessWidget {
   }
 
   Future<void> _copyPath(BuildContext context, DownloadJob job) async {
-    await Clipboard.setData(ClipboardData(text: job.filePath));
+    await Clipboard.setData(ClipboardData(text: job.displayPath));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('已复制文件路径')));
@@ -83,7 +83,7 @@ class DownloadsPage extends StatelessWidget {
   }
 
   Future<void> _openFolder(BuildContext context, DownloadJob job) async {
-    final path = job.filePath.trim();
+    final path = job.displayPath.trim();
     if (path.isEmpty) return;
     final dir = File(path).parent.path;
     try {
@@ -111,8 +111,8 @@ class DownloadsPage extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('删除下载？'),
         content: Text(
-          job.isCompleted && job.filePath.isNotEmpty
-              ? '已下载的文件会从应用数据目录删除；原始音源和本地曲库不受影响。'
+          job.isCompleted && job.libraryPath.isNotEmpty
+              ? '已下载的文件会从 Music/qilv 目录删除；原始音源和本地曲库不受影响。'
               : '未完成的下载会被取消，并删除已写入的临时文件。',
         ),
         actions: [
@@ -173,7 +173,7 @@ class DownloadsPage extends StatelessWidget {
             icon: Icons.lock_outline_rounded,
             child: Text(
               online.online.enabled
-                  ? '文件保存在应用数据目录，保留原始音频字节，不改写标签、不内嵌封面。'
+                  ? '下载文件保存到 Music/qilv，其他音乐应用和本地曲库可直接读取。'
                   : '在线播放与下载当前未开启，可在「设置 → 音源与账号」中开启。',
               style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
             ),
@@ -313,7 +313,7 @@ class DownloadsPage extends StatelessWidget {
                   onSelected: (action) =>
                       _handleAction(context, online, job, action),
                   itemBuilder: (_) => [
-                    if (job.isCompleted && job.filePath.isNotEmpty) ...[
+                    if (job.isCompleted && job.libraryPath.isNotEmpty) ...[
                       const PopupMenuItem(
                         value: _DownloadAction.copyPath,
                         child: _MenuRow(

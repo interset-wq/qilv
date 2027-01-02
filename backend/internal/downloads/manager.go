@@ -51,6 +51,8 @@ type Job struct {
 	Bytes            int64     `json:"bytes"`
 	Total            int64     `json:"total"`
 	FilePath         string    `json:"filePath,omitempty"`
+	PublicURI        string    `json:"publicUri,omitempty"`
+	PublicPath       string    `json:"publicPath,omitempty"`
 	Checksum         string    `json:"checksum,omitempty"`
 	Duplicate        bool      `json:"duplicate,omitempty"`
 	DuplicateOf      string    `json:"duplicateOf,omitempty"`
@@ -263,8 +265,9 @@ func (m *Manager) Enqueue(req Request) (Job, error) {
 	for _, existing := range m.jobs {
 		if existing.Status == StatusCompleted && !existing.Duplicate &&
 			existing.Source == req.Source && existing.SongID == req.SongID &&
-			existing.Quality == req.Quality && existing.FilePath != "" {
-			if _, err := os.Stat(existing.FilePath); err == nil {
+			existing.Quality == req.Quality &&
+			(existing.PublicURI != "" || existing.FilePath != "") {
+			if existing.PublicURI != "" || fileExists(existing.FilePath) {
 				copied := *existing
 				copied.Duplicate = true
 				m.mu.Unlock()
