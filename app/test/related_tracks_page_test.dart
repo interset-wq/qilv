@@ -238,4 +238,40 @@ void main() {
     expect(find.text('本地歌曲'), findsOneWidget);
     expect(find.text('QQ歌曲'), findsNothing);
   });
+
+  testWidgets('album page fades header into content surface without a seam', (
+    tester,
+  ) async {
+    final api = _LocalRelatedApi();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: api),
+          ChangeNotifierProvider<LibraryController>.value(
+            value: LibraryController(api),
+          ),
+          ChangeNotifierProvider<PlayerController>.value(value: _NullPlayer()),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            backgroundColor: const Color(0xFF152530),
+            body: Center(child: NowPlayingMetadata(track: _track)),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('测试专辑'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('本地曲库 · 1 首'), findsOneWidget);
+    final fadeStrips = tester
+        .widgetList<Container>(find.byType(Container))
+        .where((container) {
+          final decoration = container.decoration;
+          return decoration is BoxDecoration &&
+              decoration.gradient is LinearGradient &&
+              container.constraints?.maxHeight == 32;
+        });
+    expect(fadeStrips, isNotEmpty);
+  });
 }

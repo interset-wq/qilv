@@ -497,21 +497,31 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
                                               ],
                                             ),
                                           ],
-                                          const SizedBox(height: 22),
+                                          const SizedBox(height: 4),
                                         ],
+                                      ),
+                                    ),
+                                    Container(
+                                      height: 32,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            theme.colorScheme.surface
+                                                .withValues(alpha: 0),
+                                            theme.colorScheme.surface,
+                                          ],
+                                        ),
                                       ),
                                     ),
                                     Container(
                                       decoration: BoxDecoration(
                                         color: theme.colorScheme.surface,
-                                        borderRadius:
-                                            const BorderRadius.vertical(
-                                              top: Radius.circular(28),
-                                            ),
                                       ),
                                       padding: const EdgeInsets.fromLTRB(
                                         16,
-                                        18,
+                                        14,
                                         16,
                                         36,
                                       ),
