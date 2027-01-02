@@ -110,3 +110,37 @@ func TestTrackSearchAndDuplicateCandidates(t *testing.T) {
 		t.Fatalf("duplicate candidates = %#v, %v", groups, err)
 	}
 }
+
+func TestUpsertTrackPreservesUserEditedMetadata(t *testing.T) {
+	ctx := context.Background()
+	store, err := Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	path := "/music/song.flac"
+	if err := store.UpsertTrack(ctx, Track{
+		Path: path, Title: "File Title", Artist: "File Artist",
+		Album: "File Album", Format: "flac", Size: 100,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.UpdateTrackMetadata(ctx, path, "Edited Title", "Edited Artist", "Edited Album"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertTrack(ctx, Track{
+		Path: path, Title: "File Title", Artist: "File Artist",
+		Album: "File Album", Format: "flac", Size: 200,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := store.Tracks(ctx, "", 10)
+	if err != nil || len(tracks) != 1 {
+		t.Fatalf("tracks = %#v, err = %v", tracks, err)
+	}
+	track := tracks[0]
+	if track.Title != "Edited Title" || track.Artist != "Edited Artist" ||
+		track.Album != "Edited Album" || track.Size != 200 {
+		t.Fatalf("track after rescan = %#v", track)
+	}
+}

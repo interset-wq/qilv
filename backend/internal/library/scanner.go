@@ -53,11 +53,14 @@ func (s *Scanner) Scan(ctx context.Context, path string) (int, error) {
 		return 0, err
 	}
 	count := 0
+	keep := make([]string, 0)
+	incomplete := false
 	walkErr := filepath.WalkDir(root.Path, func(path string, entry os.DirEntry, walkErr error) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if walkErr != nil {
+			incomplete = true
 			return nil
 		}
 		if entry.IsDir() {
@@ -77,11 +80,20 @@ func (s *Scanner) Scan(ctx context.Context, path string) (int, error) {
 		if err := s.store.UpsertTrack(ctx, track); err != nil {
 			return err
 		}
+		keep = append(keep, path)
 		count++
 		return nil
 	})
 	if walkErr != nil {
 		return count, walkErr
+	}
+	// Remove indexed files that disappeared from this root. Skip pruning when
+	// parts of the tree could not be read so temporary permission or I/O
+	// problems do not silently drop tracks.
+	if !incomplete && ctx.Err() == nil {
+		if _, err := s.store.PruneTracks(ctx, root.Path, keep); err != nil {
+			return count, err
+		}
 	}
 	return count, nil
 }

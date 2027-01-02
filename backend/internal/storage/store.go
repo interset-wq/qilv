@@ -98,7 +98,9 @@ func (s *Store) UpsertTrack(ctx context.Context, track Track) error {
 INSERT INTO tracks(path, title, artist, album, format, size, duration, updated_at)
 VALUES(?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(path) DO UPDATE SET
-  title=excluded.title, artist=excluded.artist, album=excluded.album,
+  title=CASE WHEN metadata_edited = 1 THEN title ELSE excluded.title END,
+  artist=CASE WHEN metadata_edited = 1 THEN artist ELSE excluded.artist END,
+  album=CASE WHEN metadata_edited = 1 THEN album ELSE excluded.album END,
   format=excluded.format, size=excluded.size, duration=excluded.duration,
   updated_at=excluded.updated_at`,
 		track.Path, track.Title, track.Artist, track.Album, track.Format,
@@ -157,7 +159,7 @@ func (s *Store) UpdateTrackMetadata(ctx context.Context, path, title, artist, al
 	}
 	now := time.Now().UTC()
 	result, err := s.db.ExecContext(ctx, `
-UPDATE tracks SET title = ?, artist = ?, album = ?, updated_at = ? WHERE path = ?`,
+UPDATE tracks SET title = ?, artist = ?, album = ?, metadata_edited = 1, updated_at = ? WHERE path = ?`,
 		title, artist, album, now.Format(time.RFC3339Nano), path)
 	if err != nil {
 		return Track{}, err
@@ -667,10 +669,21 @@ WHERE pt.playlist_id = ? ORDER BY pt.position`, id)
 // longer present in keep. It is used after a completed Android SAF rescan so
 // deleted or renamed documents disappear from the library.
 func (s *Store) PruneTracks(ctx context.Context, rootPrefix string, keep []string) (int64, error) {
-	rootPrefix = strings.TrimRight(strings.TrimSpace(rootPrefix), "/")
-	if rootPrefix == "" {
+	trimmed := strings.TrimSpace(rootPrefix)
+	if trimmed == "" {
 		return 0, errors.New("root prefix is required")
 	}
+	separator := string(filepath.Separator)
+	if strings.HasPrefix(trimmed, "content://") {
+		trimmed = strings.TrimRight(trimmed, "/")
+		separator = "/"
+	} else {
+		trimmed = strings.TrimRight(trimmed, `/\`)
+	}
+	if trimmed == "" {
+		return 0, errors.New("root prefix is required")
+	}
+	rootPrefix = trimmed
 	keepSet := make(map[string]struct{}, len(keep))
 	for _, path := range keep {
 		keepSet[strings.TrimSpace(path)] = struct{}{}
@@ -681,7 +694,7 @@ func (s *Store) PruneTracks(ctx context.Context, rootPrefix string, keep []strin
 	}
 	defer tx.Rollback()
 
-	pattern := escapeLike(rootPrefix) + "/%"
+	pattern := escapeLike(rootPrefix+separator) + "%"
 	rows, err := tx.QueryContext(ctx,
 		`SELECT path FROM tracks WHERE path LIKE ? ESCAPE '\'`, pattern)
 	if err != nil {

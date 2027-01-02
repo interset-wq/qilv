@@ -136,3 +136,41 @@ func TestAddRootRequiresDirectory(t *testing.T) {
 		t.Fatal("expected a file path to be rejected")
 	}
 }
+
+func TestScanPrunesRemovedFilesAndPreservesEditedMetadata(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	keepPath := filepath.Join(root, "keep.mp3")
+	removePath := filepath.Join(root, "remove.mp3")
+	for _, path := range []string{keepPath, removePath} {
+		if err := os.WriteFile(path, []byte("audio"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store, err := storage.Open(filepath.Join(t.TempDir(), "qilv.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	scanner := NewScanner(store)
+	if count, err := scanner.Scan(ctx, root); err != nil || count != 2 {
+		t.Fatalf("initial scan count = %d, err = %v", count, err)
+	}
+	if _, err := store.UpdateTrackMetadata(ctx, keepPath, "Custom Title", "Custom Artist", "Custom Album"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(removePath); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := scanner.Scan(ctx, root); err != nil || count != 1 {
+		t.Fatalf("rescan count = %d, err = %v", count, err)
+	}
+	tracks, err := store.Tracks(ctx, "", 10)
+	if err != nil || len(tracks) != 1 {
+		t.Fatalf("tracks after rescan = %#v, err = %v", tracks, err)
+	}
+	if tracks[0].Path != keepPath || tracks[0].Title != "Custom Title" ||
+		tracks[0].Artist != "Custom Artist" || tracks[0].Album != "Custom Album" {
+		t.Fatalf("rescan did not preserve edited metadata: %#v", tracks[0])
+	}
+}
