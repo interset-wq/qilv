@@ -125,15 +125,27 @@ void main() {
     await tester.pump();
     expect(find.text('设置'), findsOneWidget);
     expect(find.text('主题模式'), findsOneWidget);
+    expect(find.text('播放与导航'), findsOneWidget);
+    expect(find.text('曲库与扫描'), findsOneWidget);
+    expect(find.text('在线与下载'), findsOneWidget);
+    expect(find.text('工具与备份'), findsNothing);
+    expect(find.text('工具箱与备份'), findsOneWidget);
+    expect(find.text('关于'), findsOneWidget);
+    expect(find.text('显示工具箱'), findsNothing);
+    expect(find.text('下载音质'), findsNothing);
+
+    await tester.tap(find.text('深色'));
+    await tester.pump();
+    expect(settings.themeMode, ThemeMode.dark);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(settingsThemeModeKey), 'dark');
+
+    await tester.tap(find.text('播放与导航'));
+    await tester.pumpAndSettle();
     expect(find.text('显示工具箱'), findsOneWidget);
     expect(find.text('显示栖律助手'), findsOneWidget);
-    expect(find.text('音乐曲库'), findsOneWidget);
-    expect(find.text('扫描所有库目录'), findsOneWidget);
-    expect(find.text('重新扫描曲库'), findsOneWidget);
-    expect(find.text('管理音源与账号'), findsOneWidget);
-
-    expect(find.text('试听自动换源'), findsOneWidget);
     expect(find.text('统一音量'), findsOneWidget);
+    expect(find.text('试听自动换源'), findsOneWidget);
     expect(settings.volumeNormalization, isTrue);
     await tester.tap(find.widgetWithText(SwitchListTile, '统一音量'));
     await tester.pump();
@@ -146,40 +158,35 @@ void main() {
     expect(settings.autoSwitchPreviewSource, isFalse);
     await settings.setAutoSwitchPreviewSource(true);
     await tester.pump();
-
-    await tester.tap(find.text('深色'));
-    await tester.pump();
-    expect(settings.themeMode, ThemeMode.dark);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(settingsThemeModeKey), 'dark');
-
     await tester.tap(find.widgetWithText(SwitchListTile, '显示工具箱'));
     await tester.pump();
     expect(settings.showToolbox, isFalse);
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
     expect(find.text('工具箱与备份'), findsNothing);
     await settings.setShowToolbox(true);
     await tester.pump();
+    expect(find.text('工具箱与备份'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('扫描所有库目录'));
-    await tester.pump();
+    await tester.tap(find.text('曲库与扫描'));
+    await tester.pumpAndSettle();
+    expect(find.text('音乐曲库'), findsOneWidget);
+    expect(find.text('扫描所有库目录'), findsOneWidget);
+    expect(find.text('重新扫描曲库'), findsOneWidget);
     await tester.tap(find.widgetWithText(SwitchListTile, '扫描所有库目录'));
     await tester.pump();
     expect(settings.scanAllLibraryRoots, isTrue);
     await settings.setScanAllLibraryRoots(false);
     await tester.pump();
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.text('工具箱与备份'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('工具箱与备份'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('栖律 QILV'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('栖律 QILV'), findsOneWidget);
+    await tester.tap(find.text('在线与下载'));
+    await tester.pumpAndSettle();
+    expect(find.text('管理音源与账号'), findsOneWidget);
+    expect(find.text('下载音质'), findsOneWidget);
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
 
     var openedToolbox = 0;
     await tester.pumpWidget(
@@ -201,11 +208,6 @@ void main() {
     );
     await tester.pump();
     expect(find.byTooltip('返回'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('工具箱与备份'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
     await tester.tap(find.text('工具箱与备份'));
     await tester.pump();
     expect(openedToolbox, 1);
@@ -258,6 +260,8 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.tap(find.text('关于'));
+    await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
       find.text('GitHub 仓库'),

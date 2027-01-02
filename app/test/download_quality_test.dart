@@ -391,6 +391,8 @@ void main() {
         ),
       );
       await tester.pump();
+      await tester.tap(find.text('在线与下载'));
+      await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
         find.text('下载音质'),
