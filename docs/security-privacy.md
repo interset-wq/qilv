@@ -38,10 +38,10 @@ This review covers the v3.0.0 codebase and its release inputs. No production sig
 
 ## Backups and database
 
-- JSON backups include library roots, tracks (including favorites), playlists, and non-sensitive settings.
+- JSON backups include library roots, tracks (including favorites), playlists, pending organize batches (including SAF relative paths), and non-sensitive settings.
 - Backup import and export explicitly exclude online consent (`online.*`) and any setting containing `token`, `secret`, `cookie`, `password`, `credential`, `key`, or `auth`. Restoring a backup never enables online features without a new explicit consent.
 - SQLite schema migrations use `PRAGMA user_version` with sequential migrations and refuse databases from newer, unsupported schemas.
-- Android uses `/data/data/<package>/...` app-private storage; SAF tracks remain `content://` URIs. Scanning, playback, metadata calibration, and cover completion never modify the documents; only explicit confirmed tag writing copies to a temporary file and writes back through `ContentResolver` when Android grants write access, and confirmed batch lyrics completion may create a new sibling `.lrc` document inside a write-granted SAF folder without overwriting existing files.
+- Android uses `/data/data/<package>/...` app-private storage; SAF tracks remain `content://` URIs. Scanning, playback, metadata calibration, and cover completion never modify the documents; only explicit confirmed tag writing copies to a temporary file and writes back through `ContentResolver` when Android grants write access, confirmed batch lyrics completion may create a new sibling `.lrc` document inside a write-granted SAF folder without overwriting existing files, and confirmed organize actions may rename/move SAF documents, create subfolders inside the granted folder tree, and move their `.lrc` sidecars without overwriting existing files.
 
 ## Dependency and license review
 
