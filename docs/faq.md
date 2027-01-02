@@ -32,6 +32,10 @@ To write metadata into a file itself, use the track menu `写入音频标签` or
 
 Yes, for local filesystem tracks (desktop and iOS app-managed imports): open the batch page and choose `整理文件`, or use `整理文件` in a track menu. Templates support `{artist}`, `{title}`, `{album}`, and `{id}`; templates containing `/` create subfolders under the matching library root (or the current folder when no root matches). QILV never overwrites an existing file and fails conflicting tracks individually. Successful renames update the library index, playlists, favorites, play history, listening statistics, cached local covers, same-name `.lrc` sidecars, and the live playback queue. Android SAF `content://` tracks are skipped. After organizing, use `撤销本次整理` in the result dialog or Toolbox → `撤销文件整理` to restore the latest batch in reverse order; QILV never overwrites files recreated at an original path, reports conflicts per track, and keeps partially failed batches retryable.
 
+## What happens when I import an M3U file with the same name as an existing playlist?
+
+QILV asks how to handle the conflict: `合并到现有歌单` keeps existing tracks and appends only newly matched tracks without duplicates; `创建新歌单` creates a uniquely numbered playlist such as `Mix (2)`; `覆盖现有歌单` replaces the playlist contents with tracks matched from the M3U file and refuses to clear the playlist when nothing matches the local library. Unmatched entries are always skipped and reported.
+
 ## Does the AI assistant send my library to the provider?
 
 Not by default. The "发送曲库元数据作为上下文" switch is off by default. When enabled, only track titles, artists, and albums are sent; file paths are never sent. Your API key is stored in device secure storage and is not logged.

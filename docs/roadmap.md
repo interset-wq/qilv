@@ -57,7 +57,7 @@ Goal: turn the toolbox into a complete, safe set of shared Go use cases exposed 
 - [ ] Finish duplicate inspection: group candidates with explainable reasons, preview/compare, keep/ignore actions, and confirmation before any deletion (never auto-delete). (Explanations added; keep/ignore and deletion flows not implemented.)
 - [x] Add a metadata editor with validation; implemented as non-destructive library display metadata (`POST /api/v1/tracks/metadata`) that never writes original audio files or Android SAF content.
 - [ ] Add local lyrics and cover reading/display, with cover caching and optional online lookup only after provider/authorization review. (Local `.lrc` sidecar display done; cover caching and online lookup not started.)
-- [ ] Add playlist/bookmark import and export (M3U/M3U8 and JSON backup) with platform save/open flows and conflict handling. (M3U export and JSON backup merge import done; M3U import conflict handling still open.)
+- [x] Add playlist/bookmark import and export (M3U/M3U8 and JSON backup) with platform save/open flows and conflict handling. (M3U export, JSON backup merge import, and same-name M3U merge/rename/replace conflict handling done.)
 - [x] Add previewed batch rename/organize rules with sanitized paths and an undo path; require explicit confirmation for file changes. (Implemented later with template preview, local-only scope, persisted undo journal, and explicit confirmation.)
 - [x] Build the toolbox UI with progress, cancellation, and actionable error states; keep all business logic in Go use cases reusable by API and CLI.
 
