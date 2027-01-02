@@ -85,13 +85,13 @@ func defaultCapabilities() map[string]Capability {
 			Album: true, Playlist: true, Ranking: true, HotSongs: true,
 			Category: true, Recommended: true,
 			UserPlaylist: true, QRLogin: true, AccountStatus: true,
-			Login:         "cookie-required-for-stream",
+			Login:         "cookie-optional",
 			Region:        regionNote,
 			RateLimit:     rateLimitNote,
 			Authorization: authorizationNote,
 			Notes: []string{
-				"Search and metadata work anonymously, but music-lib reports no playable QQ stream tier without a QQ Music Cookie.",
-				"Provide a Cookie in source settings before streaming or downloading; membership tracks still need account entitlement.",
+				"Free tracks can stream and download anonymously through music-lib.",
+				"VIP tracks, explicit premium quality tiers, and selectable quality probing may require a QQ Music Cookie with matching account entitlement.",
 			},
 		},
 		"kugou": {

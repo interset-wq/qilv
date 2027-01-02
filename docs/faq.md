@@ -12,7 +12,7 @@ No. QILV is local-first: your library, playlists, favorites, lyrics sidecars, an
 
 ## Why do some online sources show errors or no results?
 
-Providers are unofficial endpoints that can rate-limit, require login, impose regional/copyright restrictions, or change APIs. QILV reports each source's real status and errors separately. For example, QQ Music playback/download needs a valid QQ Music Cookie saved in the source settings; membership quality tiers require a matching account entitlement.
+Providers are unofficial endpoints that can rate-limit, require login, impose regional/copyright restrictions, or change APIs. QILV reports each source's real status and errors separately. For example, QQ Music free tracks can play anonymously, while VIP tracks and premium quality tiers need a valid QQ Music Cookie saved in the source settings with matching account entitlement.
 
 ## How do I enable online playback and downloads?
 

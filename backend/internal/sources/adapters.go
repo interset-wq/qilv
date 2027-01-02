@@ -1,7 +1,6 @@
 package sources
 
 import (
-	"strings"
 	"sync"
 
 	"github.com/guohuiyuan/music-lib/apple"
@@ -98,18 +97,12 @@ func (a *qqAdapter) Search(query, cookie string) ([]model.Song, error) {
 }
 
 func (a *qqAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
-	if strings.TrimSpace(cookie) == "" {
-		return nil, ErrLoginRequired
-	}
 	return a.client(cookie).AvailableQualityOptions()
 }
 
 func (a *qqAdapter) ResolveStream(song *model.Song, quality, cookie string) (string, error) {
-	// music-lib reports no playable QQ stream tier for anonymous requests, so
-	// ask for a Cookie instead of returning a misleading empty stream.
-	if strings.TrimSpace(cookie) == "" {
-		return "", ErrLoginRequired
-	}
+	// QQ Music resolves free tracks anonymously through music-lib. VIP tracks
+	// and explicit premium tiers still fail until a Cookie/account is supplied.
 	return a.client(cookie).GetDownloadURLWithQuality(song, quality)
 }
 

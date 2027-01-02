@@ -81,7 +81,7 @@ func TestCapabilityMatrixListsTruthfulProviderRequirements(t *testing.T) {
 			t.Fatalf("source %s initial status = %q", info.ID, info.Status.State)
 		}
 	}
-	if byID["qq"].Capabilities.Login != "cookie-required-for-stream" {
+	if byID["qq"].Capabilities.Login != "cookie-optional" {
 		t.Fatalf("qq login requirement = %q", byID["qq"].Capabilities.Login)
 	}
 	if byID["jamendo"].Capabilities.Login != "none" {
