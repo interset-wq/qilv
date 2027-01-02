@@ -7,13 +7,17 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
+import '../../core/m3u_import.dart';
 import '../../core/models.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 
 /// Secondary page for importing and exporting M3U playlist files.
 class PlaylistFilesPage extends StatefulWidget {
-  const PlaylistFilesPage({super.key});
+  const PlaylistFilesPage({super.key, this.pickM3u});
+
+  /// Test hook replacing the platform file picker.
+  final Future<M3uImportSelection?> Function()? pickM3u;
 
   @override
   State<PlaylistFilesPage> createState() => _PlaylistFilesPageState();
@@ -25,15 +29,16 @@ class _PlaylistFilesPageState extends State<PlaylistFilesPage> {
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _importPlaylistM3u() async {
+  Future<M3uImportSelection?> _pickM3uFile() async {
     final picked = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['m3u', 'm3u8'],
     );
-    if (picked.isEmpty || !mounted) return;
+    if (picked.isEmpty) return null;
     final file = picked.first;
     final name = file.name.replaceAll(RegExp(r'\.(m3u8?|M3U8?)$'), '').trim();
     var basePath = '';
@@ -43,25 +48,85 @@ class _PlaylistFilesPageState extends State<PlaylistFilesPage> {
       final idx = normalized.lastIndexOf('/');
       if (idx > 0) basePath = filePath.substring(0, idx);
     }
+    final bytes = await file.readAsBytes();
+    return M3uImportSelection(
+      name: name.isEmpty ? 'Imported Playlist' : name,
+      content: utf8.decode(bytes, allowMalformed: true),
+      basePath: basePath,
+    );
+  }
+
+  Future<String?> _chooseConflictMode(String name) {
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('歌单「$name」已存在'),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('请选择如何处理同名歌单：'),
+                const SizedBox(height: 8),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.merge_type_rounded),
+                  title: const Text('合并到现有歌单'),
+                  subtitle: const Text('保留原有曲目，只追加 M3U 中匹配到的新曲目'),
+                  onTap: () => Navigator.of(dialogContext).pop('merge'),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.add_box_outlined),
+                  title: const Text('创建新歌单'),
+                  subtitle: Text('自动使用不重复的名称（如「$name (2)」）'),
+                  onTap: () => Navigator.of(dialogContext).pop('rename'),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.swap_horiz_rounded),
+                  title: const Text('覆盖现有歌单'),
+                  subtitle: const Text('用 M3U 中匹配到的曲目替换原歌单内容'),
+                  onTap: () => Navigator.of(dialogContext).pop('replace'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _importPlaylistM3u() async {
     setState(() => _importing = true);
     try {
-      final bytes = await file.readAsBytes();
-      if (!mounted) return;
+      final selection = await (widget.pickM3u ?? _pickM3uFile)();
+      if (selection == null || !mounted) return;
+      final playlists = context.read<LibraryController>().playlists;
+      var conflictMode = '';
+      if (playlists.any((playlist) => playlist.name == selection.name)) {
+        final choice = await _chooseConflictMode(selection.name);
+        if (choice == null || !mounted) return;
+        conflictMode = choice;
+      }
       final result = await context.read<ApiClient>().importPlaylistM3u(
-        name: name.isEmpty ? 'Imported Playlist' : name,
-        content: utf8.decode(bytes, allowMalformed: true),
-        basePath: basePath,
+        name: selection.name,
+        content: selection.content,
+        basePath: selection.basePath,
+        conflictMode: conflictMode,
       );
       if (!mounted) return;
       await context.read<LibraryController>().refreshPlaylists();
       if (!mounted) return;
-      final imported = (result['imported'] as num?)?.toInt() ?? 0;
-      final skipped = (result['skipped'] as num?)?.toInt() ?? 0;
-      _showMessage(
-        skipped > 0
-            ? '已导入 $imported 首曲目，$skipped 项未匹配本地曲库'
-            : '已导入 $imported 首曲目',
-      );
+      _showMessage(m3uImportResultMessage(result, selection.name));
     } catch (error) {
       _showMessage('导入 M3U 失败：${friendlyError(error)}');
     } finally {
@@ -105,7 +170,7 @@ class _PlaylistFilesPageState extends State<PlaylistFilesPage> {
           QilvNoteCard(
             icon: Icons.playlist_play_rounded,
             child: Text(
-              '把本地歌单导出为 M3U，或从 M3U 文件导入到本地歌单。',
+              '把本地歌单导出为 M3U，或从 M3U 文件导入到本地歌单；同名歌单可选择合并、创建新歌单或覆盖。',
               style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
             ),
           ),
@@ -168,5 +233,36 @@ class _PlaylistFilesPageState extends State<PlaylistFilesPage> {
         ],
       ),
     );
+  }
+}
+
+/// Builds a concise result message for an M3U import.
+String m3uImportResultMessage(M3uImportResult result, String fallbackName) {
+  final name = result.playlistName.isEmpty ? fallbackName : result.playlistName;
+  final unmatched = result.skipped > 0 ? '，${result.skipped} 项未匹配本地曲库' : '';
+  switch (result.mode) {
+    case 'merged':
+      final head = result.added > 0
+          ? '已合并到歌单「$name」，新增 ${result.added} 首曲目'
+          : '已合并到歌单「$name」，没有新增曲目';
+      final duplicates = result.duplicates > 0
+          ? '，${result.duplicates} 首已在歌单中'
+          : '';
+      return '$head$duplicates$unmatched';
+    case 'replaced':
+      return '已用 ${result.imported} 首曲目替换歌单「$name」$unmatched';
+    case 'renamed':
+      if (result.imported > 0) {
+        return '歌单已存在，已创建「$name」并导入 ${result.imported} 首曲目$unmatched';
+      }
+      return '歌单已存在，已创建空歌单「$name」$unmatched';
+    default:
+      if (result.imported > 0) {
+        return '已导入 ${result.imported} 首曲目$unmatched';
+      }
+      if (result.skipped > 0) {
+        return '未匹配到本地曲库中的曲目（${result.skipped} 项已跳过）';
+      }
+      return '已创建空歌单「$name」';
   }
 }

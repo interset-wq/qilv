@@ -176,12 +176,20 @@ func (s *Server) exportPlaylist(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) importPlaylistM3U(w http.ResponseWriter, r *http.Request) {
 	var request struct {
-		Name     string `json:"name"`
-		Content  string `json:"content"`
-		BasePath string `json:"basePath"`
+		Name         string `json:"name"`
+		Content      string `json:"content"`
+		BasePath     string `json:"basePath"`
+		ConflictMode string `json:"conflictMode"`
 	}
 	if err := decodeJSON(r, &request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	conflictMode := strings.ToLower(strings.TrimSpace(request.ConflictMode))
+	switch conflictMode {
+	case "", "merge", "replace", "rename":
+	default:
+		writeError(w, http.StatusBadRequest, "invalid_conflict_mode", "Conflict mode must be merge, replace, or rename")
 		return
 	}
 	paths := parseM3UPaths(request.Content)
@@ -212,50 +220,19 @@ func (s *Server) importPlaylistM3U(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "playlist_name_invalid", "Playlist name must be at most 60 characters")
 		return
 	}
-	playlist, err := s.store.CreatePlaylist(r.Context(), name)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "playlist_create_failed", err.Error())
+	result := s.importM3UIntoPlaylist(r.Context(), name, conflictMode, paths)
+	if result.errCode != "" {
+		writeError(w, result.errStatus, result.errCode, result.errMessage)
 		return
 	}
-	existing, err := s.store.ExistingTrackPaths(r.Context(), paths)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
-		return
-	}
-	if len(existing) > 0 {
-		if err := s.store.AddPlaylistTracks(r.Context(), playlist.ID, existing); err != nil {
-			writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
-			return
-		}
-	}
-	missing := make([]string, 0)
-	existingSet := make(map[string]struct{}, len(existing))
-	for _, path := range existing {
-		existingSet[path] = struct{}{}
-	}
-	seenMissing := make(map[string]struct{})
-	for _, path := range paths {
-		path = strings.TrimSpace(path)
-		if path == "" {
-			continue
-		}
-		if _, ok := existingSet[path]; ok {
-			continue
-		}
-		if _, ok := seenMissing[path]; ok {
-			continue
-		}
-		seenMissing[path] = struct{}{}
-		if len(missing) < 20 {
-			missing = append(missing, path)
-		}
-	}
-	playlist.TrackCount = len(existing)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"playlist": playlist,
-		"imported": len(existing),
-		"skipped":  len(seenMissing),
-		"missing":  missing,
+		"playlist":   result.playlist,
+		"imported":   result.imported,
+		"added":      result.added,
+		"duplicates": result.duplicates,
+		"skipped":    result.skipped,
+		"missing":    result.missing,
+		"mode":       result.mode,
 	})
 }
 

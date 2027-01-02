@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'api_response_cache.dart';
+import 'm3u_import.dart';
 import 'models.dart';
 import 'user_error.dart';
 
@@ -269,19 +270,24 @@ class ApiClient {
   Future<String> exportPlaylistM3u(int playlistId) =>
       _requestText('/api/v1/playlists/$playlistId/export?format=m3u');
 
-  Future<Map<String, dynamic>> importPlaylistM3u({
+  Future<M3uImportResult> importPlaylistM3u({
     required String name,
     required String content,
     String basePath = '',
-  }) => _request(
-    'POST',
-    '/api/v1/playlists/import-m3u',
-    body: {
-      'name': name,
-      'content': content,
-      if (basePath.trim().isNotEmpty) 'basePath': basePath.trim(),
-    },
-  );
+    String conflictMode = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/playlists/import-m3u',
+      body: {
+        'name': name,
+        'content': content,
+        if (basePath.trim().isNotEmpty) 'basePath': basePath.trim(),
+        if (conflictMode.trim().isNotEmpty) 'conflictMode': conflictMode.trim(),
+      },
+    );
+    return M3uImportResult.fromJson(data);
+  }
 
   Future<List<MusicSource>> sources() async =>
       (await sourceCatalog()).sources.where((source) => source.search).toList();
