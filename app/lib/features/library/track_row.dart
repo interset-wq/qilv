@@ -10,6 +10,7 @@ import 'synced_lyrics.dart';
 import 'track_actions.dart';
 import 'track_conversion.dart';
 import 'track_metadata_actions.dart';
+import 'track_organize_actions.dart';
 import 'track_tag_actions.dart';
 import '../shared/cover_art.dart';
 import '../shared/playlist_index_label.dart';
@@ -204,6 +205,8 @@ class TrackRow extends StatelessWidget {
                                 await convertLocalTrackFile(context, track);
                               } else if (value == 8) {
                                 await writeSingleTrackTags(context, track);
+                              } else if (value == 9) {
+                                await organizeSingleLocalTrack(context, track);
                               }
                             },
                             itemBuilder: (context) => [
@@ -236,6 +239,11 @@ class TrackRow extends StatelessWidget {
                                   const PopupMenuItem(
                                     value: 8,
                                     child: Text('写入音频标签'),
+                                  ),
+                                if (supportsLocalFileOrganize(track))
+                                  const PopupMenuItem(
+                                    value: 9,
+                                    child: Text('整理文件'),
                                   ),
                               ],
                               if (onRemoveFromPlaylist != null)

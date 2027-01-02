@@ -12,8 +12,10 @@ export 'user_error.dart';
 import 'play_history.dart';
 import 'stats.dart';
 import 'tag_write.dart';
+import 'track_organize.dart';
 
 part 'api_assistant.dart';
+part 'api_track_writes.dart';
 
 class ApiClient {
   ApiClient({String? baseUrl, String? token, http.Client? client})
@@ -758,31 +760,6 @@ class ApiClient {
     ),
   );
 
-  Future<Map<String, dynamic>> embedFileMetadata({
-    required String path,
-    required String title,
-    required String artist,
-    required String album,
-    required bool embedCover,
-    String trackPath = '',
-    String coverUrl = '',
-    String coverSource = '',
-  }) => _request(
-    'POST',
-    '/api/v1/files/embed-metadata',
-    body: {
-      'path': path,
-      'title': title,
-      'artist': artist,
-      'album': album,
-      'embedCover': embedCover,
-      if (trackPath.trim().isNotEmpty) 'trackPath': trackPath.trim(),
-      if (coverUrl.trim().isNotEmpty) 'coverUrl': coverUrl.trim(),
-      if (coverSource.trim().isNotEmpty) 'coverSource': coverSource.trim(),
-    },
-    timeout: const Duration(seconds: 60),
-  );
-
   /// Writes library display metadata (and an optional stored local cover) into
   /// existing local audio files in one batch.
   Future<TagWriteSummary> embedLibraryTrackTags(
@@ -797,6 +774,21 @@ class ApiClient {
       timeout: Duration(seconds: seconds > 600 ? 600 : seconds),
     );
     return TagWriteSummary.fromJson(data);
+  }
+
+  /// Renames or moves local library files according to a metadata template.
+  Future<TrackOrganizeSummary> organizeLibraryTracks(
+    List<String> paths, {
+    required String template,
+  }) async {
+    final seconds = 30 + 15 * paths.length;
+    final data = await _request(
+      'POST',
+      '/api/v1/library/tracks/organize',
+      body: {'paths': paths, 'template': template},
+      timeout: Duration(seconds: seconds > 600 ? 600 : seconds),
+    );
+    return TrackOrganizeSummary.fromJson(data);
   }
 
   Future<DownloadJob> pauseDownload(String id) async => DownloadJob.fromJson(

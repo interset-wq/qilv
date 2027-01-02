@@ -135,6 +135,29 @@ func (s *Service) ReadLocal(trackPath string) (Result, error) {
 	return Result{Data: data, ContentType: imageContentType(data, "")}, nil
 }
 
+// MoveLocal re-keys a stored local cover after the track file was renamed or
+// moved. Missing old covers are ignored so callers can treat this as
+// best-effort metadata migration.
+func (s *Service) MoveLocal(oldPath, newPath string) error {
+	oldPath = strings.TrimSpace(oldPath)
+	newPath = strings.TrimSpace(newPath)
+	if oldPath == "" || newPath == "" || oldPath == newPath {
+		return nil
+	}
+	if !s.HasLocal(oldPath) {
+		return nil
+	}
+	data, err := os.ReadFile(s.LocalFile(oldPath))
+	if err != nil || len(data) == 0 {
+		return err
+	}
+	if err := s.SaveLocal(newPath, data); err != nil {
+		return err
+	}
+	_ = os.Remove(s.LocalFile(oldPath))
+	return nil
+}
+
 func dirBytes(dir string) int64 {
 	var total int64
 	_ = filepath.WalkDir(dir, func(_ string, entry os.DirEntry, err error) error {

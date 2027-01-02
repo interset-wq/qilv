@@ -36,7 +36,7 @@ class LocalTrack {
 
   bool get isRemote => remoteSource.isNotEmpty && remotePayload != null;
 
-  LocalTrack withPath(String newPath) => LocalTrack(
+  LocalTrack withPath(String newPath, {String? cover}) => LocalTrack(
     path: newPath,
     title: title,
     artist: artist,
@@ -45,7 +45,7 @@ class LocalTrack {
     size: size,
     duration: duration,
     favorite: favorite,
-    cover: cover,
+    cover: cover ?? this.cover,
     remoteSource: remoteSource,
     remoteId: remoteId,
     remoteQuality: remoteQuality,

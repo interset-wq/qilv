@@ -8,6 +8,7 @@ import '../../core/player_controller.dart';
 import '../shared/cover_art.dart';
 import '../shared/playlist_batch_page.dart';
 import 'playlist_actions.dart';
+import 'track_organize_actions.dart';
 import 'track_tag_actions.dart';
 import '../../core/user_error.dart';
 
@@ -86,6 +87,7 @@ List<PlaylistBatchAction<LocalTrack>> _actionsFor(
       ? int.tryParse(playlist.sourceRef.collectionId)
       : null;
   final hasWritableTracks = tracks.any(supportsLocalTagWriting);
+  final hasOrganizableTracks = tracks.any(supportsLocalFileOrganize);
   return [
     if (caps.canEnqueue)
       PlaylistBatchAction(
@@ -154,6 +156,15 @@ List<PlaylistBatchAction<LocalTrack>> _actionsFor(
         label: '写入标签',
         onRun: (actionContext, selected) async {
           await writeTrackTagsToFiles(actionContext, selected);
+          return false;
+        },
+      ),
+    if (localCollection && hasOrganizableTracks)
+      PlaylistBatchAction(
+        icon: Icons.drive_file_rename_outline_rounded,
+        label: '整理文件',
+        onRun: (actionContext, selected) async {
+          await organizeLocalTrackFiles(actionContext, selected);
           return false;
         },
       ),

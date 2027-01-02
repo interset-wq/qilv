@@ -1,0 +1,349 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/api_client.dart';
+import '../../core/library_controller.dart';
+import '../../core/models.dart';
+import '../../core/player_controller.dart';
+import '../../core/track_organize.dart';
+
+final _windowsAbsolutePath = RegExp(r'^[A-Za-z]:[\\/]');
+
+String _lastOrganizeTemplate = defaultOrganizeTemplate;
+
+/// Resets the in-dialog organize template between tests.
+void resetOrganizeTemplateForTest() {
+  _lastOrganizeTemplate = defaultOrganizeTemplate;
+}
+
+/// Reports whether a track is a local filesystem file that can be renamed or
+/// moved. Android SAF `content://` tracks are intentionally excluded.
+bool supportsLocalFileOrganize(LocalTrack track) {
+  if (track.isRemote) return false;
+  final path = track.path.trim();
+  if (path.isEmpty || path.toLowerCase().startsWith('content://')) {
+    return false;
+  }
+  return path.startsWith('/') || _windowsAbsolutePath.hasMatch(path);
+}
+
+List<LocalTrack> _organizableTracks(List<LocalTrack> tracks) {
+  final seen = <String>{};
+  final result = <LocalTrack>[];
+  for (final track in tracks) {
+    if (!supportsLocalFileOrganize(track)) continue;
+    if (!seen.add(track.path)) continue;
+    result.add(track);
+  }
+  return result;
+}
+
+String _trackExtension(LocalTrack track) {
+  final path = track.path.trim().toLowerCase();
+  final dot = path.lastIndexOf('.');
+  final slash = path.lastIndexOf('/');
+  final backslash = path.lastIndexOf('\\');
+  if (dot > slash && dot > backslash) return path.substring(dot + 1);
+  return track.format.trim().toLowerCase().replaceFirst('.', '');
+}
+
+String _trackStem(LocalTrack track) {
+  final name = track.filename;
+  final dot = name.lastIndexOf('.');
+  return dot > 0 ? name.substring(0, dot) : name;
+}
+
+/// Confirms and renames/moves selected local audio files using a template.
+Future<TrackOrganizeSummary?> organizeLocalTrackFiles(
+  BuildContext context,
+  List<LocalTrack> tracks,
+) async {
+  final organizable = _organizableTracks(tracks);
+  if (organizable.isEmpty) {
+    if (context.mounted) {
+      _toast(context, '所选曲目中没有可整理的本地文件');
+    }
+    return null;
+  }
+  final skippedLocally = tracks.length - organizable.length;
+  final template = await showDialog<String>(
+    context: context,
+    builder: (_) => _OrganizeDialog(
+      tracks: organizable,
+      skippedLocally: skippedLocally,
+      initialTemplate: _lastOrganizeTemplate,
+    ),
+  );
+  if (template == null || template.isEmpty || !context.mounted) return null;
+  _lastOrganizeTemplate = template;
+
+  final navigator = Navigator.of(context, rootNavigator: true);
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const AlertDialog(
+      content: Row(
+        children: [
+          SizedBox.square(
+            dimension: 22,
+            child: CircularProgressIndicator(strokeWidth: 2.2),
+          ),
+          SizedBox(width: 14),
+          Expanded(child: Text('正在整理文件…')),
+        ],
+      ),
+    ),
+  );
+  try {
+    final api = context.read<ApiClient>();
+    final library = context.read<LibraryController>();
+    final summary = await api.organizeLibraryTracks([
+      for (final track in organizable) track.path,
+    ], template: template);
+    if (summary.renamed > 0) {
+      try {
+        await library.refresh();
+      } catch (_) {
+        // Files are already moved; a later rescan refreshes the index if needed.
+      }
+      final renames = <String, String>{
+        for (final result in summary.results)
+          if (result.isRenamed && result.newPath.isNotEmpty)
+            result.path: result.newPath,
+      };
+      if (context.mounted) {
+        await _applyRenamesToPlayer(context, library, renames);
+      }
+    }
+    if (navigator.mounted) navigator.pop();
+    if (!context.mounted) return summary;
+    await _showSummary(context, summary, skippedLocally: skippedLocally);
+    return summary;
+  } catch (error) {
+    if (navigator.mounted) navigator.pop();
+    if (context.mounted) {
+      _toast(context, '整理文件失败：${friendlyError(error)}');
+    }
+    return null;
+  }
+}
+
+class _OrganizeDialog extends StatefulWidget {
+  const _OrganizeDialog({
+    required this.tracks,
+    required this.skippedLocally,
+    required this.initialTemplate,
+  });
+
+  final List<LocalTrack> tracks;
+  final int skippedLocally;
+  final String initialTemplate;
+
+  @override
+  State<_OrganizeDialog> createState() => _OrganizeDialogState();
+}
+
+class _OrganizeDialogState extends State<_OrganizeDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialTemplate);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sample = widget.tracks.first;
+    final preview = renderOrganizePathPreview(
+      template: _controller.text,
+      title: sample.title.trim().isEmpty ? _trackStem(sample) : sample.title,
+      artist: sample.artist,
+      album: sample.album,
+      id: _trackStem(sample),
+      extension: _trackExtension(sample),
+    );
+    final usesFolders =
+        _controller.text.contains('/') || _controller.text.contains('\\');
+    return AlertDialog(
+      title: const Text('整理与重命名文件'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '将按模板重命名 ${widget.tracks.length} 个本地音频文件，并同步更新曲库、歌单、'
+                '播放历史与缓存封面。不会覆盖已有文件。',
+              ),
+              if (widget.skippedLocally > 0) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '另有 ${widget.skippedLocally} 首因不是本地文件路径将被跳过。',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _controller,
+                decoration: const InputDecoration(
+                  labelText: '路径模板',
+                  helperText: '可用变量：{artist} {title} {album} {id}；用 / 分隔文件夹',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final preset in organizeTemplatePresets)
+                    ActionChip(
+                      label: Text(preset),
+                      onPressed: () {
+                        _controller.text = preset;
+                        _controller.selection = TextSelection.collapsed(
+                          offset: preset.length,
+                        );
+                        setState(() {});
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '示例：$preview',
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                usesFolders
+                    ? '模板包含 /：会整理到所属曲库根目录下的子文件夹；'
+                          '未匹配曲库根目录时使用原文件所在目录。'
+                    : '模板不含 /：仅在原文件所在目录内重命名。',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: const Text('开始整理'),
+        ),
+      ],
+    );
+  }
+}
+
+Future<void> _applyRenamesToPlayer(
+  BuildContext context,
+  LibraryController library,
+  Map<String, String> renames,
+) async {
+  if (renames.isEmpty) return;
+  try {
+    final fresh = <String, LocalTrack>{
+      for (final track in [
+        ...library.tracks,
+        ...library.favorites,
+        ...library.historyTracks,
+      ])
+        if (!track.isRemote && track.path.isNotEmpty) track.path: track,
+    };
+    await context.read<PlayerController>().applyTrackPathRenames(
+      renames,
+      refreshedTracks: fresh.values,
+    );
+  } catch (_) {
+    // Playback may not be initialized in preview-only surfaces.
+  }
+}
+
+Future<void> organizeSingleLocalTrack(BuildContext context, LocalTrack track) {
+  if (!supportsLocalFileOrganize(track)) {
+    _toast(context, '该曲目不是可整理的本地文件');
+    return Future.value(null);
+  }
+  return organizeLocalTrackFiles(context, [track]);
+}
+
+Future<void> _showSummary(
+  BuildContext context,
+  TrackOrganizeSummary summary, {
+  required int skippedLocally,
+}) async {
+  final skipped = summary.skipped + skippedLocally;
+  final failures = [
+    for (final result in summary.results)
+      if (result.isFailed) result,
+  ];
+  if (failures.isEmpty) {
+    final parts = <String>[];
+    if (summary.renamed > 0) parts.add('已重命名 ${summary.renamed} 首曲目');
+    if (summary.unchanged > 0) parts.add('${summary.unchanged} 首已符合模板');
+    if (skipped > 0) parts.add('跳过 $skipped 首');
+    _toast(context, parts.isEmpty ? '没有整理任何文件' : parts.join('，'));
+    return;
+  }
+  final lines = [
+    for (final result in failures.take(8))
+      '${_fileName(result.path)}：${onlineErrorText(result.code, result.message)}',
+  ];
+  final extra = failures.length > 8
+      ? '\n另有 ${failures.length - 8} 首失败曲目未列出。'
+      : '';
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(summary.renamed > 0 ? '部分曲目整理失败' : '整理文件失败'),
+      content: SizedBox(
+        width: 400,
+        child: SingleChildScrollView(
+          child: Text(
+            '已重命名 ${summary.renamed} 首，未变化 ${summary.unchanged} 首，'
+            '跳过 $skipped 首，失败 ${summary.failed} 首。'
+            '\n\n${lines.join('\n')}$extra',
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('知道了'),
+        ),
+      ],
+    ),
+  );
+}
+
+String _fileName(String path) {
+  final normalized = path.replaceAll('\\', '/');
+  final index = normalized.lastIndexOf('/');
+  return index >= 0 ? normalized.substring(index + 1) : normalized;
+}
+
+void _toast(BuildContext context, String message) {
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+}

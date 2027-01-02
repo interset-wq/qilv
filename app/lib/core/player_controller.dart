@@ -385,6 +385,45 @@ class PlayerController extends ChangeNotifier {
     await _saveSnapshot();
   }
 
+  /// Updates queue entries and cached playback paths after local files were
+  /// renamed or moved, without interrupting the currently open audio stream.
+  Future<void> applyTrackPathRenames(
+    Map<String, String> renames, {
+    Iterable<LocalTrack> refreshedTracks = const [],
+  }) async {
+    if (renames.isEmpty) return;
+    final fresh = <String, LocalTrack>{
+      for (final track in refreshedTracks)
+        if (!track.isRemote && track.path.isNotEmpty) track.path: track,
+    };
+    final list = List<LocalTrack>.from(queue);
+    var changed = false;
+    for (var i = 0; i < list.length; i++) {
+      final item = list[i];
+      if (item.isRemote) continue;
+      final nextPath = renames[item.path];
+      if (nextPath == null || nextPath == item.path) continue;
+      list[i] = fresh[nextPath] ?? item.withPath(nextPath, cover: '');
+      changed = true;
+    }
+    if (!changed) return;
+    queue = List.unmodifiable(list);
+    _queueMeta = _queueMeta?.copyWith(tracks: queue, trackCount: queue.length);
+    final currentTrack = current;
+    if (currentTrack != null && !currentTrack.isRemote) {
+      for (final entry in renames.entries) {
+        if (entry.value == currentTrack.path &&
+            _currentPlaybackPath == entry.key) {
+          _currentPlaybackPath = currentTrack.path;
+          break;
+        }
+      }
+      audioHandler?.setTrack(currentTrack);
+    }
+    _notify();
+    await _saveSnapshot();
+  }
+
   /// Re-resolves the current remote track at [quality] from the current
   /// position, restoring the previous quality if the provider rejects it.
   Future<String?> changeRemoteQuality(String quality) async {
