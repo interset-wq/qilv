@@ -54,6 +54,8 @@ String onlineErrorText(String? code, [String? fallback]) {
     'download_replace_failed' => '替换下载文件失败，请稍后重试。',
     'downloads_unavailable' => '下载服务暂不可用，请稍后重试。',
     'unsupported_format' => '仅支持 MP3、FLAC 与 M4A 格式。',
+    'unsupported_path' => '该曲目不是可写入标签的本地文件路径（Android 授权曲目暂不支持）。',
+    'too_many_paths' => '一次最多写入 500 首曲目的标签，请分批操作。',
     'tag_write_failed' => '写入歌曲标签失败，文件可能不受支持或无法修改。',
     'metadata_invalid' => '歌曲信息不完整，请检查标题。',
     'file_not_found' => '找不到目标文件，可能已被移动或删除。',

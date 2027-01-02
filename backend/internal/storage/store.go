@@ -141,6 +141,39 @@ ORDER BY artist COLLATE NOCASE, title COLLATE NOCASE`)
 	return scanTracks(rows)
 }
 
+// TrackByPath returns one indexed track by its exact path or content URI.
+func (s *Store) TrackByPath(ctx context.Context, path string) (Track, error) {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return Track{}, sql.ErrNoRows
+	}
+	var track Track
+	var favorite int
+	var updated string
+	err := s.db.QueryRowContext(ctx, `
+SELECT path, title, artist, album, format, size, duration, favorite, updated_at
+FROM tracks WHERE path = ?`, path).Scan(
+		&track.Path, &track.Title, &track.Artist, &track.Album, &track.Format,
+		&track.Size, &track.Duration, &favorite, &updated)
+	if err != nil {
+		return Track{}, err
+	}
+	track.Favorite = favorite != 0
+	track.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	return track, nil
+}
+
+// UpdateTrackFileSize updates the indexed file size after safe in-place tag
+// writing changed the audio file's byte length.
+func (s *Store) UpdateTrackFileSize(ctx context.Context, path string, size int64) error {
+	path = strings.TrimSpace(path)
+	if path == "" || size < 0 {
+		return errors.New("invalid track size")
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE tracks SET size = ? WHERE path = ?`, size, path)
+	return err
+}
+
 // UpdateTrackMetadata updates the library-side display metadata without
 // touching the original audio file. It is safe for content:// and local paths.
 func (s *Store) UpdateTrackMetadata(ctx context.Context, path, title, artist, album string) (Track, error) {
@@ -171,20 +204,7 @@ UPDATE tracks SET title = ?, artist = ?, album = ?, metadata_edited = 1, updated
 	if changed == 0 {
 		return Track{}, sql.ErrNoRows
 	}
-	var track Track
-	var favorite int
-	var updated string
-	err = s.db.QueryRowContext(ctx, `
-SELECT path, title, artist, album, format, size, duration, favorite, updated_at
-FROM tracks WHERE path = ?`, path).Scan(
-		&track.Path, &track.Title, &track.Artist, &track.Album, &track.Format,
-		&track.Size, &track.Duration, &favorite, &updated)
-	if err != nil {
-		return Track{}, err
-	}
-	track.Favorite = favorite != 0
-	track.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
-	return track, nil
+	return s.TrackByPath(ctx, path)
 }
 
 // ExportBackup snapshots roots, tracks, favorites, and playlists into a

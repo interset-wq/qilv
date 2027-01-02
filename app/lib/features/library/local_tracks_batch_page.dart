@@ -8,6 +8,7 @@ import '../../core/player_controller.dart';
 import '../shared/cover_art.dart';
 import '../shared/playlist_batch_page.dart';
 import 'playlist_actions.dart';
+import 'track_tag_actions.dart';
 import '../../core/user_error.dart';
 
 /// Opens the shared checkbox batch page for any local playlist-like view
@@ -68,12 +69,15 @@ class LocalTracksBatchPage extends StatelessWidget {
     return PlaylistBatchPage<LocalTrack>(
       items: tracks,
       describe: _describeTrack,
-      actions: _actionsFor(playlist),
+      actions: _actionsFor(playlist, tracks),
     );
   }
 }
 
-List<PlaylistBatchAction<LocalTrack>> _actionsFor(MusicPlaylist playlist) {
+List<PlaylistBatchAction<LocalTrack>> _actionsFor(
+  MusicPlaylist playlist,
+  List<LocalTrack> tracks,
+) {
   final caps = playlist.capabilities;
   final kind = playlist.kind;
   final localCollection = kind.isLocal;
@@ -81,6 +85,7 @@ List<PlaylistBatchAction<LocalTrack>> _actionsFor(MusicPlaylist playlist) {
   final playlistId = kind == PlaylistKind.local
       ? int.tryParse(playlist.sourceRef.collectionId)
       : null;
+  final hasWritableTracks = tracks.any(supportsLocalTagWriting);
   return [
     if (caps.canEnqueue)
       PlaylistBatchAction(
@@ -141,6 +146,15 @@ List<PlaylistBatchAction<LocalTrack>> _actionsFor(MusicPlaylist playlist) {
             }
             return false;
           }
+        },
+      ),
+    if (localCollection && hasWritableTracks)
+      PlaylistBatchAction(
+        icon: Icons.sell_outlined,
+        label: '写入标签',
+        onRun: (actionContext, selected) async {
+          await writeTrackTagsToFiles(actionContext, selected);
+          return false;
         },
       ),
     if (playlistId != null && caps.canEdit)

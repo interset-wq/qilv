@@ -11,6 +11,7 @@ import 'user_error.dart';
 export 'user_error.dart';
 import 'play_history.dart';
 import 'stats.dart';
+import 'tag_write.dart';
 
 part 'api_assistant.dart';
 
@@ -781,6 +782,22 @@ class ApiClient {
     },
     timeout: const Duration(seconds: 60),
   );
+
+  /// Writes library display metadata (and an optional stored local cover) into
+  /// existing local audio files in one batch.
+  Future<TagWriteSummary> embedLibraryTrackTags(
+    List<String> paths, {
+    required bool embedCover,
+  }) async {
+    final seconds = 30 + 15 * paths.length;
+    final data = await _request(
+      'POST',
+      '/api/v1/library/tracks/embed-tags',
+      body: {'paths': paths, 'embedCover': embedCover},
+      timeout: Duration(seconds: seconds > 600 ? 600 : seconds),
+    );
+    return TagWriteSummary.fromJson(data);
+  }
 
   Future<DownloadJob> pauseDownload(String id) async => DownloadJob.fromJson(
     await _request('POST', '/api/v1/downloads/$id/pause'),
