@@ -5,7 +5,12 @@ import android.app.Activity
 import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
@@ -150,6 +155,19 @@ class MainActivity : AudioServiceActivity() {
             }
             "cacheInfo" -> runInBackground(result) { cacheInfo() }
             "clearCache" -> runInBackground(result) { clearCache() }
+            "transcodeToM4a" -> {
+                val inputPath = call.argument<String>("inputPath")
+                val outputPath = call.argument<String>("outputPath")
+                val bitrateKbps = call.argument<Int>("bitrateKbps") ?: 192
+                if (inputPath.isNullOrBlank() || outputPath.isNullOrBlank()) {
+                    result.error("invalid_path", "Input and output paths are required", null)
+                } else {
+                    runInBackground(result) {
+                        transcodeToM4a(inputPath, outputPath, bitrateKbps * 1000)
+                        true
+                    }
+                }
+            }
             "materializeTrack" -> {
                 val uri = call.argument<String>("uri")
                 if (uri.isNullOrBlank()) {
@@ -540,6 +558,203 @@ class MainActivity : AudioServiceActivity() {
             } catch (_: Exception) {
                 // Retriever may have failed before a native source was attached.
             }
+        }
+    }
+
+    private fun transcodeToM4a(inputPath: String, outputPath: String, bitrate: Int) {
+        val outputFile = File(outputPath)
+        if (outputFile.exists()) outputFile.delete()
+        outputFile.parentFile?.mkdirs()
+        val extractor = MediaExtractor()
+        var decoder: MediaCodec? = null
+        var encoder: MediaCodec? = null
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        try {
+            extractor.setDataSource(inputPath)
+            var inputTrack = -1
+            var sourceFormat: MediaFormat? = null
+            for (index in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(index)
+                val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+                if (mime.startsWith("audio/")) {
+                    inputTrack = index
+                    sourceFormat = format
+                    break
+                }
+            }
+            val format = sourceFormat ?: throw IOException("No audio track found")
+            if (inputTrack < 0) throw IOException("No audio track found")
+            extractor.selectTrack(inputTrack)
+            val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            val channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            val inputMime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+            val dec = MediaCodec.createDecoderByType(inputMime)
+            decoder = dec
+            dec.configure(format, null, null, 0)
+            dec.start()
+            val targetFormat = MediaFormat.createAudioFormat(
+                MediaFormat.MIMETYPE_AUDIO_AAC,
+                sampleRate,
+                channels,
+            ).apply {
+                setInteger(
+                    MediaFormat.KEY_AAC_PROFILE,
+                    MediaCodecInfo.CodecProfileLevel.AACObjectLC,
+                )
+                setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+                setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 64 * 1024)
+            }
+            val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+            encoder = enc
+            enc.configure(targetFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            enc.start()
+            val mux = MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = mux
+            var outputTrack = -1
+            val bufferInfo = MediaCodec.BufferInfo()
+            val timeout = 10_000L
+            var inputDone = false
+            var decoderDone = false
+            var encoderDone = false
+            val bytesPerSecond = (sampleRate * channels * 2).coerceAtLeast(1)
+            fun drainEncoder(endOfStream: Boolean) {
+                while (true) {
+                    val outIndex = enc.dequeueOutputBuffer(
+                        bufferInfo,
+                        if (endOfStream) timeout else 0,
+                    )
+                    if (outIndex == MediaCodec.INFO_TRY_AGAIN_LATER) return
+                    if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        if (muxerStarted) throw IOException("Encoder format changed twice")
+                        outputTrack = mux.addTrack(enc.outputFormat)
+                        mux.start()
+                        muxerStarted = true
+                        continue
+                    }
+                    if (outIndex < 0) continue
+                    val outBuffer = enc.getOutputBuffer(outIndex)
+                        ?: throw IOException("Encoder output buffer unavailable")
+                    if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
+                        bufferInfo.size = 0
+                    }
+                    if (bufferInfo.size > 0 && muxerStarted) {
+                        outBuffer.position(bufferInfo.offset)
+                        outBuffer.limit(bufferInfo.offset + bufferInfo.size)
+                        mux.writeSampleData(outputTrack, outBuffer, bufferInfo)
+                    }
+                    enc.releaseOutputBuffer(outIndex, false)
+                    if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                        encoderDone = true
+                        return
+                    }
+                }
+            }
+            while (!encoderDone) {
+                if (!inputDone) {
+                    val inIndex = dec.dequeueInputBuffer(timeout)
+                    if (inIndex >= 0) {
+                        val inBuffer = dec.getInputBuffer(inIndex)
+                            ?: throw IOException("Decoder input buffer unavailable")
+                        inBuffer.clear()
+                        val size = extractor.readSampleData(inBuffer, 0)
+                        if (size < 0) {
+                            dec.queueInputBuffer(
+                                inIndex,
+                                0,
+                                0,
+                                0,
+                                MediaCodec.BUFFER_FLAG_END_OF_STREAM,
+                            )
+                            inputDone = true
+                        } else {
+                            dec.queueInputBuffer(inIndex, 0, size, extractor.sampleTime, 0)
+                            extractor.advance()
+                        }
+                    }
+                }
+                if (!decoderDone) {
+                    val outIndex = dec.dequeueOutputBuffer(bufferInfo, timeout)
+                    if (outIndex >= 0) {
+                        val outBuffer = dec.getOutputBuffer(outIndex)
+                            ?: throw IOException("Decoder output buffer unavailable")
+                        val isEnd = bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                        if (bufferInfo.size > 0) {
+                            outBuffer.position(bufferInfo.offset)
+                            outBuffer.limit(bufferInfo.offset + bufferInfo.size)
+                            while (outBuffer.hasRemaining()) {
+                                val encInIndex = enc.dequeueInputBuffer(100_000L)
+                                if (encInIndex < 0) throw IOException("Encoder input timeout")
+                                val encIn = enc.getInputBuffer(encInIndex)
+                                    ?: throw IOException("Encoder input buffer unavailable")
+                                encIn.clear()
+                                val remaining = outBuffer.remaining()
+                                val chunk = minOf(remaining, encIn.remaining())
+                                val bytes = ByteArray(chunk)
+                                outBuffer.get(bytes)
+                                encIn.put(bytes)
+                                val pts = bufferInfo.presentationTimeUs +
+                                    ((bufferInfo.size - remaining) * 1_000_000L / bytesPerSecond)
+                                enc.queueInputBuffer(encInIndex, 0, chunk, pts, 0)
+                                drainEncoder(false)
+                            }
+                        }
+                        dec.releaseOutputBuffer(outIndex, false)
+                        if (isEnd) {
+                            decoderDone = true
+                            val encInIndex = enc.dequeueInputBuffer(timeout)
+                            if (encInIndex < 0) throw IOException("Encoder EOS timeout")
+                            enc.queueInputBuffer(
+                                encInIndex,
+                                0,
+                                0,
+                                0,
+                                MediaCodec.BUFFER_FLAG_END_OF_STREAM,
+                            )
+                            drainEncoder(true)
+                        }
+                    }
+                }
+                if (!encoderDone) drainEncoder(false)
+            }
+            if (!muxerStarted) throw IOException("Encoder produced no audio")
+        } catch (error: Exception) {
+            try {
+                outputFile.delete()
+            } catch (_: Exception) {
+            }
+            throw error
+        } finally {
+            try {
+                decoder?.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                decoder?.release()
+            } catch (_: Exception) {
+            }
+            try {
+                encoder?.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                encoder?.release()
+            } catch (_: Exception) {
+            }
+            if (muxerStarted) {
+                try {
+                    muxer?.stop()
+                } catch (_: Exception) {
+                }
+            }
+            try {
+                muxer?.release()
+            } catch (_: Exception) {
+            }
+            extractor.release()
+        }
+        if (!outputFile.isFile || outputFile.length() <= 0) {
+            throw IOException("Converted audio file is empty")
         }
     }
 

@@ -739,6 +739,8 @@ class DownloadJob {
     required this.error,
     required this.errorCode,
     required this.resumable,
+    this.targetFormat = '',
+    this.metadataEmbedded = false,
   });
 
   final String id;
@@ -759,6 +761,8 @@ class DownloadJob {
   final String error;
   final String errorCode;
   final bool resumable;
+  final String targetFormat;
+  final bool metadataEmbedded;
 
   bool get isActive => status == 'queued' || status == 'downloading';
   bool get isPaused => status == 'paused';
@@ -813,6 +817,8 @@ class DownloadJob {
     error: '${json['error'] ?? ''}',
     errorCode: '${json['errorCode'] ?? ''}',
     resumable: json['resumable'] == true,
+    targetFormat: '${json['targetFormat'] ?? ''}',
+    metadataEmbedded: json['metadataEmbedded'] == true,
   );
 
   LocalTrack toLocalTrack() => LocalTrack(

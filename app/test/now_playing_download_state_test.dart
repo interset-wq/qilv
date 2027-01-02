@@ -45,6 +45,9 @@ class _DownloadApi extends ApiClient {
     required RemoteTrack track,
     required String quality,
     String cookie = '',
+    String filenameTemplate = '',
+    String targetFormat = '',
+    bool embedCover = true,
   }) async {
     createCalls++;
     throw StateError('completed download must not be restarted');

@@ -39,42 +39,51 @@ var (
 // Job describes one online download. Provider cookies and stream URLs are
 // deliberately not persisted or returned in job listings.
 type Job struct {
-	ID          string    `json:"id"`
-	Source      string    `json:"source"`
-	SongID      string    `json:"songId"`
-	Name        string    `json:"name"`
-	Artist      string    `json:"artist"`
-	Album       string    `json:"album"`
-	Quality     string    `json:"quality"`
-	Format      string    `json:"format"`
-	Status      string    `json:"status"`
-	Bytes       int64     `json:"bytes"`
-	Total       int64     `json:"total"`
-	FilePath    string    `json:"filePath,omitempty"`
-	Checksum    string    `json:"checksum,omitempty"`
-	Duplicate   bool      `json:"duplicate,omitempty"`
-	DuplicateOf string    `json:"duplicateOf,omitempty"`
-	Error       string    `json:"error,omitempty"`
-	ErrorCode   string    `json:"errorCode,omitempty"`
-	Resumable   bool      `json:"resumable"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	ID               string    `json:"id"`
+	Source           string    `json:"source"`
+	SongID           string    `json:"songId"`
+	Name             string    `json:"name"`
+	Artist           string    `json:"artist"`
+	Album            string    `json:"album"`
+	Quality          string    `json:"quality"`
+	Format           string    `json:"format"`
+	Status           string    `json:"status"`
+	Bytes            int64     `json:"bytes"`
+	Total            int64     `json:"total"`
+	FilePath         string    `json:"filePath,omitempty"`
+	Checksum         string    `json:"checksum,omitempty"`
+	Duplicate        bool      `json:"duplicate,omitempty"`
+	DuplicateOf      string    `json:"duplicateOf,omitempty"`
+	Error            string    `json:"error,omitempty"`
+	ErrorCode        string    `json:"errorCode,omitempty"`
+	Resumable        bool      `json:"resumable"`
+	CreatedAt        time.Time `json:"createdAt"`
+	UpdatedAt        time.Time `json:"updatedAt"`
+	TargetFormat     string    `json:"targetFormat,omitempty"`
+	CoverURL         string    `json:"coverUrl,omitempty"`
+	EmbedCover       bool      `json:"embedCover"`
+	MetadataEmbedded bool      `json:"metadataEmbedded,omitempty"`
 
-	downloadURL string
-	finalPath   string
-	partPath    string
+	downloadURL      string
+	finalPath        string
+	partPath         string
+	filenameTemplate string
 }
 
 // Request is the validated input needed to enqueue a download.
 type Request struct {
-	Source  string
-	SongID  string
-	Name    string
-	Artist  string
-	Album   string
-	Quality string
-	Format  string
-	URL     string
+	Source           string
+	SongID           string
+	Name             string
+	Artist           string
+	Album            string
+	Quality          string
+	Format           string
+	URL              string
+	CoverURL         string
+	FilenameTemplate string
+	TargetFormat     string
+	EmbedCover       *bool
 }
 
 // Manager owns download state, files, and pause/resume controls.
@@ -161,6 +170,7 @@ func (m *Manager) load() error {
 		if job == nil {
 			continue
 		}
+		job.TargetFormat = normalizeTargetFormat(job.TargetFormat)
 		if job.Status == StatusQueued || job.Status == StatusDownloading || job.Status == StatusPaused {
 			job.Status = StatusFailed
 			job.Error = "Interrupted by app restart; start a new download."
@@ -268,11 +278,19 @@ func (m *Manager) Enqueue(req Request) (Job, error) {
 		return Job{}, err
 	}
 	now := time.Now().UTC()
+	embedCover := true
+	if req.EmbedCover != nil {
+		embedCover = *req.EmbedCover
+	}
 	job := &Job{
 		ID: id, Source: req.Source, SongID: req.SongID, Name: req.Name,
 		Artist: strings.TrimSpace(req.Artist), Album: strings.TrimSpace(req.Album),
 		Quality: req.Quality, Format: req.Format, Status: StatusQueued,
 		CreatedAt: now, UpdatedAt: now, downloadURL: req.URL,
+		CoverURL:         strings.TrimSpace(req.CoverURL),
+		filenameTemplate: req.FilenameTemplate,
+		TargetFormat:     normalizeTargetFormat(req.TargetFormat),
+		EmbedCover:       embedCover,
 	}
 	m.jobs[id] = job
 	m.persistLocked()
@@ -741,8 +759,38 @@ func (m *Manager) fail(id, partPath, message, code string) {
 	m.persistLocked()
 }
 
+func normalizeTargetFormat(value string) string {
+	format := strings.ToLower(strings.TrimSpace(value))
+	format = strings.TrimPrefix(format, ".")
+	switch format {
+	case "mp3", "flac", "m4a":
+		return format
+	}
+	return ""
+}
+
+func renderFilename(template string, job *Job) string {
+	template = strings.TrimSpace(template)
+	if template == "" {
+		template = "{artist} - {title}"
+	}
+	values := map[string]string{
+		"{title}":  job.Name,
+		"{artist}": job.Artist,
+		"{album}":  job.Album,
+		"{id}":     job.SongID,
+	}
+	result := template
+	for key, value := range values {
+		result = strings.ReplaceAll(result, key, value)
+	}
+	result = strings.Join(strings.Fields(result), " ")
+	result = strings.Trim(result, " -_.")
+	return sanitizeName(result)
+}
+
 func (m *Manager) uniqueFinalPathLocked(job *Job) string {
-	base := sanitizeName(job.Artist + " - " + job.Name)
+	base := renderFilename(job.filenameTemplate, job)
 	if strings.Trim(base, " -_") == "" {
 		base = sanitizeName(job.SongID)
 	}
@@ -765,6 +813,78 @@ func (m *Manager) uniqueFinalPathLocked(job *Job) string {
 		m.reserved[candidate] = true
 		return candidate
 	}
+}
+
+// ReplaceFile swaps a completed job's file with a converted copy inside the
+// download directory and updates its metadata.
+func (m *Manager) ReplaceFile(id, newPath string) (Job, error) {
+	newPath = filepath.Clean(strings.TrimSpace(newPath))
+	if !m.insideDir(newPath) {
+		return Job{}, errors.New("converted file must stay inside the download directory")
+	}
+	info, err := os.Stat(newPath)
+	if err != nil || !info.Mode().IsRegular() {
+		return Job{}, errors.New("converted file is missing")
+	}
+	m.mu.Lock()
+	job, ok := m.jobs[id]
+	if !ok {
+		m.mu.Unlock()
+		return Job{}, ErrNotFound
+	}
+	if job.Status != StatusCompleted {
+		m.mu.Unlock()
+		return Job{}, ErrNotActive
+	}
+	oldPath := job.FilePath
+	oldClean := ""
+	if oldPath != "" {
+		oldClean = filepath.Clean(oldPath)
+	}
+	job.FilePath = newPath
+	job.Format = sanitizeFormat(strings.TrimPrefix(filepath.Ext(newPath), "."))
+	job.Bytes = info.Size()
+	job.Total = info.Size()
+	job.Checksum = ""
+	job.MetadataEmbedded = true
+	job.TargetFormat = ""
+	job.UpdatedAt = time.Now().UTC()
+	m.reserved[newPath] = true
+	if oldClean != "" && oldClean != newPath {
+		delete(m.reserved, oldClean)
+	}
+	m.persistLocked()
+	copied := *job
+	m.mu.Unlock()
+	if oldClean != "" && oldClean != newPath && m.insideDir(oldClean) {
+		_ = os.Remove(oldClean)
+	}
+	return copied, nil
+}
+
+// UpdateCompletedStats refreshes size/checksum and the metadata flag for a
+// completed job after tags are embedded into its existing file.
+func (m *Manager) UpdateCompletedStats(id string, size int64, checksum string, embedded bool) (Job, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	job, ok := m.jobs[id]
+	if !ok {
+		return Job{}, ErrNotFound
+	}
+	if size > 0 {
+		job.Bytes = size
+		job.Total = size
+	}
+	if checksum != "" {
+		job.Checksum = checksum
+	}
+	if embedded {
+		job.MetadataEmbedded = true
+		job.TargetFormat = ""
+	}
+	job.UpdatedAt = time.Now().UTC()
+	m.persistLocked()
+	return *job, nil
 }
 
 func (m *Manager) persistLocked() {

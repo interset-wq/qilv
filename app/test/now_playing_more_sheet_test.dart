@@ -24,6 +24,9 @@ class _MoreApi extends ApiClient {
     required RemoteTrack track,
     required String quality,
     String cookie = '',
+    String filenameTemplate = '',
+    String targetFormat = '',
+    bool embedCover = true,
   }) async {
     downloadedSource = source;
     downloadedQuality = quality;

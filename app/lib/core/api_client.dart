@@ -719,6 +719,9 @@ class ApiClient {
     required RemoteTrack track,
     required String quality,
     String cookie = '',
+    String filenameTemplate = '',
+    String targetFormat = '',
+    bool embedCover = true,
   }) async {
     final data = await _request(
       'POST',
@@ -728,11 +731,56 @@ class ApiClient {
         'song': track.toJson(),
         'quality': quality,
         if (cookie.trim().isNotEmpty) 'cookie': cookie,
+        if (filenameTemplate.trim().isNotEmpty)
+          'filenameTemplate': filenameTemplate.trim(),
+        if (targetFormat.trim().isNotEmpty) 'targetFormat': targetFormat.trim(),
+        'embedCover': embedCover,
       },
       timeout: const Duration(seconds: 40),
     );
     return DownloadJob.fromJson(data);
   }
+
+  Future<DownloadJob> finalizeDownload(String id) async => DownloadJob.fromJson(
+    await _request('POST', '/api/v1/downloads/$id/finalize'),
+  );
+
+  Future<DownloadJob> replaceConvertedDownload(
+    String id, {
+    required String path,
+  }) async => DownloadJob.fromJson(
+    await _request(
+      'POST',
+      '/api/v1/downloads/$id/replace',
+      body: {'path': path},
+      timeout: const Duration(seconds: 60),
+    ),
+  );
+
+  Future<Map<String, dynamic>> embedFileMetadata({
+    required String path,
+    required String title,
+    required String artist,
+    required String album,
+    required bool embedCover,
+    String trackPath = '',
+    String coverUrl = '',
+    String coverSource = '',
+  }) => _request(
+    'POST',
+    '/api/v1/files/embed-metadata',
+    body: {
+      'path': path,
+      'title': title,
+      'artist': artist,
+      'album': album,
+      'embedCover': embedCover,
+      if (trackPath.trim().isNotEmpty) 'trackPath': trackPath.trim(),
+      if (coverUrl.trim().isNotEmpty) 'coverUrl': coverUrl.trim(),
+      if (coverSource.trim().isNotEmpty) 'coverSource': coverSource.trim(),
+    },
+    timeout: const Duration(seconds: 60),
+  );
 
   Future<DownloadJob> pauseDownload(String id) async => DownloadJob.fromJson(
     await _request('POST', '/api/v1/downloads/$id/pause'),

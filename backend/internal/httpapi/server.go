@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/interset-wq/qilv/backend/internal/covers"
 	"github.com/interset-wq/qilv/backend/internal/downloads"
 	"github.com/interset-wq/qilv/backend/internal/library"
+	"github.com/interset-wq/qilv/backend/internal/mediafile"
 	"github.com/interset-wq/qilv/backend/internal/playlist"
 	"github.com/interset-wq/qilv/backend/internal/sources"
 	"github.com/interset-wq/qilv/backend/internal/storage"
@@ -46,13 +48,14 @@ func NewServerWithServices(
 	sourceService *sources.Service,
 	assistantService *assistant.Service,
 ) *Server {
+	coverService := covers.New(store.DataDir())
 	downloadManager, downloadErr := downloads.NewManager(filepath.Join(store.DataDir(), "downloads"))
 	if downloadManager != nil && downloadErr == nil {
 		downloadManager.SetOnComplete(func(job downloads.Job) {
 			if job.FilePath == "" {
 				return
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			format := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(job.Format)), ".")
 			title := strings.TrimSpace(job.Name)
@@ -60,9 +63,35 @@ func NewServerWithServices(
 				base := filepath.Base(job.FilePath)
 				title = strings.TrimSuffix(base, filepath.Ext(base))
 			}
+			updated := job
+			needsConversion := job.TargetFormat != "" && job.TargetFormat != format
+			if !needsConversion && mediafile.SupportedFormat(format) {
+				var cover *mediafile.Cover
+				if job.EmbedCover && strings.TrimSpace(job.CoverURL) != "" {
+					if result, err := coverService.Fetch(ctx, job.CoverURL, job.Source); err == nil {
+						if compressed, err := mediafile.CompressCover(result.Data); err == nil {
+							cover = &compressed
+						}
+					}
+				}
+				if err := mediafile.Embed(job.FilePath, mediafile.Metadata{
+					Title: title, Artist: job.Artist, Album: job.Album,
+				}, cover); err == nil {
+					if info, statErr := os.Stat(job.FilePath); statErr == nil {
+						checksum, _ := fileSHA256(job.FilePath)
+						if next, updateErr := downloadManager.UpdateCompletedStats(
+							job.ID, info.Size(), checksum, true,
+						); updateErr == nil {
+							updated = next
+						}
+					}
+				}
+			} else if !needsConversion {
+				_, _ = downloadManager.UpdateCompletedStats(job.ID, 0, "", true)
+			}
 			_ = store.UpsertTrack(ctx, storage.Track{
-				Path: job.FilePath, Title: title, Artist: job.Artist,
-				Album: job.Album, Format: format, Size: job.Total,
+				Path: updated.FilePath, Title: title, Artist: updated.Artist,
+				Album: updated.Album, Format: format, Size: updated.Total,
 			})
 		})
 	}
@@ -72,7 +101,7 @@ func NewServerWithServices(
 	return &Server{
 		store: store, scanner: scanner, sources: sourceService,
 		assistant: assistantService, downloads: downloadManager,
-		downloadsErr: downloadErr, covers: covers.New(store.DataDir()),
+		downloadsErr: downloadErr, covers: coverService,
 		playlistCore: playlist.NewService(store),
 		token:        token,
 	}
@@ -139,6 +168,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/search/albums", s.searchAlbums)
 	mux.HandleFunc("POST /api/v1/search/playlists", s.searchPlaylists)
 	mux.HandleFunc("GET /api/v1/downloads", s.listDownloads)
+	mux.HandleFunc("POST /api/v1/downloads/{id}/finalize", s.finalizeDownload)
+	mux.HandleFunc("POST /api/v1/downloads/{id}/replace", s.replaceConvertedDownload)
+	mux.HandleFunc("POST /api/v1/files/embed-metadata", s.embedLocalFileMetadata)
 	mux.HandleFunc("POST /api/v1/downloads", s.createDownload)
 	mux.HandleFunc("GET /api/v1/downloads/{id}", s.getDownload)
 	mux.HandleFunc("GET /api/v1/downloads/{id}/file", s.downloadFile)

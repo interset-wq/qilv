@@ -3,10 +3,12 @@ module github.com/interset-wq/qilv/backend
 go 1.26.5
 
 require (
+	github.com/bogem/id3v2/v2 v2.1.4
 	github.com/dhowden/tag v0.0.0-20240417053706-3d75831295e8
 	github.com/guohuiyuan/music-lib v1.1.2
 	github.com/mattn/go-sqlite3 v1.14.55
-	golang.org/x/text v0.39.0
+	golang.org/x/image v0.49.0
+	golang.org/x/text v0.45.0
 	modernc.org/sqlite v1.38.2
 )
 

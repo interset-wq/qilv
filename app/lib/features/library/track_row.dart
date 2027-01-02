@@ -8,6 +8,7 @@ import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
 import 'synced_lyrics.dart';
 import 'track_actions.dart';
+import 'track_conversion.dart';
 import 'track_metadata_actions.dart';
 import '../shared/cover_art.dart';
 import '../shared/playlist_index_label.dart';
@@ -198,6 +199,8 @@ class TrackRow extends StatelessWidget {
                                 _showLyrics(context, track);
                               } else if (value == 6) {
                                 onRemoveFromPlaylist?.call();
+                              } else if (value == 7) {
+                                await convertLocalTrackFile(context, track);
                               }
                             },
                             itemBuilder: (context) => [
@@ -221,6 +224,10 @@ class TrackRow extends StatelessWidget {
                                 const PopupMenuItem(
                                   value: 4,
                                   child: Text('查看歌词'),
+                                ),
+                                const PopupMenuItem(
+                                  value: 7,
+                                  child: Text('转换格式并写入标签'),
                                 ),
                               ],
                               if (onRemoveFromPlaylist != null)

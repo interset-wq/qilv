@@ -102,10 +102,13 @@ func (s *Server) setOnline(w http.ResponseWriter, r *http.Request) {
 }
 
 type onlineSongRequest struct {
-	Source  string     `json:"source"`
-	Song    model.Song `json:"song"`
-	Quality string     `json:"quality"`
-	Cookie  string     `json:"cookie"`
+	Source           string     `json:"source"`
+	Song             model.Song `json:"song"`
+	Quality          string     `json:"quality"`
+	Cookie           string     `json:"cookie"`
+	FilenameTemplate string     `json:"filenameTemplate"`
+	TargetFormat     string     `json:"targetFormat"`
+	EmbedCover       *bool      `json:"embedCover"`
 }
 
 func (s *Server) sourceQualities(w http.ResponseWriter, r *http.Request) {

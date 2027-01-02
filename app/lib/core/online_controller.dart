@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
+import 'audio_transcoder.dart';
+import 'download_preferences.dart';
 import 'models.dart';
 import 'playback_source.dart';
 
@@ -43,6 +46,8 @@ class OnlineController extends ChangeNotifier {
   final Map<String, List<QualityOption>> _qualitiesCache = {};
   final Map<String, Set<int>> _pendingPlaylistJobs = {};
   final Set<String> _disabledSourceIds = {};
+  final Set<String> _convertingJobs = {};
+  final Set<String> _conversionFailed = {};
   List<String> _sourcePriorityIds = [];
   bool _sourcePrefsLoaded = false;
   bool loading = false;
@@ -243,6 +248,7 @@ class OnlineController extends ChangeNotifier {
     try {
       downloads = await _api.downloads();
       error = null;
+      await _processDownloadConversions();
       await _syncPendingPlaylistJobs();
     } on ApiException catch (exception) {
       error = exception.friendlyMessage;
@@ -251,6 +257,92 @@ class OnlineController extends ChangeNotifier {
       _syncPolling();
       notifyListeners();
     }
+  }
+
+  Future<void> _processDownloadConversions() async {
+    final existingIds = downloads.map((job) => job.id).toSet();
+    _conversionFailed.removeWhere((id) => !existingIds.contains(id));
+    for (final job in List<DownloadJob>.of(downloads)) {
+      if (!job.isCompleted || job.filePath.isEmpty) continue;
+      // Use the format requested when the job was created so a later global
+      // preference change does not rewrite older downloads.
+      final jobTarget = job.targetFormat.trim().toLowerCase();
+      if (jobTarget.isEmpty) continue;
+      final currentFormat = job.format.trim().toLowerCase().replaceFirst(
+        '.',
+        '',
+      );
+      if (currentFormat == jobTarget) continue;
+      if (_convertingJobs.contains(job.id) ||
+          _conversionFailed.contains(job.id)) {
+        continue;
+      }
+      if (!AudioTranscoder.platformFormats.contains(jobTarget)) {
+        // The current platform cannot encode this target; keep the original
+        // file but still embed its metadata through the finalize endpoint.
+        _convertingJobs.add(job.id);
+        try {
+          final updated = await _api.finalizeDownload(job.id);
+          downloads = [
+            for (final item in downloads)
+              if (item.id == job.id) updated else item,
+          ];
+          onLibraryChanged?.call();
+        } catch (_) {
+          _conversionFailed.add(job.id);
+        } finally {
+          _convertingJobs.remove(job.id);
+        }
+        continue;
+      }
+      _convertingJobs.add(job.id);
+      String? convertedPath;
+      try {
+        final input = File(job.filePath);
+        if (!await input.exists()) throw StateError('下载文件不存在');
+        convertedPath = _convertedPath(job.filePath, jobTarget);
+        await const AudioTranscoder().convert(
+          inputPath: job.filePath,
+          outputPath: convertedPath,
+          format: jobTarget,
+        );
+        final updated = await _api.replaceConvertedDownload(
+          job.id,
+          path: convertedPath,
+        );
+        convertedPath = null;
+        downloads = [
+          for (final item in downloads)
+            if (item.id == job.id) updated else item,
+        ];
+        onLibraryChanged?.call();
+      } catch (_) {
+        _conversionFailed.add(job.id);
+        if (convertedPath != null) {
+          try {
+            final temp = File(convertedPath);
+            if (await temp.exists()) await temp.delete();
+          } catch (_) {
+            // Best-effort cleanup.
+          }
+        }
+      } finally {
+        _convertingJobs.remove(job.id);
+      }
+    }
+  }
+
+  String _convertedPath(String sourcePath, String targetFormat) {
+    final separator = Platform.pathSeparator;
+    final slash = sourcePath.lastIndexOf(separator);
+    final dot = sourcePath.lastIndexOf('.');
+    var base = dot > slash ? sourcePath.substring(0, dot) : sourcePath;
+    var candidate = '$base.$targetFormat';
+    var suffix = 1;
+    while (File(candidate).existsSync()) {
+      candidate = '$base (${suffix++}).$targetFormat';
+    }
+    return candidate;
   }
 
   Future<void> _syncPendingPlaylistJobs() async {
@@ -503,11 +595,15 @@ class OnlineController extends ChangeNotifier {
   }
 
   Future<DownloadJob> startDownload(RemoteTrack track, String quality) async {
+    final prefs = DownloadPreferences.instance;
     final job = await _api.createDownload(
       source: track.source,
       track: track,
       quality: quality,
       cookie: cookieFor(track.source),
+      filenameTemplate: prefs.filenameTemplate,
+      targetFormat: prefs.convertFormat,
+      embedCover: prefs.embedCoverInMetadata,
     );
     await refreshDownloads();
     return job;
@@ -534,11 +630,15 @@ class OnlineController extends ChangeNotifier {
         continue;
       }
       try {
+        final prefs = DownloadPreferences.instance;
         final job = await _api.createDownload(
           source: track.source,
           track: track,
           quality: quality,
           cookie: cookieFor(track.source),
+          filenameTemplate: prefs.filenameTemplate,
+          targetFormat: prefs.convertFormat,
+          embedCover: prefs.embedCoverInMetadata,
         );
         if (job.isCompleted && job.filePath.isNotEmpty) {
           await _api.addToPlaylist(playlist.id, [job.filePath]);
@@ -582,11 +682,15 @@ class OnlineController extends ChangeNotifier {
         continue;
       }
       try {
+        final prefs = DownloadPreferences.instance;
         await _api.createDownload(
           source: track.source,
           track: track,
           quality: quality,
           cookie: cookieFor(track.source),
+          filenameTemplate: prefs.filenameTemplate,
+          targetFormat: prefs.convertFormat,
+          embedCover: prefs.embedCoverInMetadata,
         );
         queued++;
       } catch (_) {

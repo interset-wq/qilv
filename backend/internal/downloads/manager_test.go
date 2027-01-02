@@ -281,3 +281,27 @@ func TestInterruptedJobsRecoverOnRestart(t *testing.T) {
 		t.Fatalf("stale partial file was not cleaned: %v", err)
 	}
 }
+
+func TestRenderFilenameTemplate(t *testing.T) {
+	job := &Job{
+		SongID: "song-9", Name: "夜曲", Artist: "周杰伦",
+		Album: "十一月的萧邦",
+	}
+	cases := map[string]string{
+		"":                             "周杰伦 - 夜曲",
+		"{title} - {artist}":           "夜曲 - 周杰伦",
+		"{artist}_{album}_{title}":     "周杰伦_十一月的萧邦_夜曲",
+		"{artist} - {title} {missing}": "周杰伦 - 夜曲 {missing}",
+		"{artist}/{title}":             "周杰伦_夜曲",
+		"{id}":                         "song-9",
+	}
+	for template, want := range cases {
+		if got := renderFilename(template, job); got != want {
+			t.Fatalf("renderFilename(%q) = %q, want %q", template, got, want)
+		}
+	}
+	emptyArtist := &Job{SongID: "x", Name: "Song"}
+	if got := renderFilename("{artist} - {title}", emptyArtist); got != "Song" {
+		t.Fatalf("empty artist filename = %q, want Song", got)
+	}
+}

@@ -123,8 +123,6 @@ void main() {
     expect(find.text('扫描所有库目录'), findsOneWidget);
     expect(find.text('重新扫描曲库'), findsOneWidget);
     expect(find.text('管理音源与账号'), findsOneWidget);
-    expect(find.text('工具箱与备份'), findsOneWidget);
-    expect(find.text('栖律 QILV'), findsOneWidget);
 
     await tester.tap(find.text('深色'));
     await tester.pump();
@@ -146,6 +144,19 @@ void main() {
     expect(settings.scanAllLibraryRoots, isTrue);
     await settings.setScanAllLibraryRoots(false);
     await tester.pump();
+
+    await tester.scrollUntilVisible(
+      find.text('工具箱与备份'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('工具箱与备份'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('栖律 QILV'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('栖律 QILV'), findsOneWidget);
 
     var openedToolbox = 0;
     await tester.pumpWidget(

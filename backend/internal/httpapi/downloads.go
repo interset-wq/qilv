@@ -56,7 +56,10 @@ func (s *Server) createDownload(w http.ResponseWriter, r *http.Request) {
 		Source: stream.Source, SongID: stream.SongID,
 		Name: request.Song.Name, Artist: request.Song.Artist, Album: request.Song.Album,
 		Quality: stream.Quality, Format: firstNonEmpty(stream.Format, request.Song.Ext),
-		URL: stream.URL,
+		URL: stream.URL, CoverURL: request.Song.Cover,
+		FilenameTemplate: request.FilenameTemplate,
+		TargetFormat:     request.TargetFormat,
+		EmbedCover:       request.EmbedCover,
 	})
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "download_failed", err.Error())

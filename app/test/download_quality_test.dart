@@ -20,6 +20,9 @@ class _QualityDownloadApi extends ApiClient {
   _QualityDownloadApi() : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
 
   final List<String> createdQualities = [];
+  final List<String> createdTemplates = [];
+  final List<String> createdFormats = [];
+  final List<bool> createdEmbedCover = [];
 
   @override
   Future<List<QualityOption>> sourceQualities(
@@ -51,8 +54,14 @@ class _QualityDownloadApi extends ApiClient {
     required RemoteTrack track,
     required String quality,
     String cookie = '',
+    String filenameTemplate = '',
+    String targetFormat = '',
+    bool embedCover = true,
   }) async {
     createdQualities.add(quality);
+    createdTemplates.add(filenameTemplate);
+    createdFormats.add(targetFormat);
+    createdEmbedCover.add(embedCover);
     return DownloadJob.fromJson({
       'id': 'job-${createdQualities.length}',
       'source': source,
@@ -223,11 +232,19 @@ void main() {
         ),
       ),
     );
+    await DownloadPreferences.instance.setFilenameTemplate(
+      '{title} - {artist}',
+    );
+    await DownloadPreferences.instance.setConvertFormat('mp3');
+    await DownloadPreferences.instance.setEmbedCoverInMetadata(false);
     await tester.tap(find.text('下载'));
     await tester.pumpAndSettle();
 
     expect(find.text('选择下载音质'), findsNothing);
     expect(api.createdQualities, ['high']);
+    expect(api.createdTemplates, ['{title} - {artist}']);
+    expect(api.createdFormats, ['mp3']);
+    expect(api.createdEmbedCover, [false]);
   });
 
   testWidgets('batch download asks for quality before queueing tracks', (
@@ -308,6 +325,37 @@ void main() {
     },
   );
 
+  test('download filename, format and cover preferences persist', () async {
+    SharedPreferences.setMockInitialValues({
+      downloadFilenameTemplateKey: '{title} - {artist}',
+      downloadConvertFormatKey: 'mp3',
+      downloadEmbedCoverKey: false,
+    });
+    DownloadPreferences.instance.resetForTest();
+    addTearDown(DownloadPreferences.instance.resetForTest);
+
+    await DownloadPreferences.instance.load();
+    expect(DownloadPreferences.instance.filenameTemplate, '{title} - {artist}');
+    expect(DownloadPreferences.instance.convertFormat, 'mp3');
+    expect(DownloadPreferences.instance.embedCoverInMetadata, isFalse);
+
+    await DownloadPreferences.instance.setFilenameTemplate('{title}');
+    await DownloadPreferences.instance.setConvertFormat('flac');
+    await DownloadPreferences.instance.setEmbedCoverInMetadata(true);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(downloadFilenameTemplateKey), '{title}');
+    expect(prefs.getString(downloadConvertFormatKey), 'flac');
+    expect(prefs.getBool(downloadEmbedCoverKey), isTrue);
+    expect(
+      renderDownloadFilenameTemplate(
+        '{artist} - {title}',
+        title: '夜曲',
+        artist: '周杰伦',
+      ),
+      '周杰伦 - 夜曲',
+    );
+  });
+
   testWidgets(
     'settings page exposes and updates the default download quality',
     (tester) async {
@@ -360,6 +408,43 @@ void main() {
       expect(DownloadPreferences.instance.quality, 'lossless');
       expect(find.text('每次询问'), findsNothing);
       expect(find.text('无损'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('保存文件名'),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('保存文件名'), findsOneWidget);
+      expect(find.text('下载格式转换'), findsOneWidget);
+      expect(find.text('写入封面元信息'), findsOneWidget);
+      await tester.tap(find.text('保存文件名'));
+      await tester.pumpAndSettle();
+      expect(find.text('文件名模板'), findsOneWidget);
+      await tester.tap(find.text('{title} - {artist}'));
+      await tester.pump();
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(
+        DownloadPreferences.instance.filenameTemplate,
+        '{title} - {artist}',
+      );
+
+      await tester.tap(find.text('下载格式转换'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('MP3'));
+      await tester.pumpAndSettle();
+      expect(DownloadPreferences.instance.convertFormat, 'mp3');
+
+      await tester.scrollUntilVisible(
+        find.text('写入封面元信息'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      final coverSwitch = find.widgetWithText(SwitchListTile, '写入封面元信息');
+      expect(coverSwitch, findsOneWidget);
+      await tester.tap(coverSwitch);
+      await tester.pump();
+      expect(DownloadPreferences.instance.embedCoverInMetadata, isFalse);
     },
   );
 }
