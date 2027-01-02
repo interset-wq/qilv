@@ -8,7 +8,6 @@ import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
 import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
-import '../../theme/qilv_art.dart';
 import '../discover/discover_widgets.dart';
 import '../online/online_common.dart';
 import '../shared/cover_art.dart';
@@ -18,6 +17,7 @@ import '../shared/playlist_locate.dart';
 import '../shared/state_views.dart';
 import '../shell/player_bar.dart';
 import 'album_search_page.dart';
+import 'related_artist_header.dart';
 import 'track_row.dart';
 
 class _RelatedKindExt {
@@ -343,7 +343,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     final total = _localTracks.length + remoteTracks.length;
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final isArtist = kind == PlaylistKind.artist;
-    final artSize = isArtist ? (wide ? 56.0 : 52.0) : (wide ? 154.0 : 128.0);
+    final artSize = wide ? 154.0 : 128.0;
     final showSourceFilter = _showSourceFilter;
     final generalError = _remoteErrors[''] ?? '';
     final hasSourceErrors = _remoteErrors.keys.any((key) => key.isNotEmpty);
@@ -366,8 +366,16 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: isArtist
+            ? theme.brightness == Brightness.dark
+                  ? Brightness.light
+                  : Brightness.dark
+            : Brightness.light,
+        statusBarBrightness: isArtist
+            ? theme.brightness == Brightness.dark
+                  ? Brightness.dark
+                  : Brightness.light
+            : Brightness.dark,
         systemNavigationBarColor: theme.colorScheme.surface,
         systemNavigationBarIconBrightness: theme.brightness == Brightness.dark
             ? Brightness.light
@@ -380,11 +388,14 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            PlaylistDetailBackdrop(
-              seed: seedKey,
-              coverUrl: coverUrl,
-              source: seed.remoteSource,
-            ),
+            if (isArtist)
+              ColoredBox(color: theme.colorScheme.surface)
+            else
+              PlaylistDetailBackdrop(
+                seed: seedKey,
+                coverUrl: coverUrl,
+                source: seed.remoteSource,
+              ),
             SafeArea(
               bottom: false,
               child: Center(
@@ -395,6 +406,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                       _TopBar(
                         label: barLabel,
                         onBack: () => Navigator.of(context).maybePop(),
+                        artistStyle: isArtist,
                       ),
                       Expanded(
                         child: Stack(
@@ -408,112 +420,22 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                                       const AlwaysScrollableScrollPhysics(),
                                   slivers: [
                                     SliverToBoxAdapter(
-                                      child: Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          20,
-                                          8,
-                                          20,
-                                          0,
-                                        ),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Row(
-                                              crossAxisAlignment: isArtist
-                                                  ? CrossAxisAlignment.center
-                                                  : CrossAxisAlignment.start,
-                                              children: [
-                                                if (isArtist)
-                                                  QilvArtistAvatar(
-                                                    name: widget.playlist.title,
-                                                    size: artSize,
-                                                  )
-                                                else
-                                                  Container(
-                                                    decoration: BoxDecoration(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            24,
-                                                          ),
-                                                      boxShadow: [
-                                                        BoxShadow(
-                                                          color: Colors.black
-                                                              .withValues(
-                                                                alpha: .34,
-                                                              ),
-                                                          blurRadius: 28,
-                                                          offset: const Offset(
-                                                            0,
-                                                            14,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    child: QilvCoverArt(
-                                                      seed: seedKey,
-                                                      size: artSize,
-                                                      radius: 24,
-                                                      coverUrl: coverUrl,
-                                                      source: seed.remoteSource,
-                                                    ),
-                                                  ),
-                                                const SizedBox(width: 16),
-                                                Expanded(
-                                                  child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    children: [
-                                                      Text(
-                                                        widget.playlist.title,
-                                                        maxLines: 3,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: TextStyle(
-                                                          color: Colors.white,
-                                                          fontSize: isArtist
-                                                              ? 26
-                                                              : 23,
-                                                          fontWeight:
-                                                              FontWeight.w800,
-                                                          height: 1.18,
-                                                          letterSpacing: -.5,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            if (widget.playlist.description
-                                                .trim()
-                                                .isNotEmpty) ...[
-                                              const SizedBox(height: 13),
-                                              Text(
-                                                widget.playlist.description,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color: Colors.white
-                                                      .withValues(alpha: .68),
-                                                  fontSize: 12.5,
-                                                  height: 1.55,
-                                                ),
-                                              ),
-                                            ],
-                                            const SizedBox(height: 18),
-                                            _HeaderActions(
+                                      child: isArtist
+                                          ? RelatedArtistHeader(
+                                              name: widget.playlist.title,
                                               enabled: !_loading && total > 0,
                                               onPlay: () =>
                                                   _play(shuffle: false),
                                               onShuffle: () =>
                                                   _play(shuffle: true),
+                                            )
+                                          : _collectionHeader(
+                                              artSize: artSize,
+                                              seedKey: seedKey,
+                                              coverUrl: coverUrl,
+                                              seed: seed,
+                                              total: total,
                                             ),
-                                            const SizedBox(height: 22),
-                                          ],
-                                        ),
-                                      ),
                                     ),
                                     if (showSongsCard)
                                       SliverToBoxAdapter(
@@ -616,8 +538,83 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
     );
   }
 
+  Widget _collectionHeader({
+    required double artSize,
+    required String seedKey,
+    required String coverUrl,
+    required LocalTrack seed,
+    required int total,
+  }) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .34),
+                    blurRadius: 28,
+                    offset: const Offset(0, 14),
+                  ),
+                ],
+              ),
+              child: QilvCoverArt(
+                seed: seedKey,
+                size: artSize,
+                radius: 24,
+                coverUrl: coverUrl,
+                source: seed.remoteSource,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                widget.playlist.title,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 23,
+                  fontWeight: FontWeight.w800,
+                  height: 1.18,
+                  letterSpacing: -.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (widget.playlist.description.trim().isNotEmpty) ...[
+          const SizedBox(height: 13),
+          Text(
+            widget.playlist.description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: .68),
+              fontSize: 12.5,
+              height: 1.55,
+            ),
+          ),
+        ],
+        const SizedBox(height: 18),
+        _HeaderActions(
+          enabled: !_loading && total > 0,
+          onPlay: () => _play(shuffle: false),
+          onShuffle: () => _play(shuffle: true),
+        ),
+        const SizedBox(height: 22),
+      ],
+    ),
+  );
+
   Widget _songsHeader(BuildContext context) {
-    if (_loading) {
+    final isArtist = widget.playlist.kind == PlaylistKind.artist;
+    if (_loading && !isArtist) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 32),
         child: QilvLoadingView(
@@ -635,11 +632,39 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
         _localError != null ||
         generalError.isNotEmpty ||
         hasSourceErrors ||
-        total == 0;
-    if (!showSourceFilter && !hasStatus) return const SizedBox.shrink();
+        (!_loading && total == 0);
+    if (!isArtist && !showSourceFilter && !hasStatus) {
+      return const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (isArtist)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 1, 2, 12),
+            child: Row(
+              children: [
+                Text(
+                  '歌曲',
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
+                const Spacer(),
+                if (!_loading && total > 0)
+                  Text(
+                    '$total 首',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        if (_loading && isArtist)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 22),
+            child: QilvLoadingView(label: '正在查找歌曲…'),
+          ),
         if (showSourceFilter)
           DiscoverSourceFilter(
             sources: _resultSources,
@@ -663,7 +688,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
             padding: EdgeInsets.only(bottom: 8),
             child: QilvErrorBanner(message: '部分在线音源暂时无法搜索，请稍后再试。'),
           ),
-        if (total == 0)
+        if (!_loading && total == 0)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 28),
             child: QilvEmptyState(
@@ -759,13 +784,22 @@ class _GroupLabel extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.label, required this.onBack});
+  const _TopBar({
+    required this.label,
+    required this.onBack,
+    this.artistStyle = false,
+  });
 
   final String label;
   final VoidCallback onBack;
+  final bool artistStyle;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final foregroundColor = artistStyle
+        ? theme.colorScheme.onSurface
+        : Colors.white.withValues(alpha: .94);
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
       child: Row(
@@ -774,13 +808,17 @@ class _TopBar extends StatelessWidget {
             icon: Icons.arrow_back_rounded,
             tooltip: '返回',
             onTap: onBack,
+            foregroundColor: foregroundColor,
+            backgroundColor: artistStyle
+                ? theme.colorScheme.onSurface.withValues(alpha: .045)
+                : Colors.black.withValues(alpha: .28),
           ),
           Expanded(
             child: Center(
               child: Text(
                 label,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: .94),
+                  color: foregroundColor,
                   fontSize: 15.5,
                   fontWeight: FontWeight.w700,
                   letterSpacing: .2,
@@ -800,29 +838,29 @@ class _GlassIconButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onTap,
+    this.foregroundColor = Colors.white,
+    this.backgroundColor,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
+  final Color foregroundColor;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.black.withValues(alpha: .28),
+        color: backgroundColor ?? Colors.black.withValues(alpha: .28),
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: SizedBox.square(
             dimension: 42,
-            child: Icon(
-              icon,
-              size: 22,
-              color: Colors.white.withValues(alpha: .94),
-            ),
+            child: Icon(icon, size: 22, color: foregroundColor),
           ),
         ),
       ),

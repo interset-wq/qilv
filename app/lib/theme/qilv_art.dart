@@ -194,12 +194,20 @@ class QilvCoverTile extends StatelessWidget {
   }
 }
 
-/// Circular artist avatar showing the first character of the artist name.
+/// Gradient artist avatar showing the first character of the artist name.
 class QilvArtistAvatar extends StatelessWidget {
-  const QilvArtistAvatar({super.key, required this.name, this.size = 52});
+  const QilvArtistAvatar({
+    super.key,
+    required this.name,
+    this.size = 52,
+    this.borderRadius,
+    this.shadowColor,
+  });
 
   final String name;
   final double size;
+  final BorderRadius? borderRadius;
+  final Color? shadowColor;
 
   String get _initial {
     final trimmed = name.trim();
@@ -216,7 +224,8 @@ class QilvArtistAvatar extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
+          shape: borderRadius == null ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: borderRadius,
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -228,7 +237,7 @@ class QilvArtistAvatar extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: .30),
+              color: shadowColor ?? Colors.black.withValues(alpha: .30),
               blurRadius: size * 0.20,
               offset: Offset(0, size * 0.10),
             ),

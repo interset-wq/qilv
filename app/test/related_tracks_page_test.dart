@@ -163,7 +163,9 @@ void main() {
       expect(find.text('全部'), findsOneWidget);
       final avatar = find.byType(QilvArtistAvatar);
       expect(avatar, findsOneWidget);
-      expect(tester.getSize(avatar), const Size(56, 56));
+      expect(tester.getSize(avatar), const Size(78, 78));
+      expect(find.text('歌曲'), findsOneWidget);
+      expect(find.text('歌手'), findsOneWidget);
       expect(
         find.descendant(of: avatar, matching: find.text('测')),
         findsOneWidget,
