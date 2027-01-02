@@ -55,7 +55,7 @@ func (a *neteaseAdapter) client(cookie string) *netease.Netease {
 }
 
 func (a *neteaseAdapter) Search(query, cookie string) ([]model.Song, error) {
-	return a.client(cookie).Search(query)
+	return a.search(query, cookie)
 }
 
 func (a *neteaseAdapter) Qualities(cookie string) ([]model.AudioQualityOption, error) {
