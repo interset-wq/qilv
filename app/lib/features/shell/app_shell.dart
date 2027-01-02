@@ -101,6 +101,17 @@ class _AppShellState extends State<AppShell> {
   ShellScreen _secondaryReturn = ShellScreen.discover;
   LibrarySection _librarySection = LibrarySection.songs;
   bool _nowPlaying = false;
+  final GlobalKey _bottomControlsKey = GlobalKey();
+  double _bottomControlsHeight = 0;
+
+  void _measureBottomControls() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final height = _bottomControlsKey.currentContext?.size?.height ?? 0;
+      if ((height - _bottomControlsHeight).abs() < 0.5) return;
+      setState(() => _bottomControlsHeight = height);
+    });
+  }
 
   void _openNowPlaying() {
     if (_nowPlaying) return;
@@ -203,6 +214,16 @@ class _AppShellState extends State<AppShell> {
     final nowPlaying = _nowPlaying;
     final darkChrome = lyricsDark || nowPlaying;
     final theme = Theme.of(context);
+    _measureBottomControls();
+    final media = MediaQuery.of(context);
+    final snackBarBottom = nowPlaying
+        ? 12.0
+        : math.max(0.0, _bottomControlsHeight - media.padding.bottom + 12);
+    final shellTheme = theme.copyWith(
+      snackBarTheme: theme.snackBarTheme.copyWith(
+        insetPadding: EdgeInsets.fromLTRB(15, 5, 15, snackBarBottom),
+      ),
+    );
     final library = context.watch<LibraryController>();
     final settings = context.watch<SettingsController>();
     final visiblePrimary = _visiblePrimaryItems(settings);
@@ -269,150 +290,158 @@ class _AppShellState extends State<AppShell> {
                     ? Brightness.light
                     : Brightness.dark,
               ),
-              child: Scaffold(
-                resizeToAvoidBottomInset: false,
-                body: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    IgnorePointer(
-                      ignoring: nowPlaying,
-                      child: ExcludeSemantics(
-                        excluding: nowPlaying,
-                        child: SafeArea(
-                          bottom: false,
-                          child: Row(
-                            children: [
-                              if (wide)
-                                _sidebar(context, library, visiblePrimary),
-                              Expanded(
-                                child: LayoutBuilder(
-                                  builder: (context, constraints) {
-                                    final keyboard = MediaQuery.viewInsetsOf(
-                                      context,
-                                    ).bottom;
-                                    return CustomMultiChildLayout(
-                                      delegate: _ShellBodyLayoutDelegate(
-                                        keyboardInset: keyboard,
-                                      ),
-                                      children: [
-                                        LayoutId(
-                                          id: _ShellBodySlot.page,
-                                          child: Column(
-                                            children: [
-                                              if (!(narrow &&
+              child: Theme(
+                data: shellTheme,
+                child: Scaffold(
+                  resizeToAvoidBottomInset: false,
+                  body: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      IgnorePointer(
+                        ignoring: nowPlaying,
+                        child: ExcludeSemantics(
+                          excluding: nowPlaying,
+                          child: SafeArea(
+                            bottom: false,
+                            child: Row(
+                              children: [
+                                if (wide)
+                                  _sidebar(context, library, visiblePrimary),
+                                Expanded(
+                                  child: LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      final keyboard = MediaQuery.viewInsetsOf(
+                                        context,
+                                      ).bottom;
+                                      return CustomMultiChildLayout(
+                                        delegate: _ShellBodyLayoutDelegate(
+                                          keyboardInset: keyboard,
+                                        ),
+                                        children: [
+                                          LayoutId(
+                                            id: _ShellBodySlot.page,
+                                            child: Column(
+                                              children: [
+                                                if (!(narrow &&
+                                                        _screen ==
+                                                            ShellScreen
+                                                                .assistant) &&
+                                                    _screen !=
+                                                        ShellScreen.settings)
+                                                  const QilvTopBar(),
+                                                Expanded(
+                                                  child: AnimatedSwitcher(
+                                                    duration: const Duration(
+                                                      milliseconds: 190,
+                                                    ),
+                                                    switchInCurve:
+                                                        Curves.easeOutCubic,
+                                                    switchOutCurve:
+                                                        Curves.easeInCubic,
+                                                    transitionBuilder:
+                                                        (child, animation) {
+                                                          final offset =
+                                                              Tween<Offset>(
+                                                                begin:
+                                                                    const Offset(
+                                                                      0.02,
+                                                                      0,
+                                                                    ),
+                                                                end:
+                                                                    Offset.zero,
+                                                              ).animate(
+                                                                animation,
+                                                              );
+                                                          return FadeTransition(
+                                                            opacity: animation,
+                                                            child:
+                                                                SlideTransition(
+                                                                  position:
+                                                                      offset,
+                                                                  child: child,
+                                                                ),
+                                                          );
+                                                        },
+                                                    child: KeyedSubtree(
+                                                      key: ValueKey(_screen),
+                                                      child: _pageFor(_screen),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          LayoutId(
+                                            id: _ShellBodySlot.controls,
+                                            child: KeyedSubtree(
+                                              key: _bottomControlsKey,
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  if (!(narrow &&
                                                       _screen ==
-                                                          ShellScreen
-                                                              .assistant) &&
-                                                  _screen !=
-                                                      ShellScreen.settings)
-                                                const QilvTopBar(),
-                                              Expanded(
-                                                child: AnimatedSwitcher(
-                                                  duration: const Duration(
-                                                    milliseconds: 190,
-                                                  ),
-                                                  switchInCurve:
-                                                      Curves.easeOutCubic,
-                                                  switchOutCurve:
-                                                      Curves.easeInCubic,
-                                                  transitionBuilder:
-                                                      (child, animation) {
-                                                        final offset =
-                                                            Tween<Offset>(
-                                                              begin:
-                                                                  const Offset(
-                                                                    0.02,
-                                                                    0,
-                                                                  ),
-                                                              end: Offset.zero,
-                                                            ).animate(
-                                                              animation,
-                                                            );
-                                                        return FadeTransition(
-                                                          opacity: animation,
-                                                          child:
-                                                              SlideTransition(
-                                                                position:
-                                                                    offset,
-                                                                child: child,
-                                                              ),
-                                                        );
-                                                      },
-                                                  child: KeyedSubtree(
-                                                    key: ValueKey(_screen),
-                                                    child: _pageFor(_screen),
-                                                  ),
-                                                ),
+                                                          ShellScreen.lyrics))
+                                                    const PlayerBar(),
+                                                  if (!wide &&
+                                                      _screen !=
+                                                          ShellScreen.lyrics)
+                                                    SafeArea(
+                                                      top: false,
+                                                      child: _bottomNav(
+                                                        context,
+                                                        visiblePrimary,
+                                                      ),
+                                                    ),
+                                                ],
                                               ),
-                                            ],
+                                            ),
                                           ),
-                                        ),
-                                        LayoutId(
-                                          id: _ShellBodySlot.controls,
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              if (!(narrow &&
-                                                  _screen ==
-                                                      ShellScreen.lyrics))
-                                                const PlayerBar(),
-                                              if (!wide &&
-                                                  _screen != ShellScreen.lyrics)
-                                                SafeArea(
-                                                  top: false,
-                                                  child: _bottomNav(
-                                                    context,
-                                                    visiblePrimary,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    );
-                                  },
+                                        ],
+                                      );
+                                    },
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        ignoring: !nowPlaying,
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 240),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder: (child, animation) {
-                            final slide = Tween<Offset>(
-                              begin: const Offset(0, .06),
-                              end: Offset.zero,
-                            ).animate(animation);
-                            return SlideTransition(
-                              position: slide,
-                              child: FadeTransition(
-                                opacity: animation,
-                                child: child,
-                              ),
-                            );
-                          },
-                          child: nowPlaying
-                              ? NowPlayingView(
-                                  key: const ValueKey('now-playing'),
-                                  onClose: _closeNowPlaying,
-                                  onOpenQueue: _openQueueFromNowPlaying,
-                                )
-                              : const SizedBox.shrink(
-                                  key: ValueKey('now-playing-closed'),
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          ignoring: !nowPlaying,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 240),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, animation) {
+                              final slide = Tween<Offset>(
+                                begin: const Offset(0, .06),
+                                end: Offset.zero,
+                              ).animate(animation);
+                              return SlideTransition(
+                                position: slide,
+                                child: FadeTransition(
+                                  opacity: animation,
+                                  child: child,
                                 ),
+                              );
+                            },
+                            child: nowPlaying
+                                ? NowPlayingView(
+                                    key: const ValueKey('now-playing'),
+                                    onClose: _closeNowPlaying,
+                                    onOpenQueue: _openQueueFromNowPlaying,
+                                  )
+                                : const SizedBox.shrink(
+                                    key: ValueKey('now-playing-closed'),
+                                  ),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
