@@ -131,6 +131,36 @@ class DownloadsPage extends StatelessWidget {
     await _run(context, () => online.removeDownload(job.id), '已删除下载');
   }
 
+  Future<void> _retry(
+    BuildContext context,
+    OnlineController online,
+    DownloadJob job,
+  ) async {
+    try {
+      final result = await online.retryDownload(job.id);
+      if (!context.mounted) return;
+      final sourceName =
+          online.sourceById(result.job.source)?.name ?? result.job.source;
+      final message = result.switchedSource
+          ? '已通过「$sourceName」重新加入下载队列'
+          : '已重新加入下载队列';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    } on ApiException catch (exception) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(onlineErrorText(exception.code, exception.message)),
+        ),
+      );
+    } catch (exception) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(friendlyError(exception))));
+    }
+  }
+
   Future<void> _handleAction(
     BuildContext context,
     OnlineController online,
@@ -298,6 +328,19 @@ class DownloadsPage extends StatelessWidget {
                       '已继续下载',
                     ),
                     icon: const Icon(Icons.play_arrow_rounded),
+                  )
+                else if (job.isFailed)
+                  IconButton(
+                    tooltip: '重试下载 ${job.name}',
+                    onPressed: online.isRetryingDownload(job.id)
+                        ? null
+                        : () => _retry(context, online, job),
+                    icon: online.isRetryingDownload(job.id)
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh_rounded),
                   )
                 else if (job.canPlay)
                   IconButton(

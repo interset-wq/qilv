@@ -49,6 +49,7 @@ class OnlineController extends ChangeNotifier {
   final Set<String> _disabledSourceIds = {};
   final Set<String> _convertingJobs = {};
   final Set<String> _conversionFailed = {};
+  final Set<String> _retryingDownloads = {};
   List<String> _sourcePriorityIds = [];
   bool _sourcePrefsLoaded = false;
   bool loading = false;
@@ -781,6 +782,115 @@ class OnlineController extends ChangeNotifier {
   Future<void> resumeDownload(String id) async {
     await _api.resumeDownload(id);
     await refreshDownloads();
+  }
+
+  bool isRetryingDownload(String id) => _retryingDownloads.contains(id);
+
+  /// Re-resolves a failed or restart-interrupted download by searching the
+  /// original source first and falling back to other enabled sources when a
+  /// confident title/artist match is available.
+  Future<({DownloadJob job, bool switchedSource})> retryDownload(
+    String id,
+  ) async {
+    DownloadJob? failed;
+    for (final job in downloads) {
+      if (job.id == id) {
+        failed = job;
+        break;
+      }
+    }
+    if (failed == null) {
+      throw const ApiException('下载记录不存在。', code: 'download_not_found');
+    }
+    if (!failed.isFailed) {
+      throw const ApiException('只有失败的下载可以重试。', code: 'download_not_retryable');
+    }
+    if (!online.enabled) {
+      throw const ApiException(
+        '请先开启在线播放与下载，并同意使用说明。',
+        code: 'online_not_enabled',
+      );
+    }
+    final title = failed.name.trim();
+    final artist = failed.artist.trim();
+    if (title.isEmpty) {
+      throw const ApiException(
+        '下载信息缺少曲目名称，无法重试。',
+        code: 'download_not_retryable',
+      );
+    }
+    if (!_retryingDownloads.add(id)) {
+      throw const ApiException('正在重试该下载，请稍候。', code: 'download_not_retryable');
+    }
+    notifyListeners();
+    try {
+      final query = [
+        title,
+        artist,
+      ].where((part) => part.trim().isNotEmpty).join(' ').trim();
+      final ordered = <MusicSource>[];
+      final seen = <String>{};
+      for (final source in activeSources) {
+        if (source.id == failed.source && seen.add(source.id)) {
+          ordered.add(source);
+        }
+      }
+      for (final source in activeSources) {
+        if (seen.add(source.id)) ordered.add(source);
+      }
+      for (final source in ordered) {
+        final capability = source.capabilities;
+        if (capability != null) {
+          if (!source.supportsSearchKind(SearchKind.song) ||
+              capability.download != true ||
+              capability.stream != true ||
+              capability.previewOnly == true) {
+            continue;
+          }
+        } else if (!source.search) {
+          continue;
+        }
+        try {
+          final results = await searchTracksOnSource(source.id, query);
+          final match = bestSourceMatch(
+            results,
+            title: title,
+            artist: artist,
+            duration: 0,
+            sourceId: source.id,
+          );
+          if (match == null) continue;
+          final qualities = <String>{
+            if (source.id == failed.source && failed.quality.trim().isNotEmpty)
+              failed.quality.trim(),
+            'auto',
+          };
+          for (final quality in qualities) {
+            try {
+              final job = await startDownload(match, quality);
+              try {
+                await _api.deleteDownload(failed.id);
+              } catch (_) {
+                // The new job is already queued; a stale failed row is harmless.
+              }
+              await refreshDownloads();
+              return (job: job, switchedSource: job.source != failed.source);
+            } catch (_) {
+              // Try another quality or the next enabled source.
+            }
+          }
+        } catch (_) {
+          // Keep trying the remaining sources.
+        }
+      }
+      throw const ApiException(
+        '未找到可用的音源来重试此下载。',
+        code: 'download_not_retryable',
+      );
+    } finally {
+      _retryingDownloads.remove(id);
+      notifyListeners();
+    }
   }
 
   Future<void> removeDownload(String id) async {
