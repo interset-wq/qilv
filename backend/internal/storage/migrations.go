@@ -8,7 +8,7 @@ import (
 
 // schemaVersion is stored in SQLite PRAGMA user_version. Every new schema
 // change must add the next sequential migration below.
-const schemaVersion = 5
+const schemaVersion = 6
 
 const schemaV1 = `
 CREATE TABLE IF NOT EXISTS library_roots (
@@ -79,6 +79,24 @@ const schemaV5 = `
 ALTER TABLE tracks ADD COLUMN metadata_edited INTEGER NOT NULL DEFAULT 0;
 `
 
+const schemaV6 = `
+CREATE TABLE IF NOT EXISTS organize_batches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  template TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  undone_at TEXT
+);
+CREATE TABLE IF NOT EXISTS organize_items (
+  batch_id INTEGER NOT NULL REFERENCES organize_batches(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  old_path TEXT NOT NULL,
+  new_path TEXT NOT NULL,
+  undone INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (batch_id, position)
+);
+CREATE INDEX IF NOT EXISTS idx_organize_items_pending ON organize_items(batch_id, undone);
+`
+
 func (s *Store) migrate(ctx context.Context) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -122,6 +140,12 @@ func (s *Store) migrate(ctx context.Context) error {
 			return err
 		}
 		version = 5
+	}
+	if version < 6 {
+		if err := applyMigration(ctx, tx, 6, schemaV6); err != nil {
+			return err
+		}
+		version = 6
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit database migration: %w", err)

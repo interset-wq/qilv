@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/interset-wq/qilv/backend/internal/library"
+	"github.com/interset-wq/qilv/backend/internal/storage"
 )
 
 const maxLibraryOrganizePaths = 500
@@ -71,12 +73,16 @@ func (s *Server) organizeLibraryTracks(w http.ResponseWriter, r *http.Request) {
 		rootPaths = append(rootPaths, root.Path)
 	}
 	results := make([]libraryOrganizeResult, 0, len(paths))
+	moves := make([]storage.OrganizeMove, 0, len(paths))
 	renamed, unchanged, skipped, failed := 0, 0, 0, 0
 	for _, path := range paths {
 		result := s.organizeLibraryTrack(r.Context(), rootPaths, path, template)
 		switch result.Status {
 		case "renamed":
 			renamed++
+			moves = append(moves, storage.OrganizeMove{
+				Position: renamed, OldPath: result.Path, NewPath: result.NewPath,
+			})
 		case "unchanged":
 			unchanged++
 		case "skipped":
@@ -86,11 +92,21 @@ func (s *Server) organizeLibraryTracks(w http.ResponseWriter, r *http.Request) {
 		}
 		results = append(results, result)
 	}
+	var batchID int64
+	if len(moves) > 0 {
+		created, err := s.store.CreateOrganizeBatch(r.Context(), template, moves)
+		if err != nil {
+			log.Printf("record organize batch: %v", err)
+		} else {
+			batchID = created
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"renamed":   renamed,
 		"unchanged": unchanged,
 		"skipped":   skipped,
 		"failed":    failed,
+		"batchId":   batchID,
 		"results":   results,
 	})
 }

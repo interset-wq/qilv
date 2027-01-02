@@ -59,6 +59,8 @@ String onlineErrorText(String? code, [String? fallback]) {
     'tag_write_failed' => '写入歌曲标签失败，文件可能不受支持或无法修改。',
     'invalid_template' => '重命名路径模板无效，请包含 {artist}、{title}、{album} 或 {id}。',
     'target_exists' => '目标文件已存在，未覆盖。',
+    'no_organize_history' => '没有可撤销的整理记录。',
+    'invalid_batch' => '整理记录编号无效。',
     'rename_failed' => '重命名或移动文件失败，请检查文件权限或磁盘状态。',
     'metadata_invalid' => '歌曲信息不完整，请检查标题。',
     'file_not_found' => '找不到目标文件，可能已被移动或删除。',

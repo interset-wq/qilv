@@ -17,8 +17,11 @@ class _OrganizeApi extends ApiClient {
   _OrganizeApi() : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
 
   final calls = <({List<String> paths, String template})>[];
+  final undoCalls = <int>[];
   List<LocalTrack> libraryTracks = const [];
   TrackOrganizeSummary Function(List<String> paths)? summaryBuilder;
+  TrackOrganizeUndoSummary Function()? undoBuilder;
+  void Function()? onUndo;
 
   @override
   Future<TrackOrganizeSummary> organizeLibraryTracks(
@@ -41,6 +44,22 @@ class _OrganizeApi extends ApiClient {
             status: 'renamed',
           ),
       ],
+    );
+  }
+
+  @override
+  Future<TrackOrganizeUndoSummary> undoOrganizeLibraryTracks({
+    int batchId = 0,
+  }) async {
+    undoCalls.add(batchId);
+    onUndo?.call();
+    final custom = undoBuilder;
+    if (custom != null) return custom();
+    return TrackOrganizeUndoSummary(
+      batchId: batchId,
+      restored: 1,
+      failed: 0,
+      results: const [],
     );
   }
 
@@ -305,6 +324,164 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, '知道了'));
     await tester.pumpAndSettle();
     expect(find.text('整理文件失败'), findsNothing);
+  });
+
+  testWidgets('successful organize can undo and updates live queue', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = _OrganizeApi();
+    final old = _track(
+      '/music/old.mp3',
+      title: 'Old Title',
+      artist: '歌手',
+      album: '专辑',
+    );
+    final newTrack = old.withPath('/music/歌手 - Old Title.mp3');
+    api.libraryTracks = [newTrack];
+    api.summaryBuilder = (paths) => TrackOrganizeSummary(
+      renamed: 1,
+      unchanged: 0,
+      skipped: 0,
+      failed: 0,
+      batchId: 42,
+      results: [
+        TrackOrganizeItemResult(
+          path: paths.single,
+          newPath: newTrack.path,
+          status: 'renamed',
+        ),
+      ],
+    );
+    api.onUndo = () => api.libraryTracks = [old];
+    api.undoBuilder = () => TrackOrganizeUndoSummary(
+      batchId: 42,
+      restored: 1,
+      failed: 0,
+      results: [
+        TrackOrganizeUndoItemResult(
+          path: newTrack.path,
+          restoredPath: old.path,
+          status: 'restored',
+        ),
+      ],
+    );
+    final player = _FakePlayerController();
+    await tester.pumpWidget(_batchApp(api, [old], player));
+    await tester.pump();
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '整理文件'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '开始整理'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('整理完成'), findsOneWidget);
+    expect(find.textContaining('已重命名 1 首曲目'), findsOneWidget);
+    expect(player.appliedRenames, {old.path: newTrack.path});
+
+    await tester.tap(find.widgetWithText(FilledButton, '撤销本次整理'));
+    await tester.pumpAndSettle();
+    expect(find.text('撤销本次整理？'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '撤销整理'));
+    await tester.pumpAndSettle();
+
+    expect(api.undoCalls, [42]);
+    expect(player.appliedRenames, {newTrack.path: old.path});
+    expect(player.refreshedTracks.single.path, old.path);
+    expect(find.text('已恢复 1 首曲目到原路径'), findsOneWidget);
+  });
+
+  testWidgets('undo reports mapped per-track restore failures', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = _OrganizeApi();
+    final old = _track('/music/old.mp3', title: 'Old Title');
+    final newTrack = old.withPath('/music/新目录/Old Title.mp3');
+    api.libraryTracks = [newTrack];
+    api.summaryBuilder = (_) => TrackOrganizeSummary(
+      renamed: 1,
+      unchanged: 0,
+      skipped: 0,
+      failed: 0,
+      batchId: 7,
+      results: [
+        TrackOrganizeItemResult(
+          path: old.path,
+          newPath: newTrack.path,
+          status: 'renamed',
+        ),
+      ],
+    );
+    api.undoBuilder = () => TrackOrganizeUndoSummary(
+      batchId: 7,
+      restored: 1,
+      failed: 1,
+      results: [
+        TrackOrganizeUndoItemResult(
+          path: '/music/b.mp3',
+          restoredPath: '/music/a.mp3',
+          status: 'restored',
+        ),
+        TrackOrganizeUndoItemResult(
+          path: newTrack.path,
+          restoredPath: old.path,
+          status: 'failed',
+          code: 'target_exists',
+          message: 'Original path is already occupied',
+        ),
+      ],
+    );
+    final player = _FakePlayerController();
+    await tester.pumpWidget(_batchApp(api, [old], player));
+    await tester.pump();
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '整理文件'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '开始整理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '撤销本次整理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '撤销整理'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('部分曲目未能恢复'), findsOneWidget);
+    expect(find.textContaining('old.mp3：目标文件已存在，未覆盖。'), findsOneWidget);
+    expect(
+      find.textContaining('Original path is already occupied'),
+      findsNothing,
+    );
+    await tester.tap(find.widgetWithText(TextButton, '知道了'));
+    await tester.pumpAndSettle();
+    expect(find.text('部分曲目未能恢复'), findsNothing);
+  });
+
+  test('organize summary parses batch id and undo response', () {
+    final summary = TrackOrganizeSummary.fromJson({
+      'renamed': 2,
+      'unchanged': 0,
+      'skipped': 0,
+      'failed': 0,
+      'batchId': 9,
+      'results': <Object>[],
+    });
+    expect(summary.batchId, 9);
+    expect(summary.canUndo, isTrue);
+    final undo = TrackOrganizeUndoSummary.fromJson({
+      'batchId': 9,
+      'restored': 1,
+      'failed': 1,
+      'results': [
+        {
+          'path': '/music/new.mp3',
+          'restoredPath': '/music/old.mp3',
+          'status': 'restored',
+        },
+      ],
+    });
+    expect(undo.restoredRenames, {'/music/new.mp3': '/music/old.mp3'});
   });
 
   testWidgets('batch page hides organize action without local files', (

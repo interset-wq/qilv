@@ -6,6 +6,7 @@ import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import '../library/track_organize_actions.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import 'backup_page.dart';
@@ -79,6 +80,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
       const _SectionLabel('整理与备份'),
       _card(theme, [
         _duplicatesTile(context),
+        _undoOrganizeTile(context),
         _playlistsTile(context, playlists),
         _backupTile(context),
       ]),
@@ -210,6 +212,15 @@ class _ToolboxPageState extends State<ToolboxPage> {
           onTap: () => _open(const DuplicatesPage()),
         );
       },
+    );
+  }
+
+  Widget _undoOrganizeTile(BuildContext context) {
+    return _ToolboxEntryTile(
+      icon: Icons.undo_rounded,
+      title: '撤销文件整理',
+      subtitle: '恢复最近一次整理前的文件路径',
+      onTap: () => undoLocalTrackOrganize(context),
     );
   }
 

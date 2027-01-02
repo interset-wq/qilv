@@ -117,7 +117,18 @@ Future<TrackOrganizeSummary?> organizeLocalTrackFiles(
     }
     if (navigator.mounted) navigator.pop();
     if (!context.mounted) return summary;
-    await _showSummary(context, summary, skippedLocally: skippedLocally);
+    final shouldUndo = await _showSummary(
+      context,
+      summary,
+      skippedLocally: skippedLocally,
+    );
+    if (shouldUndo && context.mounted) {
+      await undoLocalTrackOrganize(
+        context,
+        batchId: summary.batchId,
+        expectedCount: summary.renamed,
+      );
+    }
     return summary;
   } catch (error) {
     if (navigator.mounted) navigator.pop();
@@ -286,7 +297,7 @@ Future<void> organizeSingleLocalTrack(BuildContext context, LocalTrack track) {
   return organizeLocalTrackFiles(context, [track]);
 }
 
-Future<void> _showSummary(
+Future<bool> _showSummary(
   BuildContext context,
   TrackOrganizeSummary summary, {
   required int skippedLocally,
@@ -296,13 +307,13 @@ Future<void> _showSummary(
     for (final result in summary.results)
       if (result.isFailed) result,
   ];
-  if (failures.isEmpty) {
-    final parts = <String>[];
-    if (summary.renamed > 0) parts.add('已重命名 ${summary.renamed} 首曲目');
-    if (summary.unchanged > 0) parts.add('${summary.unchanged} 首已符合模板');
-    if (skipped > 0) parts.add('跳过 $skipped 首');
+  final parts = <String>[];
+  if (summary.renamed > 0) parts.add('已重命名 ${summary.renamed} 首曲目');
+  if (summary.unchanged > 0) parts.add('${summary.unchanged} 首已符合模板');
+  if (skipped > 0) parts.add('跳过 $skipped 首');
+  if (failures.isEmpty && !summary.canUndo) {
     _toast(context, parts.isEmpty ? '没有整理任何文件' : parts.join('，'));
-    return;
+    return false;
   }
   final lines = [
     for (final result in failures.take(8))
@@ -311,16 +322,152 @@ Future<void> _showSummary(
   final extra = failures.length > 8
       ? '\n另有 ${failures.length - 8} 首失败曲目未列出。'
       : '';
+  final summaryLine = [
+    ...parts,
+    if (summary.failed > 0) '失败 ${summary.failed} 首',
+  ].join('，');
+  final content = failures.isEmpty
+      ? '$summaryLine。\n\n可在下方撤销本次整理，将文件恢复到整理前的路径。'
+      : '$summaryLine。\n\n${lines.join('\n')}$extra';
+  final undo = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(
+        failures.isNotEmpty
+            ? (summary.renamed > 0 ? '部分曲目整理失败' : '整理文件失败')
+            : '整理完成',
+      ),
+      content: SizedBox(
+        width: 400,
+        child: SingleChildScrollView(child: Text(content)),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('知道了'),
+        ),
+        if (summary.canUndo)
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('撤销本次整理'),
+          ),
+      ],
+    ),
+  );
+  return undo == true;
+}
+
+/// Confirms and restores the latest organize batch (or a specific batch) back
+/// to the original paths, refreshing the library and live playback queue.
+Future<TrackOrganizeUndoSummary?> undoLocalTrackOrganize(
+  BuildContext context, {
+  int batchId = 0,
+  int expectedCount = 0,
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('撤销本次整理？'),
+      content: Text(
+        '${expectedCount > 0 ? '将把 $expectedCount 首' : '将把已整理的'}曲目恢复到整理前的路径，'
+        '并同步更新曲库、歌单、播放历史与缓存封面。不会覆盖已有文件；原位置被占用时会跳过。',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('撤销整理'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return null;
+
+  final navigator = Navigator.of(context, rootNavigator: true);
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const AlertDialog(
+      content: Row(
+        children: [
+          SizedBox.square(
+            dimension: 22,
+            child: CircularProgressIndicator(strokeWidth: 2.2),
+          ),
+          SizedBox(width: 14),
+          Expanded(child: Text('正在撤销整理…')),
+        ],
+      ),
+    ),
+  );
+  try {
+    final api = context.read<ApiClient>();
+    final library = context.read<LibraryController>();
+    final summary = await api.undoOrganizeLibraryTracks(batchId: batchId);
+    if (summary.restored > 0) {
+      try {
+        await library.refresh();
+      } catch (_) {
+        // Files are already restored; a later rescan refreshes the index.
+      }
+      if (context.mounted) {
+        await _applyRenamesToPlayer(context, library, summary.restoredRenames);
+      }
+    }
+    if (navigator.mounted) navigator.pop();
+    if (!context.mounted) return summary;
+    await _showUndoSummary(context, summary);
+    return summary;
+  } catch (error) {
+    if (navigator.mounted) navigator.pop();
+    if (context.mounted) {
+      final message = friendlyError(error);
+      _toast(
+        context,
+        error is ApiException && error.code == 'no_organize_history'
+            ? message
+            : '撤销整理失败：$message',
+      );
+    }
+    return null;
+  }
+}
+
+Future<void> _showUndoSummary(
+  BuildContext context,
+  TrackOrganizeUndoSummary summary,
+) async {
+  final failures = [
+    for (final result in summary.results)
+      if (result.isFailed) result,
+  ];
+  if (failures.isEmpty) {
+    _toast(
+      context,
+      summary.restored > 0 ? '已恢复 ${summary.restored} 首曲目到原路径' : '没有需要撤销的曲目',
+    );
+    return;
+  }
+  final lines = [
+    for (final result in failures.take(8))
+      '${_fileName(result.restoredPath.isNotEmpty ? result.restoredPath : result.path)}：'
+          '${onlineErrorText(result.code, result.message)}',
+  ];
+  final extra = failures.length > 8
+      ? '\n另有 ${failures.length - 8} 首失败曲目未列出。'
+      : '';
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text(summary.renamed > 0 ? '部分曲目整理失败' : '整理文件失败'),
+      title: Text(summary.restored > 0 ? '部分曲目未能恢复' : '撤销整理失败'),
       content: SizedBox(
         width: 400,
         child: SingleChildScrollView(
           child: Text(
-            '已重命名 ${summary.renamed} 首，未变化 ${summary.unchanged} 首，'
-            '跳过 $skipped 首，失败 ${summary.failed} 首。'
+            '已恢复 ${summary.restored} 首，失败 ${summary.failed} 首。'
             '\n\n${lines.join('\n')}$extra',
           ),
         ),

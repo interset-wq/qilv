@@ -791,6 +791,20 @@ class ApiClient {
     return TrackOrganizeSummary.fromJson(data);
   }
 
+  /// Restores the latest organize batch, or a specific batch when [batchId]
+  /// is provided, without overwriting files at the original paths.
+  Future<TrackOrganizeUndoSummary> undoOrganizeLibraryTracks({
+    int batchId = 0,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/library/tracks/organize/undo',
+      body: {if (batchId > 0) 'batchId': batchId},
+      timeout: const Duration(seconds: 180),
+    );
+    return TrackOrganizeUndoSummary.fromJson(data);
+  }
+
   Future<DownloadJob> pauseDownload(String id) async => DownloadJob.fromJson(
     await _request('POST', '/api/v1/downloads/$id/pause'),
   );

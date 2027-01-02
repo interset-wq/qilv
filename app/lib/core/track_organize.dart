@@ -49,6 +49,7 @@ class TrackOrganizeSummary {
     required this.unchanged,
     required this.skipped,
     required this.failed,
+    this.batchId = 0,
     this.results = const [],
   });
 
@@ -56,7 +57,10 @@ class TrackOrganizeSummary {
   final int unchanged;
   final int skipped;
   final int failed;
+  final int batchId;
   final List<TrackOrganizeItemResult> results;
+
+  bool get canUndo => renamed > 0 && batchId > 0;
 
   factory TrackOrganizeSummary.fromJson(Map<String, dynamic> json) {
     final rawResults = json['results'];
@@ -65,11 +69,83 @@ class TrackOrganizeSummary {
       unchanged: (json['unchanged'] as num?)?.toInt() ?? 0,
       skipped: (json['skipped'] as num?)?.toInt() ?? 0,
       failed: (json['failed'] as num?)?.toInt() ?? 0,
+      batchId: (json['batchId'] as num?)?.toInt() ?? 0,
       results: rawResults is List
           ? [
               for (final item in rawResults)
                 if (item is Map)
                   TrackOrganizeItemResult.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+            ]
+          : const [],
+    );
+  }
+}
+
+/// Result of restoring one moved file during undo.
+class TrackOrganizeUndoItemResult {
+  const TrackOrganizeUndoItemResult({
+    required this.path,
+    this.restoredPath = '',
+    required this.status,
+    this.code = '',
+    this.message = '',
+  });
+
+  final String path;
+  final String restoredPath;
+  final String status;
+  final String code;
+  final String message;
+
+  bool get isRestored => status == 'restored';
+
+  bool get isFailed => !isRestored;
+
+  factory TrackOrganizeUndoItemResult.fromJson(Map<String, dynamic> json) =>
+      TrackOrganizeUndoItemResult(
+        path: '${json['path'] ?? ''}',
+        restoredPath: '${json['restoredPath'] ?? ''}',
+        status: '${json['status'] ?? ''}',
+        code: '${json['code'] ?? ''}',
+        message: '${json['message'] ?? ''}',
+      );
+}
+
+/// Aggregate response of an undo-organize request.
+class TrackOrganizeUndoSummary {
+  const TrackOrganizeUndoSummary({
+    required this.batchId,
+    required this.restored,
+    required this.failed,
+    this.results = const [],
+  });
+
+  final int batchId;
+  final int restored;
+  final int failed;
+  final List<TrackOrganizeUndoItemResult> results;
+
+  Map<String, String> get restoredRenames => {
+    for (final result in results)
+      if (result.isRestored &&
+          result.path.isNotEmpty &&
+          result.restoredPath.isNotEmpty)
+        result.path: result.restoredPath,
+  };
+
+  factory TrackOrganizeUndoSummary.fromJson(Map<String, dynamic> json) {
+    final rawResults = json['results'];
+    return TrackOrganizeUndoSummary(
+      batchId: (json['batchId'] as num?)?.toInt() ?? 0,
+      restored: (json['restored'] as num?)?.toInt() ?? 0,
+      failed: (json['failed'] as num?)?.toInt() ?? 0,
+      results: rawResults is List
+          ? [
+              for (final item in rawResults)
+                if (item is Map)
+                  TrackOrganizeUndoItemResult.fromJson(
                     Map<String, dynamic>.from(item),
                   ),
             ]
