@@ -125,14 +125,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
     for (final source in sources) source.id,
   ];
 
-  bool _hasSearchActivity(DiscoveryController discovery) =>
-      discovery.searching ||
-      discovery.linkParsing ||
-      discovery.parsedLink != null ||
-      discovery.linkError != null ||
-      discovery.groups.isNotEmpty ||
-      discovery.collectionGroups.isNotEmpty;
-
   Future<void> _loadBrowse({bool refresh = false}) async {
     await Future.wait([
       _loadHotSongs(refresh: refresh),
@@ -306,14 +298,31 @@ class _DiscoverPageState extends State<DiscoverPage> {
         final width = MediaQuery.sizeOf(context).width;
         final compact = width < 620;
         final horizontal = width > 900 ? 36.0 : (compact ? 16.0 : 24.0);
+        if (!online.online.enabled) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              horizontal,
+              compact ? 14 : 24,
+              horizontal,
+              8,
+            ),
+            child: DiscoverOfflineView(
+              sources: online.orderedSources,
+              compact: compact,
+              onEnable: () => showOnlineConsentDialog(context, online),
+              onManageSources: () =>
+                  ShellScope.of(context).navigate(ShellScreen.sources),
+              onOpenLibrary: () =>
+                  ShellScope.of(context).navigate(ShellScreen.library),
+            ),
+          );
+        }
         final sources = online.sources.isNotEmpty
             ? online.activeSources.where((source) => source.search).toList()
             : discovery.sources;
         final eligibleSources = sources
             .where((source) => source.supportsSearchKind(discovery.searchKind))
             .toList();
-        final showOfflineHome =
-            !online.online.enabled && !_hasSearchActivity(discovery);
         return Padding(
           padding: EdgeInsets.fromLTRB(
             horizontal,
@@ -356,7 +365,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                   compact: compact,
                 ),
               const SizedBox(height: 10),
-              if (!compact && online.online.enabled)
+              if (!compact)
                 DiscoverOnlineBanner(
                   enabled: true,
                   onEnable: () => showOnlineConsentDialog(context, online),
@@ -369,27 +378,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
                     onRetry: discovery.load,
                   ),
                 ),
-              if (online.error != null && !online.online.enabled)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: QilvErrorBanner(message: online.error!),
-                ),
               SizedBox(height: compact ? 12 : 16),
               Expanded(
-                child: showOfflineHome
-                    ? DiscoverOfflineView(
-                        sources: online.orderedSources,
-                        compact: compact,
-                        onEnable: () =>
-                            showOnlineConsentDialog(context, online),
-                        onManageSources: () =>
-                            ShellScope.of(context)
-                                .navigate(ShellScreen.sources),
-                        onOpenLibrary: () =>
-                            ShellScope.of(context)
-                                .navigate(ShellScreen.library),
-                      )
-                    : compact
+                child: compact
                     ? _browseSection(context, discovery, online)
                     : DiscoverResultsView(
                         discovery: discovery,

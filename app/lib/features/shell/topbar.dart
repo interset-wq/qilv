@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/library_controller.dart';
+import '../../core/online_controller.dart';
 import '../shared/mobile_ui.dart';
 import 'shell_navigation.dart';
 
@@ -93,6 +94,14 @@ class QilvTopBar extends StatelessWidget {
     );
   }
 
+  bool _onlineEnabled(BuildContext context) {
+    try {
+      return context.watch<OnlineController>().online.enabled;
+    } catch (_) {
+      return true;
+    }
+  }
+
   Widget _compactTopBar(
     BuildContext context,
     ShellScope scope,
@@ -104,6 +113,9 @@ class QilvTopBar extends StatelessWidget {
       (ShellScreen.collections, '歌单'),
     ];
     if (scope.current.isOnlineContext) {
+      if (scope.current == ShellScreen.discover && !_onlineEnabled(context)) {
+        return const SizedBox.shrink();
+      }
       final selected = onlineTabs.indexWhere(
         (item) => item.$1 == scope.current,
       );

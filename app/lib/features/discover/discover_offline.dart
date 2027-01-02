@@ -179,7 +179,7 @@ class DiscoverOfflineView extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.search_rounded,
+                Icons.check_circle_outline_rounded,
                 size: 14,
                 color: theme.colorScheme.onPrimaryContainer.withValues(
                   alpha: .72,
@@ -188,7 +188,7 @@ class DiscoverOfflineView extends StatelessWidget {
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
-                  '搜索入口仍可使用；开启后可播放、查看推荐与热歌。',
+                  '开启后可跨音源搜索、播放、查看推荐与热歌，并解析分享链接。',
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontSize: 11.5,
                     color: theme.colorScheme.onPrimaryContainer.withValues(
