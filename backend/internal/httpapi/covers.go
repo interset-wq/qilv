@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"database/sql"
 	"errors"
 	"net/http"
 	"net/url"
@@ -99,4 +100,53 @@ func writeImage(w http.ResponseWriter, result covers.Result) {
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(result.Data)
+}
+
+// saveTrackCover fetches a provider cover through the SSRF-safe cover pipeline
+// and stores it in the local cover cache for an existing library track without
+// modifying the track's display metadata or audio file.
+func (s *Server) saveTrackCover(w http.ResponseWriter, r *http.Request) {
+	if s.covers == nil {
+		writeError(w, http.StatusServiceUnavailable, "covers_unavailable", "Cover store is not available")
+		return
+	}
+	var request struct {
+		Path   string `json:"path"`
+		URL    string `json:"url"`
+		Source string `json:"source"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	path := strings.TrimSpace(request.Path)
+	if path == "" {
+		writeError(w, http.StatusBadRequest, "invalid_path", "A track path is required")
+		return
+	}
+	rawURL := strings.TrimSpace(request.URL)
+	if rawURL == "" {
+		writeError(w, http.StatusBadRequest, "invalid_cover_url", "A cover url is required")
+		return
+	}
+	track, err := s.store.TrackByPath(r.Context(), path)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "track_not_found", "Track is not in the library")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "storage_error", err.Error())
+		return
+	}
+	result, err := s.covers.Fetch(r.Context(), rawURL, strings.TrimSpace(request.Source))
+	if err != nil {
+		writeCoverError(w, err)
+		return
+	}
+	if err := s.covers.SaveLocal(track.Path, result.Data); err != nil {
+		writeError(w, http.StatusInternalServerError, "cover_save_failed", "Unable to store track cover")
+		return
+	}
+	updated := s.withCovers([]storage.Track{track})
+	writeJSON(w, http.StatusOK, map[string]any{"track": updated[0]})
 }

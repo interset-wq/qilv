@@ -26,6 +26,49 @@ class IgnoredDuplicateGroup {
   }
 }
 
+/// One local library track reported by the metadata-gap inspector.
+class LibraryGapTrack {
+  const LibraryGapTrack({
+    required this.track,
+    required this.missingCover,
+    required this.missingLyrics,
+  });
+
+  final LocalTrack track;
+  final bool missingCover;
+  final bool missingLyrics;
+
+  factory LibraryGapTrack.fromJson(Map<String, dynamic> json) {
+    final rawTrack = json['track'];
+    return LibraryGapTrack(
+      track: LocalTrack.fromJson(
+        rawTrack is Map
+            ? Map<String, dynamic>.from(rawTrack)
+            : const <String, dynamic>{},
+      ),
+      missingCover: json['missingCover'] == true,
+      missingLyrics: json['missingLyrics'] == true,
+    );
+  }
+}
+
+/// Summary of local tracks missing artwork or lyrics.
+class LibraryGaps {
+  const LibraryGaps({
+    required this.tracks,
+    required this.missingCover,
+    required this.missingLyrics,
+    required this.total,
+    required this.truncated,
+  });
+
+  final List<LibraryGapTrack> tracks;
+  final int missingCover;
+  final int missingLyrics;
+  final int total;
+  final bool truncated;
+}
+
 /// Toolbox endpoints for backups and duplicate ignore state.
 extension ApiClientToolbox on ApiClient {
   Future<Map<String, dynamic>> exportBackup() =>
@@ -63,6 +106,57 @@ extension ApiClientToolbox on ApiClient {
       'POST',
       '/api/v1/toolbox/duplicates/unignore',
       body: {'title': title, 'artist': artist, 'size': size},
+    );
+  }
+
+  Future<LibraryGaps> libraryGaps() async {
+    final data = await _request('GET', '/api/v1/toolbox/library-gaps');
+    return LibraryGaps(
+      tracks: _list(data, 'tracks')
+          .whereType<Map>()
+          .map(
+            (item) => LibraryGapTrack.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList(),
+      missingCover: (data['missingCover'] as num?)?.toInt() ?? 0,
+      missingLyrics: (data['missingLyrics'] as num?)?.toInt() ?? 0,
+      total: (data['total'] as num?)?.toInt() ?? 0,
+      truncated: data['truncated'] == true,
+    );
+  }
+
+  Future<LocalTrack> saveTrackCover({
+    required String path,
+    required String coverUrl,
+    String coverSource = '',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/tracks/cover',
+      body: {
+        'path': path,
+        'url': coverUrl,
+        if (coverSource.trim().isNotEmpty) 'source': coverSource.trim(),
+      },
+      timeout: const Duration(seconds: 30),
+    );
+    final rawTrack = data['track'];
+    return LocalTrack.fromJson(
+      rawTrack is Map
+          ? Map<String, dynamic>.from(rawTrack)
+          : const <String, dynamic>{},
+    );
+  }
+
+  Future<void> saveTrackLyrics({
+    required String path,
+    required String lyrics,
+  }) async {
+    await _request(
+      'POST',
+      '/api/v1/tracks/lyrics',
+      body: {'path': path, 'lyrics': lyrics},
+      timeout: const Duration(seconds: 30),
     );
   }
 }

@@ -159,3 +159,17 @@ func replaceHistoryTrackPath(raw, newPath string) string {
 	}
 	return string(encoded)
 }
+
+// AllTracks returns every indexed track ordered for library-wide inspection
+// (metadata gaps, backups, and similar batch tools).
+func (s *Store) AllTracks(ctx context.Context) ([]Track, error) {
+	rows, err := s.db.QueryContext(ctx, `
+SELECT path, title, artist, album, format, size, duration, favorite, updated_at
+FROM tracks
+ORDER BY artist COLLATE NOCASE, album COLLATE NOCASE, title COLLATE NOCASE, path`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanTracks(rows)
+}

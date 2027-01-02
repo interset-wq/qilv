@@ -68,19 +68,28 @@ func (s *Server) trackLyrics(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_path", "A track path is required")
 		return
 	}
-	if strings.HasPrefix(path, "content://") || !filepath.IsAbs(path) {
-		writeJSON(w, http.StatusOK, map[string]any{"lyrics": "", "found": false})
+	if lyrics, source, found := localTrackLyrics(path); found {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"lyrics": lyrics,
+			"found":  true,
+			"source": source,
+		})
 		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"lyrics": "", "found": false})
+}
+
+// localTrackLyrics reads a local track's same-name .lrc sidecar or embedded
+// tag lyrics. Non-filesystem paths and whitespace-only lyrics are not found.
+func localTrackLyrics(path string) (string, string, bool) {
+	path = strings.TrimSpace(path)
+	if path == "" || strings.HasPrefix(path, "content://") || !isAbsPath(path) {
+		return "", "", false
 	}
 	sidecar := strings.TrimSuffix(path, filepath.Ext(path)) + ".lrc"
 	if info, err := os.Stat(sidecar); err == nil && !info.IsDir() && info.Size() <= 512*1024 {
-		if content, err := os.ReadFile(sidecar); err == nil {
-			writeJSON(w, http.StatusOK, map[string]any{
-				"lyrics": string(content),
-				"found":  true,
-				"source": "sidecar",
-			})
-			return
+		if content, err := os.ReadFile(sidecar); err == nil && strings.TrimSpace(string(content)) != "" {
+			return string(content), "sidecar", true
 		}
 	}
 	if file, err := os.Open(path); err == nil {
@@ -88,16 +97,11 @@ func (s *Server) trackLyrics(w http.ResponseWriter, r *http.Request) {
 		if metadata, err := tag.ReadFrom(file); err == nil {
 			lyrics := strings.TrimSpace(metadata.Lyrics())
 			if lyrics != "" && len(lyrics) <= 512*1024 {
-				writeJSON(w, http.StatusOK, map[string]any{
-					"lyrics": lyrics,
-					"found":  true,
-					"source": "embedded",
-				})
-				return
+				return lyrics, "embedded", true
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"lyrics": "", "found": false})
+	return "", "", false
 }
 
 func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {

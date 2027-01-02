@@ -13,6 +13,7 @@ import 'backup_page.dart';
 import 'cache_page.dart';
 import 'downloads_page.dart';
 import 'duplicates_page.dart';
+import 'library_gaps_page.dart';
 import 'playlist_files_page.dart';
 import 'stats_page.dart';
 
@@ -79,6 +80,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
       ]),
       const _SectionLabel('整理与备份'),
       _card(theme, [
+        _completeMediaTile(context),
         _duplicatesTile(context),
         _undoOrganizeTile(context),
         _playlistsTile(context, playlists),
@@ -188,6 +190,15 @@ class _ToolboxPageState extends State<ToolboxPage> {
           onTap: () => _open(const CachePage()),
         );
       },
+    );
+  }
+
+  Widget _completeMediaTile(BuildContext context) {
+    return _ToolboxEntryTile(
+      icon: Icons.auto_awesome_outlined,
+      title: '补全封面与歌词',
+      subtitle: '批量查找缺失的本地封面与在线歌词',
+      onTap: () => _open(const LibraryGapsPage()),
     );
   }
 
