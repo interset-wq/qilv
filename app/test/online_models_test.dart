@@ -50,6 +50,23 @@ void main() {
     expect(catalog.online.notice, 'notice');
   });
 
+  test('stream info parses provider playback headers', () {
+    final info = StreamInfo.fromJson({
+      'source': 'bilibili',
+      'songId': 'BV1|1',
+      'quality': 'auto',
+      'format': 'm4a',
+      'url': 'https://cdn.example/audio.m4s',
+      'headers': {
+        'Referer': 'https://www.bilibili.com/',
+        'User-Agent': 'QILV-Test',
+      },
+    });
+    expect(info.headers['Referer'], 'https://www.bilibili.com/');
+    expect(info.headers['User-Agent'], 'QILV-Test');
+    expect(StreamInfo.fromJson(const {}).headers, isEmpty);
+  });
+
   test('remote track keeps full provider metadata when sent back', () {
     final track = RemoteTrack.fromJson({
       'id': 'hash-1',

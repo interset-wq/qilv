@@ -23,11 +23,17 @@ const int _maxSourceSwitchAttempts = 4;
 
 /// Resolved remote audio stream and the provider quality that produced it.
 class RemoteStream {
-  const RemoteStream({required this.url, this.quality = '', this.format = ''});
+  const RemoteStream({
+    required this.url,
+    this.quality = '',
+    this.format = '',
+    this.headers = const {},
+  });
 
   final String url;
   final String quality;
   final String format;
+  final Map<String, String> headers;
 }
 
 class PlayerController extends ChangeNotifier {
@@ -93,6 +99,7 @@ class PlayerController extends ChangeNotifier {
   bool _previewSwitching = false;
   bool _previewSwitchPending = false;
   int _previewSwitchGeneration = 0;
+  final Map<String, DateTime> _recentRecoveryRetries = {};
   String? _pendingStreamError;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   final Random _random = Random();
@@ -161,6 +168,12 @@ class PlayerController extends ChangeNotifier {
       }),
       _player.stream.position.listen((value) {
         position = value;
+        if (value > const Duration(seconds: 2)) {
+          final track = current;
+          if (track != null) {
+            _recentRecoveryRetries.remove(_recoveryTrackKey(track));
+          }
+        }
         _maybeStartCrossfade();
         _notify();
         _scheduleSave();
@@ -220,6 +233,7 @@ class PlayerController extends ChangeNotifier {
     required MusicPlaylist meta,
   }) async {
     _cancelCrossfade();
+    _recentRecoveryRetries.clear();
     queue = List.unmodifiable(tracks);
     index = startIndex;
     _queueMeta = meta.copyWith(
@@ -445,11 +459,19 @@ class PlayerController extends ChangeNotifier {
     await _saveSnapshot();
   }
 
-  Future<({LocalTrack track, String quality, String format})>
+  Future<
+    ({
+      LocalTrack track,
+      String quality,
+      String format,
+      Map<String, String> headers,
+    })
+  >
   _resolvePlayableTrack(LocalTrack track, {bool refreshRemote = false}) async {
     var resolved = track;
     var quality = '';
     var format = '';
+    var headers = const <String, String>{};
     if (resolved.isRemote &&
         remoteResolver != null &&
         (refreshRemote || resolved.path.trim().isEmpty)) {
@@ -460,9 +482,15 @@ class PlayerController extends ChangeNotifier {
       }
       quality = stream.quality;
       format = stream.format;
+      headers = stream.headers;
       resolved = resolved.withPath(url);
     }
-    return (track: resolved, quality: quality, format: format);
+    return (
+      track: resolved,
+      quality: quality,
+      format: format,
+      headers: headers,
+    );
   }
 
   Future<bool> _openCurrent({
@@ -510,7 +538,13 @@ class PlayerController extends ChangeNotifier {
         throw const ApiException('曲目没有可用的播放地址。');
       }
       await _player.setVolume(100);
-      await _player.open(Media(path), play: false);
+      await _player.open(
+        Media(
+          path,
+          httpHeaders: resolved.headers.isEmpty ? null : resolved.headers,
+        ),
+        play: false,
+      );
       _hasMedia = true;
       _throwPendingStreamError();
       if (seekTo != null && seekTo > Duration.zero) {
@@ -647,6 +681,7 @@ class PlayerController extends ChangeNotifier {
     if (current == null) return;
     if (!_hasMedia || error != null) {
       if (current!.isRemote && remoteResolver != null) {
+        _recentRecoveryRetries.remove(_recoveryTrackKey(current!));
         _requestRecovery();
       } else {
         await _openCurrent();

@@ -707,6 +707,7 @@ class StreamInfo {
     required this.quality,
     required this.format,
     required this.url,
+    this.headers = const {},
   });
 
   final String source;
@@ -714,14 +715,24 @@ class StreamInfo {
   final String quality;
   final String format;
   final String url;
+  final Map<String, String> headers;
 
-  factory StreamInfo.fromJson(Map<String, dynamic> json) => StreamInfo(
-    source: '${json['source'] ?? ''}',
-    songId: '${json['songId'] ?? ''}',
-    quality: '${json['quality'] ?? ''}',
-    format: '${json['format'] ?? ''}',
-    url: '${json['url'] ?? ''}',
-  );
+  factory StreamInfo.fromJson(Map<String, dynamic> json) {
+    final rawHeaders = json['headers'];
+    return StreamInfo(
+      source: '${json['source'] ?? ''}',
+      songId: '${json['songId'] ?? ''}',
+      quality: '${json['quality'] ?? ''}',
+      format: '${json['format'] ?? ''}',
+      url: '${json['url'] ?? ''}',
+      headers: rawHeaders is Map
+          ? {
+              for (final entry in rawHeaders.entries)
+                '${entry.key}': '${entry.value ?? ''}',
+            }
+          : const {},
+    );
+  }
 }
 
 class DownloadJob {

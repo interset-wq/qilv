@@ -1,5 +1,9 @@
 part of 'player_controller.dart';
 
+String _recoveryTrackKey(LocalTrack track) => track.isRemote
+    ? 'remote:${track.remoteSource}:${track.remoteId}'
+    : 'local:${track.path}';
+
 extension _PlayerControllerRecovery on PlayerController {
   void _requestRecovery() {
     if (_disposed || current == null) return;
@@ -48,21 +52,31 @@ extension _PlayerControllerRecovery on PlayerController {
       if (track == null || currentIndex < 0) return;
       final resumeAt = position > const Duration(seconds: 2) ? position : null;
       if (!sameSourceTried && track.isRemote && remoteResolver != null) {
-        sameSourceTried = true;
-        resolvedQuality = '';
-        resolvedFormat = '';
-        final opened = await _openCurrent(
-          autoPlay: true,
-          seekTo: resumeAt,
-          refreshRemote: true,
-          recordPlay: false,
-          allowRecovery: false,
-          exposeError: false,
-          allowPreviewSwitch: false,
+        final now = DateTime.now();
+        final trackKey = _recoveryTrackKey(track);
+        _recentRecoveryRetries.removeWhere(
+          (_, attemptedAt) =>
+              now.difference(attemptedAt) >= const Duration(seconds: 8),
         );
-        if (opened) {
-          await _saveSnapshot();
-          return;
+        final recentlyRetried = _recentRecoveryRetries.containsKey(trackKey);
+        if (!recentlyRetried) {
+          sameSourceTried = true;
+          _recentRecoveryRetries[trackKey] = now;
+          resolvedQuality = '';
+          resolvedFormat = '';
+          final opened = await _openCurrent(
+            autoPlay: true,
+            seekTo: resumeAt,
+            refreshRemote: true,
+            recordPlay: false,
+            allowRecovery: false,
+            exposeError: false,
+            allowPreviewSwitch: false,
+          );
+          if (opened) {
+            await _saveSnapshot();
+            return;
+          }
         }
       }
       if (sourceSwitchAttempts < _maxSourceSwitchAttempts &&

@@ -71,6 +71,7 @@ class QilvApp extends StatelessWidget {
                   url: stream.url,
                   quality: stream.quality,
                   format: stream.format,
+                  headers: stream.headers,
                 );
               },
               sourceSwitchResolver: (track, {required excludedSources}) =>

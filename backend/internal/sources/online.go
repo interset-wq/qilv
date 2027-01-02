@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/guohuiyuan/music-lib/bilibili"
 	"github.com/guohuiyuan/music-lib/model"
 )
 
@@ -20,11 +21,12 @@ var (
 
 // StreamResult is a resolved, provider-authorized stream URL.
 type StreamResult struct {
-	Source  string `json:"source"`
-	SongID  string `json:"songId"`
-	Quality string `json:"quality"`
-	Format  string `json:"format"`
-	URL     string `json:"url"`
+	Source  string            `json:"source"`
+	SongID  string            `json:"songId"`
+	Quality string            `json:"quality"`
+	Format  string            `json:"format"`
+	URL     string            `json:"url"`
+	Headers map[string]string `json:"headers,omitempty"`
 }
 
 // Qualities asks the provider which tiers the configured account can
@@ -126,7 +128,22 @@ func (s *Service) Stream(ctx context.Context, sourceID string, song model.Song, 
 		Quality: quality,
 		Format:  strings.ToLower(strings.TrimPrefix(strings.TrimSpace(song.Ext), ".")),
 		URL:     url,
+		Headers: streamRequestHeaders(source.ID),
 	}, nil
+}
+
+func streamRequestHeaders(sourceID string) map[string]string {
+	switch strings.ToLower(strings.TrimSpace(sourceID)) {
+	case "bilibili":
+		// Bilibili's audio CDN rejects anonymous requests without a matching
+		// Referer/User-Agent, even though the playurl API returned a URL.
+		return map[string]string{
+			"Referer":    bilibili.Referer,
+			"User-Agent": bilibili.UserAgent,
+		}
+	default:
+		return nil
+	}
 }
 
 // Lyrics fetches provider lyrics for a track.

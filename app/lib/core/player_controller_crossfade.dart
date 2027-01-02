@@ -57,7 +57,13 @@ extension _PlayerControllerCrossfade on PlayerController {
       incoming = _standbyPlayer ??= Player();
       await incoming.pause();
       await incoming.setVolume(0);
-      await incoming.open(Media(path), play: false);
+      await incoming.open(
+        Media(
+          path,
+          httpHeaders: resolved.headers.isEmpty ? null : resolved.headers,
+        ),
+        play: false,
+      );
       if (_disposed || generation != _crossfadeGeneration) {
         if (identical(incoming, _standbyPlayer)) {
           unawaited(incoming.pause().catchError((_) {}));

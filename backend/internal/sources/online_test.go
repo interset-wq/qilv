@@ -378,6 +378,27 @@ func TestQualitiesCacheNotStoredOnErrorAndCanBeInvalidated(t *testing.T) {
 	}
 }
 
+func TestBilibiliStreamIncludesCDNHeaders(t *testing.T) {
+	service := NewWithSources([]Source{{
+		ID: "bilibili", Name: "Bilibili",
+		Provider: fakeProvider{stream: func(song *model.Song, quality, cookie string) (string, error) {
+			return "https://cdn.example/audio.m4s", nil
+		}},
+		Capabilities: &Capability{
+			ID: "bilibili", Name: "Bilibili", Stream: true,
+			Login: "cookie-optional", Authorization: authorizationNote,
+		},
+	}})
+	result, err := service.Stream(context.Background(), "bilibili", model.Song{ID: "BV1|1", Source: "bilibili"}, "auto", "")
+	if err != nil {
+		t.Fatalf("stream failed: %v", err)
+	}
+	if result.Headers["Referer"] != "https://www.bilibili.com/" ||
+		result.Headers["User-Agent"] == "" {
+		t.Fatalf("bilibili stream headers = %#v", result.Headers)
+	}
+}
+
 func TestPreviewOnlySourceRejectsFullQuality(t *testing.T) {
 	service := NewWithSources([]Source{{
 		ID: "apple", Name: "Apple Music", Provider: fakeProvider{stream: func(song *model.Song, quality, cookie string) (string, error) {
