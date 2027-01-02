@@ -534,6 +534,31 @@ class _SettingsPageState extends State<SettingsPage> {
               color: theme.dividerColor.withValues(alpha: .7),
             ),
             SwitchListTile(
+              secondary: const _SettingIcon(Icons.graphic_eq_rounded),
+              title: Text(
+                '统一音量',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                '按曲目响度自动调整播放音量，减少不同音源和格式之间的音量差异',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+              ),
+              value: settings.volumeNormalization,
+              onChanged: settings.setVolumeNormalization,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 4,
+              ),
+            ),
+            Divider(
+              height: 1,
+              indent: 62,
+              color: theme.dividerColor.withValues(alpha: .7),
+            ),
+            SwitchListTile(
               secondary: const _SettingIcon(Icons.sync_alt_rounded),
               title: Text(
                 '试听自动换源',

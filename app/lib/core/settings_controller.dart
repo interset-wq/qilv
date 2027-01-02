@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const settingsThemeModeKey = 'app.themeMode.v1';
 const settingsRestoreQueueKey = 'app.restorePlaybackQueue.v1';
 const settingsCrossfadeKey = 'app.crossfade.v1';
+const settingsVolumeNormalizationKey = 'app.volumeNormalization.v1';
 const settingsShowToolboxKey = 'app.showToolbox.v1';
 const settingsShowAssistantKey = 'app.showAssistant.v1';
 const settingsScanAllLibraryRootsKey = 'app.scanAllLibraryRoots.v1';
@@ -15,6 +16,7 @@ class SettingsController extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
   bool restorePlaybackQueue = true;
   bool crossfadeEnabled = false;
+  bool volumeNormalization = true;
   bool showToolbox = true;
   bool showAssistant = true;
   bool scanAllLibraryRoots = false;
@@ -31,6 +33,8 @@ class SettingsController extends ChangeNotifier {
       );
       restorePlaybackQueue = prefs.getBool(settingsRestoreQueueKey) ?? true;
       crossfadeEnabled = prefs.getBool(settingsCrossfadeKey) ?? false;
+      volumeNormalization =
+          prefs.getBool(settingsVolumeNormalizationKey) ?? true;
       showToolbox = prefs.getBool(settingsShowToolboxKey) ?? true;
       showAssistant = prefs.getBool(settingsShowAssistantKey) ?? true;
       scanAllLibraryRoots =
@@ -76,6 +80,18 @@ class SettingsController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(settingsCrossfadeKey, value);
+    } catch (_) {
+      // Keep the in-memory preference for this session.
+    }
+  }
+
+  Future<void> setVolumeNormalization(bool value) async {
+    if (volumeNormalization == value) return;
+    volumeNormalization = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(settingsVolumeNormalizationKey, value);
     } catch (_) {
       // Keep the in-memory preference for this session.
     }

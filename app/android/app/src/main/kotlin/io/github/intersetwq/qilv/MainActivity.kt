@@ -35,6 +35,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : AudioServiceActivity() {
     private val worker = Executors.newSingleThreadExecutor()
+    private val loudnessWorker = Executors.newSingleThreadExecutor()
 
     @Volatile
     private var coreStarted = false
@@ -174,6 +175,21 @@ class MainActivity : AudioServiceActivity() {
                     result.error("invalid_track_uri", "A content URI is required", null)
                 } else {
                     runInBackground(result) { materializeTrack(Uri.parse(uri)) }
+                }
+            }
+            "analyzeLoudness" -> {
+                val source = call.argument<String>("source")
+                if (source.isNullOrBlank()) {
+                    result.error("invalid_source", "An audio source is required", null)
+                } else {
+                    val rawHeaders = call.argument<Map<*, *>>("headers") ?: emptyMap<Any, Any>()
+                    val headers = rawHeaders.entries.associate { entry ->
+                        entry.key.toString() to entry.value.toString()
+                    }
+                    val maxSeconds = call.argument<Int>("maxSeconds") ?: 30
+                    runLoudnessInBackground(result) {
+                        LoudnessAnalyzer.analyze(this, source, headers, maxSeconds)
+                    }
                 }
             }
             else -> result.notImplemented()
@@ -900,10 +916,29 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    private fun runLoudnessInBackground(
+        result: MethodChannel.Result,
+        block: () -> Any?,
+    ) {
+        loudnessWorker.execute {
+            try {
+                val value = block()
+                if (value is Map<*, *>) {
+                    Log.i("QILV", "Loudness analysis result: $value")
+                }
+                runOnUiThread { result.success(value) }
+            } catch (error: Exception) {
+                Log.w("QILV", "Loudness analysis failed", error)
+                runOnUiThread { result.success(null) }
+            }
+        }
+    }
+
     override fun onDestroy() {
         // The Go core lives for the whole app process. Activity recreation must
         // not tear it down while Dart's ApiClient still points at its port.
         worker.shutdown()
+        loudnessWorker.shutdown()
         super.onDestroy()
     }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -12,6 +14,7 @@ import 'core/online_controller.dart';
 import 'core/player_controller.dart';
 import 'core/settings_controller.dart';
 import 'core/stats_recorder.dart';
+import 'core/volume_normalization.dart';
 import 'features/shell/app_shell.dart';
 import 'theme/app_theme.dart';
 
@@ -49,13 +52,17 @@ class QilvApp extends StatelessWidget {
           create: (context) {
             final online = context.read<OnlineController>();
             final library = context.read<LibraryController>();
-            return PlayerController(
+            final settings = context.read<SettingsController>();
+            final volumeNormalizer = VolumeNormalizationService();
+            final player = PlayerController(
               audioHandler: audioHandler,
               onPlayed: library.recordPlay,
-              crossfadeEnabled: () =>
-                  context.read<SettingsController>().crossfadeEnabled,
-              previewAutoSwitchEnabled: () =>
-                  context.read<SettingsController>().autoSwitchPreviewSource,
+              crossfadeEnabled: () => settings.crossfadeEnabled,
+              previewAutoSwitchEnabled: () => settings.autoSwitchPreviewSource,
+              volumeNormalizationEnabled: () => settings.volumeNormalization,
+              normalizedVolumeResolver:
+                  (track, {required path, required headers}) => volumeNormalizer
+                      .volumeFor(track, path: path, headers: headers),
               remoteResolver: (track) async {
                 final payload = track.remotePayload;
                 if (payload == null) return const RemoteStream(url: '');
@@ -80,6 +87,10 @@ class QilvApp extends StatelessWidget {
                     excludedSources: excludedSources,
                   ),
             )..initialize();
+            settings.addListener(
+              () => unawaited(player.refreshVolumeNormalization()),
+            );
+            return player;
           },
         ),
         Provider<ListeningRecorder>(

@@ -37,6 +37,7 @@ extension _PlayerControllerCrossfade on PlayerController {
     _preparingCrossfade = true;
     _crossfadeTargetIndex = nextIndex;
     _crossfadeElapsedMs = 0;
+    _crossfadeIncomingVolume = 100;
     _crossfadeResolvedTrack = null;
     _crossfadeQuality = '';
     _crossfadeFormat = '';
@@ -53,8 +54,15 @@ extension _PlayerControllerCrossfade on PlayerController {
       if (path.trim().isEmpty) {
         throw const ApiException('曲目没有可用的播放地址。');
       }
+      final incomingVolume = await _resolveNormalizedVolume(
+        resolved.track,
+        path,
+        resolved.headers,
+      );
       if (_disposed || generation != _crossfadeGeneration) return;
+      _crossfadeIncomingVolume = incomingVolume;
       incoming = _standbyPlayer ??= Player();
+      await _configurePlayerVolume(incoming);
       await incoming.pause();
       await incoming.setVolume(0);
       await incoming.open(
@@ -104,6 +112,7 @@ extension _PlayerControllerCrossfade on PlayerController {
         unawaited(standby.pause().catchError((_) {}));
         unawaited(standby.setVolume(100).catchError((_) {}));
       }
+      unawaited(_player.setVolume(_outputVolume).catchError((_) {}));
     }
   }
 
@@ -123,8 +132,14 @@ extension _PlayerControllerCrossfade on PlayerController {
     final progress = totalMs <= 0
         ? 1.0
         : (_crossfadeElapsedMs / totalMs).clamp(0.0, 1.0).toDouble();
-    unawaited(_player.setVolume(100 * (1 - progress)).catchError((_) {}));
-    unawaited(incoming.setVolume(100 * progress).catchError((_) {}));
+    unawaited(
+      _player.setVolume(_outputVolume * (1 - progress)).catchError((_) {}),
+    );
+    unawaited(
+      incoming
+          .setVolume(_crossfadeIncomingVolume * progress)
+          .catchError((_) {}),
+    );
     if (progress >= 1) _finishCrossfade();
   }
 
@@ -144,6 +159,7 @@ extension _PlayerControllerCrossfade on PlayerController {
     final resolvedTrack = _crossfadeResolvedTrack;
     final quality = _crossfadeQuality;
     final format = _crossfadeFormat;
+    final incomingVolume = _crossfadeIncomingVolume;
     _crossfadeActive = false;
     _preparingCrossfade = false;
     _crossfadeTargetIndex = null;
@@ -151,8 +167,10 @@ extension _PlayerControllerCrossfade on PlayerController {
     _crossfadeQuality = '';
     _crossfadeFormat = '';
     _crossfadeElapsedMs = 0;
+    _crossfadeIncomingVolume = 100;
     _crossfadeGeneration++;
-    unawaited(incoming.setVolume(100).catchError((_) {}));
+    _outputVolume = incomingVolume;
+    unawaited(incoming.setVolume(incomingVolume).catchError((_) {}));
     unawaited(oldPlayer.setVolume(100).catchError((_) {}));
     unawaited(oldPlayer.pause().catchError((_) {}));
     if (resolvedTrack != null) {
@@ -193,6 +211,7 @@ extension _PlayerControllerCrossfade on PlayerController {
     }
     _notify();
     _maybeRequestPreviewSwitch();
+    unawaited(_prefetchNextVolume());
     unawaited(_saveSnapshot());
   }
 
@@ -209,9 +228,10 @@ extension _PlayerControllerCrossfade on PlayerController {
     _crossfadeQuality = '';
     _crossfadeFormat = '';
     _crossfadeElapsedMs = 0;
+    _crossfadeIncomingVolume = 100;
     if (!wasActive && !wasPreparing) return;
     if (wasActive) {
-      unawaited(_player.setVolume(100).catchError((_) {}));
+      unawaited(_player.setVolume(_outputVolume).catchError((_) {}));
       final standby = _standbyPlayer;
       if (standby != null) {
         unawaited(standby.pause().catchError((_) {}));

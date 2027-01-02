@@ -397,6 +397,8 @@ void main() {
         240,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('下载音质'));
+      await tester.pumpAndSettle();
       expect(find.text('每次询问'), findsOneWidget);
 
       await tester.tap(find.text('下载音质'));

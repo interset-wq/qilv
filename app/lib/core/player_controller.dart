@@ -16,6 +16,13 @@ import 'settings_controller.dart';
 part 'player_controller_snapshot.dart';
 part 'player_controller_crossfade.dart';
 part 'player_controller_recovery.dart';
+part 'player_controller_volume.dart';
+
+typedef NormalizedVolumeResolver = Future<double> Function(
+  LocalTrack track, {
+  required String path,
+  required Map<String, String> headers,
+});
 
 enum PlaybackRepeat { off, all, one }
 
@@ -42,6 +49,8 @@ class PlayerController extends ChangeNotifier {
     this.remoteResolver,
     this.sourceSwitchResolver,
     this.previewAutoSwitchEnabled,
+    this.volumeNormalizationEnabled,
+    this.normalizedVolumeResolver,
     this.onPlayed,
     this.crossfadeEnabled,
     this.crossfadeDuration = const Duration(seconds: 4),
@@ -91,6 +100,16 @@ class PlayerController extends ChangeNotifier {
   /// Whether preview-only playback should automatically try full sources.
   /// Defaults to enabled when no callback is supplied.
   final bool Function()? previewAutoSwitchEnabled;
+
+  /// Whether per-track loudness normalization should be applied.
+  final bool Function()? volumeNormalizationEnabled;
+  final NormalizedVolumeResolver? normalizedVolumeResolver;
+  double _outputVolume = 100;
+  double _crossfadeIncomingVolume = 100;
+  String _currentPlaybackPath = '';
+  Map<String, String> _currentPlaybackHeaders = const {};
+  bool? _lastNormalizationEnabled;
+  int _volumeRefreshGeneration = 0;
 
   /// Called after a track starts playing so the app can persist play history.
   final void Function(LocalTrack track)? onPlayed;
@@ -535,7 +554,16 @@ class PlayerController extends ChangeNotifier {
       if (path.trim().isEmpty) {
         throw const ApiException('曲目没有可用的播放地址。');
       }
-      await _player.setVolume(100);
+      final outputVolume = await _resolveNormalizedVolume(
+        track,
+        path,
+        resolved.headers,
+      );
+      _currentPlaybackPath = path;
+      _currentPlaybackHeaders = Map.unmodifiable(resolved.headers);
+      _outputVolume = outputVolume;
+      await _configurePlayerVolume(_player);
+      await _player.setVolume(outputVolume);
       await _player.open(
         Media(
           path,
@@ -592,6 +620,7 @@ class PlayerController extends ChangeNotifier {
       if (previewPlayback && allowPreviewSwitch) {
         _maybeRequestPreviewSwitch();
       }
+      unawaited(_prefetchNextVolume());
       return true;
     }
     if (shouldRecover) {
@@ -784,7 +813,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> seek(Duration value) async {
     _cancelCrossfade();
-    await _player.setVolume(100);
+    await _player.setVolume(_outputVolume);
     await _player.seek(value);
   }
 

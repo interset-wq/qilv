@@ -61,6 +61,7 @@ void main() {
         settingsThemeModeKey: 'dark',
         settingsRestoreQueueKey: false,
         settingsCrossfadeKey: true,
+        settingsVolumeNormalizationKey: false,
         settingsShowToolboxKey: false,
         settingsShowAssistantKey: true,
         settingsScanAllLibraryRootsKey: true,
@@ -71,6 +72,7 @@ void main() {
       expect(controller.themeMode, ThemeMode.dark);
       expect(controller.restorePlaybackQueue, isFalse);
       expect(controller.crossfadeEnabled, isTrue);
+      expect(controller.volumeNormalization, isFalse);
       expect(controller.showToolbox, isFalse);
       expect(controller.showAssistant, isTrue);
       expect(controller.scanAllLibraryRoots, isTrue);
@@ -79,6 +81,7 @@ void main() {
       await controller.setThemeMode(ThemeMode.light);
       await controller.setRestorePlaybackQueue(true);
       await controller.setCrossfadeEnabled(false);
+      await controller.setVolumeNormalization(true);
       await controller.setShowToolbox(true);
       await controller.setShowAssistant(false);
       await controller.setScanAllLibraryRoots(false);
@@ -87,6 +90,7 @@ void main() {
       expect(prefs.getString(settingsThemeModeKey), 'light');
       expect(prefs.getBool(settingsRestoreQueueKey), isTrue);
       expect(prefs.getBool(settingsCrossfadeKey), isFalse);
+      expect(prefs.getBool(settingsVolumeNormalizationKey), isTrue);
       expect(prefs.getBool(settingsShowToolboxKey), isTrue);
       expect(prefs.getBool(settingsShowAssistantKey), isFalse);
       expect(prefs.getBool(settingsScanAllLibraryRootsKey), isFalse);
@@ -129,6 +133,13 @@ void main() {
     expect(find.text('管理音源与账号'), findsOneWidget);
 
     expect(find.text('试听自动换源'), findsOneWidget);
+    expect(find.text('统一音量'), findsOneWidget);
+    expect(settings.volumeNormalization, isTrue);
+    await tester.tap(find.widgetWithText(SwitchListTile, '统一音量'));
+    await tester.pump();
+    expect(settings.volumeNormalization, isFalse);
+    await settings.setVolumeNormalization(true);
+    await tester.pump();
     expect(settings.autoSwitchPreviewSource, isTrue);
     await tester.tap(find.widgetWithText(SwitchListTile, '试听自动换源'));
     await tester.pump();

@@ -79,4 +79,19 @@ class AndroidLibraryBridge {
     final data = await _channel.invokeMapMethod<String, dynamic>('clearCache');
     return PlaybackCacheInfo.fromJson(data ?? const {});
   }
+
+  /// Decodes a bounded section of a local file or remote stream with Android
+  /// MediaCodec and returns its integrated loudness and peak level.
+  Future<Map<String, dynamic>?> analyzeLoudness({
+    required String source,
+    Map<String, String> headers = const {},
+    int maxSeconds = 30,
+  }) async {
+    if (!isAndroid) return null;
+    return _channel.invokeMapMethod<String, dynamic>('analyzeLoudness', {
+      'source': source,
+      'headers': headers,
+      'maxSeconds': maxSeconds,
+    });
+  }
 }
