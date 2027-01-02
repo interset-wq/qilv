@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
+import '../../core/playback_source.dart';
+import '../../core/player_controller.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 
@@ -34,6 +36,61 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _playDuplicate(LocalTrack track, List<LocalTrack> group) async {
+    try {
+      await context.read<PlayerController>().playTrack(track, from: group);
+    } catch (error) {
+      _showMessage('试听失败：${friendlyError(error)}');
+    }
+  }
+
+  Future<void> _keepDuplicate(LocalTrack track, List<LocalTrack> group) async {
+    final others = [
+      for (final item in group)
+        if (item.path != track.path) item,
+    ];
+    if (others.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('保留这个文件并清理其他记录？'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Text(
+              '将保留：\n${track.path}\n\n并从曲库索引和歌单中移除以下 ${others.length} 条重复记录：\n'
+              '${others.map((item) => item.path).join('\n')}\n\n'
+              '只移除曲库记录，不会删除磁盘上的原文件；重新扫描曲库后，仍在磁盘上的文件会再次被索引。',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('保留并移除其余记录'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final removed = await context
+          .read<LibraryController>()
+          .deleteTracksFromLibrary([for (final item in others) item.path]);
+      if (!mounted) return;
+      _reload();
+      _showMessage(
+        removed > 0 ? '已保留“${track.title}”，移除 $removed 条曲库记录' : '其余重复记录已不存在',
+      );
+    } catch (error) {
+      _showMessage('清理重复记录失败：${friendlyError(error)}');
+    }
   }
 
   Future<void> _removeDuplicateFromLibrary(LocalTrack track) async {
@@ -120,7 +177,8 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
               QilvNoteCard(
                 icon: Icons.shield_outlined,
                 child: Text(
-                  '按文件大小、标题和歌手分组；移除仅影响曲库记录与歌单，不会删除磁盘文件。',
+                  '按文件大小、标题和歌手分组；可先试听并比较格式、时长与码率，再选择保留哪一份。'
+                  '移除仅影响曲库记录与歌单，不会删除磁盘文件；重新扫描后磁盘上仍存在的文件会再次入库。',
                   style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
                 ),
               ),
@@ -175,6 +233,14 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
                 ),
               ],
             ),
+            const SizedBox(height: 2),
+            Text(
+              '共同点：标题、歌手与文件大小相同（${tracks.first.sizeLabel}）',
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 10.5,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 4),
             for (final track in tracks)
               Padding(
@@ -206,7 +272,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            track.sizeLabel,
+                            _candidateMeta(track),
                             style: theme.textTheme.labelSmall?.copyWith(
                               fontSize: 10.5,
                               color: theme.colorScheme.onSurfaceVariant,
@@ -216,8 +282,38 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
                       ),
                     ),
                     IconButton(
-                      tooltip: '从曲库移除记录（不删除文件）',
+                      tooltip: '试听此文件',
                       visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 34,
+                        height: 36,
+                      ),
+                      onPressed: () => _playDuplicate(track, tracks),
+                      icon: const Icon(
+                        Icons.play_circle_outline_rounded,
+                        size: 20,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: '保留此文件并清理其他记录',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 34,
+                        height: 36,
+                      ),
+                      onPressed: () => _keepDuplicate(track, tracks),
+                      icon: const Icon(Icons.task_alt_rounded, size: 19),
+                    ),
+                    IconButton(
+                      tooltip: '仅移除此条记录（不删除文件）',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 34,
+                        height: 36,
+                      ),
                       onPressed: () => _removeDuplicateFromLibrary(track),
                       icon: const Icon(Icons.playlist_remove_rounded, size: 19),
                     ),
@@ -228,5 +324,16 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
         ),
       ),
     );
+  }
+
+  String _candidateMeta(LocalTrack track) {
+    final format = track.format.trim().toUpperCase();
+    final bitrate = trackBitrateKbps(track);
+    return [
+      if (format.isNotEmpty) format,
+      if (track.duration > 0) track.durationLabel,
+      if (bitrate > 0) '$bitrate kbps',
+      track.sizeLabel,
+    ].join(' · ');
   }
 }
