@@ -15,6 +15,7 @@ import 'stats.dart';
 import 'tag_write.dart';
 import 'track_organize.dart';
 
+part 'api_account.dart';
 part 'api_assistant.dart';
 part 'api_toolbox.dart';
 part 'api_track_writes.dart';
@@ -627,53 +628,6 @@ class ApiClient {
         .toList();
   }
 
-  Future<QRLoginSession> createQRLogin(
-    String source, {
-    String loginType = '',
-  }) async {
-    final data = await _request(
-      'POST',
-      '/api/v1/sources/qr-login/create',
-      body: {
-        'source': source,
-        if (loginType.trim().isNotEmpty) 'loginType': loginType,
-      },
-      timeout: const Duration(seconds: 35),
-    );
-    return QRLoginSession.fromJson(data);
-  }
-
-  Future<QRLoginResult> checkQRLogin(
-    String source,
-    String key, {
-    String loginType = '',
-  }) async {
-    final data = await _request(
-      'POST',
-      '/api/v1/sources/qr-login/check',
-      body: {
-        'source': source,
-        'key': key,
-        if (loginType.trim().isNotEmpty) 'loginType': loginType,
-      },
-      timeout: const Duration(seconds: 35),
-    );
-    return QRLoginResult.fromJson(data);
-  }
-
-  Future<AccountStatus> sourceAccountStatus(
-    String source, {
-    String cookie = '',
-  }) async {
-    final data = await _request(
-      'POST',
-      '/api/v1/sources/account-status',
-      body: {'source': source, if (cookie.trim().isNotEmpty) 'cookie': cookie},
-      timeout: const Duration(seconds: 25),
-    );
-    return AccountStatus.fromJson(data);
-  }
-
   Future<List<RemotePlaylist>> sourceUserPlaylists(
     String source, {
     int page = 1,
@@ -689,7 +643,7 @@ class ApiClient {
         'limit': limit,
         if (cookie.trim().isNotEmpty) 'cookie': cookie,
       },
-      ttl: _discoveryTtl,
+      ttl: ApiClient._discoveryTtl,
       timeout: const Duration(seconds: 40),
       refresh: refresh,
     );
@@ -777,30 +731,81 @@ class ApiClient {
     return TagWriteSummary.fromJson(data);
   }
 
-  /// Renames or moves local library files according to a metadata template.
-  Future<TrackOrganizeSummary> organizeLibraryTracks(
+  /// Validates Android SAF tracks and computes destination relative paths
+  /// without changing files.
+  Future<List<ContentOrganizePlanItem>> planContentOrganize(
     List<String> paths, {
     required String template,
   }) async {
-    final seconds = 30 + 15 * paths.length;
+    final data = await _request(
+      'POST',
+      '/api/v1/library/tracks/organize/content/plan',
+      body: {'paths': paths, 'template': template},
+      timeout: const Duration(seconds: 60),
+    );
+    return _list(data, 'items').map(ContentOrganizePlanItem.fromJson).toList();
+  }
+
+  /// Renames or moves local library files according to a metadata template.
+  /// Android SAF moves already performed by the native bridge are recorded in
+  /// the same organize batch through [contentMoves].
+  Future<TrackOrganizeSummary> organizeLibraryTracks(
+    List<String> paths, {
+    required String template,
+    List<ContentOrganizeMove> contentMoves = const [],
+  }) async {
+    final seconds = 30 + 15 * (paths.length + contentMoves.length);
     final data = await _request(
       'POST',
       '/api/v1/library/tracks/organize',
-      body: {'paths': paths, 'template': template},
+      body: {
+        'paths': paths,
+        'template': template,
+        if (contentMoves.isNotEmpty)
+          'contentMoves': [for (final move in contentMoves) move.toJson()],
+      },
       timeout: Duration(seconds: seconds > 600 ? 600 : seconds),
     );
     return TrackOrganizeSummary.fromJson(data);
   }
 
-  /// Restores the latest organize batch, or a specific batch when [batchId]
-  /// is provided, without overwriting files at the original paths.
-  Future<TrackOrganizeUndoSummary> undoOrganizeLibraryTracks({
+  /// Returns pending moves for the latest undoable organize batch (or
+  /// [batchId]) so Android SAF moves can be restored natively first.
+  Future<TrackOrganizeUndoPlan> planUndoOrganizeLibraryTracks({
     int batchId = 0,
   }) async {
     final data = await _request(
       'POST',
-      '/api/v1/library/tracks/organize/undo',
+      '/api/v1/library/tracks/organize/undo/plan',
       body: {if (batchId > 0) 'batchId': batchId},
+      timeout: const Duration(seconds: 60),
+    );
+    return TrackOrganizeUndoPlan.fromJson(data);
+  }
+
+  /// Restores the latest organize batch, or a specific batch when [batchId]
+  /// is provided, without overwriting files at the original paths. Android SAF
+  /// moves are restored natively and committed through [contentRestores] and
+  /// [contentFailures].
+  Future<TrackOrganizeUndoSummary> undoOrganizeLibraryTracks({
+    int batchId = 0,
+    List<ContentOrganizeRestore> contentRestores = const [],
+    List<ContentOrganizeFailure> contentFailures = const [],
+  }) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/library/tracks/organize/undo',
+      body: {
+        if (batchId > 0) 'batchId': batchId,
+        if (contentRestores.isNotEmpty)
+          'contentRestores': [
+            for (final restore in contentRestores) restore.toJson(),
+          ],
+        if (contentFailures.isNotEmpty)
+          'contentFailures': [
+            for (final failure in contentFailures) failure.toJson(),
+          ],
+      },
       timeout: const Duration(seconds: 180),
     );
     return TrackOrganizeUndoSummary.fromJson(data);
@@ -816,35 +821,6 @@ class ApiClient {
 
   Future<void> deleteDownload(String id) async {
     await _request('DELETE', '/api/v1/downloads/$id');
-  }
-
-  /// Fetches the original bytes of a completed download for user export.
-  Future<Uint8List> downloadFileBytes(String id) async {
-    final uri = Uri.parse('$baseUrl/api/v1/downloads/$id/file');
-    late http.Response response;
-    try {
-      response = await _client
-          .get(uri, headers: {'Accept': '*/*', 'X-Qilv-Token': token})
-          .timeout(const Duration(minutes: 5));
-    } catch (error) {
-      throw const ApiException('无法连接栖律核心，请确认服务正在运行后重试。');
-    }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      String message = '请求失败 (${response.statusCode})';
-      String code = '';
-      try {
-        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-        final error = decoded is Map ? decoded['error'] : null;
-        if (error is Map && error['message'] is String) {
-          message = error['message'] as String;
-        }
-        if (error is Map && error['code'] is String) {
-          code = error['code'] as String;
-        }
-      } catch (_) {}
-      throw ApiException(message, status: response.statusCode, code: code);
-    }
-    return response.bodyBytes;
   }
 
   Future<Map<String, dynamic>> searchOnline(

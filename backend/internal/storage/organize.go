@@ -11,9 +11,11 @@ import (
 // OrganizeMove records one successful file rename/move so it can be undone
 // later. Position is the original execution order within the batch.
 type OrganizeMove struct {
-	Position int
-	OldPath  string
-	NewPath  string
+	Position        int
+	OldPath         string
+	NewPath         string
+	OldRelativePath string
+	NewRelativePath string
 }
 
 // OrganizeBatch is a persisted batch of successful file moves.
@@ -56,8 +58,12 @@ INSERT INTO organize_batches(template, created_at) VALUES(?, ?)`,
 			position = index + 1
 		}
 		if _, err := tx.ExecContext(ctx, `
-INSERT INTO organize_items(batch_id, position, old_path, new_path)
-VALUES(?, ?, ?, ?)`, batchID, position, oldPath, newPath); err != nil {
+INSERT INTO organize_items(
+  batch_id, position, old_path, new_path, old_relative, new_relative
+) VALUES(?, ?, ?, ?, ?, ?)`,
+			batchID, position, oldPath, newPath,
+			strings.TrimSpace(move.OldRelativePath),
+			strings.TrimSpace(move.NewRelativePath)); err != nil {
 			return 0, err
 		}
 	}
@@ -103,7 +109,7 @@ func (s *Store) OrganizeBatchMoves(ctx context.Context, batchID int64) ([]Organi
 		return nil, sql.ErrNoRows
 	}
 	rows, err := s.db.QueryContext(ctx, `
-SELECT position, old_path, new_path
+SELECT position, old_path, new_path, old_relative, new_relative
 FROM organize_items
 WHERE batch_id = ? AND undone = 0
 ORDER BY position DESC`, batchID)
@@ -114,7 +120,10 @@ ORDER BY position DESC`, batchID)
 	moves := make([]OrganizeMove, 0)
 	for rows.Next() {
 		var move OrganizeMove
-		if err := rows.Scan(&move.Position, &move.OldPath, &move.NewPath); err != nil {
+		if err := rows.Scan(
+			&move.Position, &move.OldPath, &move.NewPath,
+			&move.OldRelativePath, &move.NewRelativePath,
+		); err != nil {
 			return nil, err
 		}
 		moves = append(moves, move)

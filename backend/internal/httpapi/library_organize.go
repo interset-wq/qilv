@@ -30,8 +30,9 @@ type libraryOrganizeResult struct {
 // files and database rows are never overwritten.
 func (s *Server) organizeLibraryTracks(w http.ResponseWriter, r *http.Request) {
 	var request struct {
-		Paths    []string `json:"paths"`
-		Template string   `json:"template"`
+		Paths        []string                    `json:"paths"`
+		Template     string                      `json:"template"`
+		ContentMoves []contentOrganizeMoveRecord `json:"contentMoves"`
 	}
 	if err := decodeJSON(r, &request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
@@ -55,11 +56,11 @@ func (s *Server) organizeLibraryTracks(w http.ResponseWriter, r *http.Request) {
 		seen[path] = struct{}{}
 		paths = append(paths, path)
 	}
-	if len(paths) == 0 {
+	if len(paths) == 0 && len(request.ContentMoves) == 0 {
 		writeError(w, http.StatusBadRequest, "invalid_paths", "One or more track paths are required")
 		return
 	}
-	if len(paths) > maxLibraryOrganizePaths {
+	if len(paths)+len(request.ContentMoves) > maxLibraryOrganizePaths {
 		writeError(w, http.StatusBadRequest, "too_many_paths", "At most 500 tracks can be organized at once")
 		return
 	}
@@ -82,6 +83,36 @@ func (s *Server) organizeLibraryTracks(w http.ResponseWriter, r *http.Request) {
 			renamed++
 			moves = append(moves, storage.OrganizeMove{
 				Position: renamed, OldPath: result.Path, NewPath: result.NewPath,
+			})
+		case "unchanged":
+			unchanged++
+		case "skipped":
+			skipped++
+		default:
+			failed++
+		}
+		results = append(results, result)
+	}
+	seenContent := make(map[string]struct{}, len(request.ContentMoves))
+	for _, contentMove := range request.ContentMoves {
+		oldPath := strings.TrimSpace(contentMove.OldPath)
+		if oldPath == "" {
+			continue
+		}
+		if _, exists := seenContent[oldPath]; exists {
+			continue
+		}
+		seenContent[oldPath] = struct{}{}
+		result := s.commitContentOrganizeMove(r.Context(), contentMove)
+		switch result.Status {
+		case "renamed":
+			renamed++
+			moves = append(moves, storage.OrganizeMove{
+				Position:        renamed,
+				OldPath:         result.Path,
+				NewPath:         result.NewPath,
+				OldRelativePath: strings.TrimSpace(contentMove.OldRelativePath),
+				NewRelativePath: strings.TrimSpace(contentMove.NewRelativePath),
 			})
 		case "unchanged":
 			unchanged++

@@ -146,6 +146,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/library/tracks/embed-tags", s.embedLibraryTrackTags)
 	mux.HandleFunc("POST /api/v1/library/tracks/size", s.updateTrackSize)
 	mux.HandleFunc("POST /api/v1/library/tracks/organize", s.organizeLibraryTracks)
+	mux.HandleFunc("POST /api/v1/library/tracks/organize/content/plan", s.planContentOrganize)
+	mux.HandleFunc("POST /api/v1/library/tracks/organize/undo/plan", s.planUndoLibraryOrganize)
 	mux.HandleFunc("POST /api/v1/library/tracks/organize/undo", s.undoLibraryOrganize)
 	mux.HandleFunc("GET /api/v1/tracks/lyrics", s.trackLyrics)
 	mux.HandleFunc("POST /api/v1/tracks/lyrics", s.saveTrackLyrics)

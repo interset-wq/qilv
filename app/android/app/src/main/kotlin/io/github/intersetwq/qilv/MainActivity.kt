@@ -37,6 +37,8 @@ import java.util.concurrent.Executors
 
 private class ContentConflictException(message: String) : IOException(message)
 
+private class ContentNotFoundException(message: String) : IOException(message)
+
 class MainActivity : AudioServiceActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private val loudnessWorker = Executors.newSingleThreadExecutor()
@@ -222,6 +224,37 @@ class MainActivity : AudioServiceActivity() {
                 } else {
                     runInBackground(result) {
                         writeTrackLyrics(Uri.parse(uri), lyrics)
+                    }
+                }
+            }
+            "organizeTrackDocument" -> {
+                val uri = call.argument<String>("uri")
+                val base = call.argument<String>("base")
+                val relativePath = call.argument<String>("relativePath")
+                if (uri.isNullOrBlank() || base.isNullOrBlank() || relativePath.isNullOrBlank()) {
+                    result.error(
+                        "invalid_path",
+                        "A content URI, base, and relative path are required",
+                        null,
+                    )
+                } else {
+                    runInBackground(result) {
+                        organizeTrackDocument(Uri.parse(uri), base, relativePath)
+                    }
+                }
+            }
+            "restoreTrackDocument" -> {
+                val uri = call.argument<String>("uri")
+                val relativePath = call.argument<String>("relativePath")
+                if (uri.isNullOrBlank() || relativePath.isNullOrBlank()) {
+                    result.error(
+                        "invalid_path",
+                        "A content URI and original relative path are required",
+                        null,
+                    )
+                } else {
+                    runInBackground(result) {
+                        restoreTrackDocument(Uri.parse(uri), relativePath)
                     }
                 }
             }
@@ -948,7 +981,29 @@ class MainActivity : AudioServiceActivity() {
         val parentDocumentUri: Uri,
     )
 
-    private fun treeDocumentInfo(uri: Uri): TreeDocumentInfo? {
+    private data class SafDocument(
+        val treeUri: Uri,
+        val treeDocumentId: String,
+        val documentId: String,
+        val documentUri: Uri,
+    )
+
+    private data class SafChild(
+        val documentId: String,
+        val displayName: String,
+        val mimeType: String,
+        val uri: Uri,
+    )
+
+    private data class SafLocation(
+        val document: SafDocument,
+        val relativePath: String,
+        val parentDocumentId: String,
+        val displayName: String,
+    )
+
+    private fun parseSafDocument(uri: Uri): SafDocument? {
+        if (uri.scheme != "content") return null
         val segments = uri.pathSegments
         if (
             segments.size < 4 ||
@@ -960,17 +1015,490 @@ class MainActivity : AudioServiceActivity() {
         val authority = uri.authority ?: return null
         val treeDocumentId = segments[1]
         val documentId = segments[3]
-        val parentDocumentId = if (documentId.contains('/')) {
-            documentId.substringBeforeLast('/')
-        } else {
-            treeDocumentId
-        }
+        if (treeDocumentId.isBlank() || documentId.isBlank()) return null
         val treeUri = DocumentsContract.buildTreeDocumentUri(authority, treeDocumentId)
+        val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+        return SafDocument(treeUri, treeDocumentId, documentId, documentUri)
+    }
+
+    private fun treeDocumentInfo(uri: Uri): TreeDocumentInfo? {
+        val document = parseSafDocument(uri) ?: return null
+        val location = try {
+            locateSafDocument(document)
+        } catch (_: Exception) {
+            return null
+        }
         val parentDocumentUri = DocumentsContract.buildDocumentUriUsingTree(
-            treeUri,
+            document.treeUri,
+            location.parentDocumentId,
+        )
+        return TreeDocumentInfo(
+            document.treeUri,
+            location.parentDocumentId,
+            parentDocumentUri,
+        )
+    }
+
+    private fun safDocumentId(uri: Uri): String? {
+        val segments = uri.pathSegments
+        if (segments.size >= 4 && segments[0] == "tree" && segments[2] == "document") {
+            return segments[3]
+        }
+        return try {
+            DocumentsContract.getDocumentId(uri)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun asTreeDocumentUri(treeUri: Uri, uri: Uri): Uri {
+        val segments = uri.pathSegments
+        if (segments.size >= 4 && segments[0] == "tree" && segments[2] == "document") {
+            return uri
+        }
+        val documentId = safDocumentId(uri) ?: return uri
+        return DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+    }
+
+    private fun querySafChildren(
+        document: SafDocument,
+        parentDocumentId: String,
+    ): List<SafChild> {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+            document.treeUri,
             parentDocumentId,
         )
-        return TreeDocumentInfo(treeUri, parentDocumentId, parentDocumentUri)
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+        )
+        val children = mutableListOf<SafChild>()
+        contentResolver.query(childrenUri, columns, null, null, null)?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            )
+            val nameColumn = cursor.getColumnIndexOrThrow(
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            )
+            val mimeColumn = cursor.getColumnIndexOrThrow(
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+            )
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(idColumn) ?: continue
+                val name = cursor.getString(nameColumn).orEmpty()
+                val mime = cursor.getString(mimeColumn).orEmpty()
+                children.add(
+                    SafChild(
+                        documentId = id,
+                        displayName = name,
+                        mimeType = mime,
+                        uri = DocumentsContract.buildDocumentUriUsingTree(
+                            document.treeUri,
+                            id,
+                        ),
+                    ),
+                )
+            }
+        }
+        return children
+    }
+
+    private fun findSafChild(
+        document: SafDocument,
+        parentDocumentId: String,
+        displayName: String,
+    ): SafChild? = querySafChildren(document, parentDocumentId).firstOrNull {
+        it.displayName.equals(displayName, ignoreCase = true)
+    }
+
+    private fun locateSafDocument(document: SafDocument): SafLocation {
+        val rootId = document.treeDocumentId
+        val currentId = document.documentId
+        if (currentId == rootId) {
+            throw UnsupportedOperationException("The library root folder cannot be organized")
+        }
+        val prefix = rootId.trimEnd('/') + "/"
+        if (currentId.startsWith(prefix) && currentId.length > prefix.length) {
+            val relative = currentId.substring(prefix.length)
+            val name = relative.substringAfterLast('/')
+            if (name.isNotBlank()) {
+                val parentId = if (relative.contains('/')) {
+                    currentId.substringBeforeLast('/')
+                } else {
+                    rootId
+                }
+                return SafLocation(
+                    document = document,
+                    relativePath = relative,
+                    parentDocumentId = parentId,
+                    displayName = name,
+                )
+            }
+        }
+        data class Pending(val id: String, val path: String)
+        val queue = ArrayDeque<Pending>()
+        queue.add(Pending(rootId, ""))
+        val visited = mutableSetOf(rootId)
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            for (child in querySafChildren(document, current.id)) {
+                val childPath = if (current.path.isEmpty()) {
+                    child.displayName
+                } else {
+                    current.path + "/" + child.displayName
+                }
+                if (child.documentId == currentId) {
+                    return SafLocation(
+                        document = document,
+                        relativePath = childPath,
+                        parentDocumentId = current.id,
+                        displayName = child.displayName,
+                    )
+                }
+                if (
+                    child.mimeType == DocumentsContract.Document.MIME_TYPE_DIR &&
+                    visited.add(child.documentId)
+                ) {
+                    queue.add(Pending(child.documentId, childPath))
+                }
+            }
+        }
+        throw ContentNotFoundException("The selected document is no longer available")
+    }
+
+    private fun splitSafRelativePath(rawPath: String): List<String> {
+        val normalized = rawPath.trim().replace('\\', '/')
+        if (normalized.isEmpty() || normalized.startsWith("/") || normalized.endsWith("/")) {
+            throw IOException("The organize destination path is invalid")
+        }
+        val segments = normalized.split('/')
+        for (segment in segments) {
+            if (
+                segment.isBlank() ||
+                segment == "." ||
+                segment == ".." ||
+                segment.contains('\u0000')
+            ) {
+                throw IOException("The organize destination path is invalid")
+            }
+        }
+        return segments
+    }
+
+    private fun createdSafFolder(
+        document: SafDocument,
+        parentUri: Uri,
+        name: String,
+    ): Uri {
+        val created = try {
+            DocumentsContract.createDocument(
+                contentResolver,
+                parentUri,
+                DocumentsContract.Document.MIME_TYPE_DIR,
+                name,
+            )
+        } catch (error: SecurityException) {
+            throw error
+        } catch (error: UnsupportedOperationException) {
+            throw UnsupportedOperationException(
+                "The selected folder does not support creating subfolders",
+                error,
+            )
+        } catch (error: Exception) {
+            throw IOException("Unable to create destination folder", error)
+        } ?: throw IOException("Unable to create destination folder: $name")
+        return asTreeDocumentUri(document.treeUri, created)
+    }
+
+    private fun resolveSafTargetParent(
+        document: SafDocument,
+        relativePath: String,
+        createdFolderIds: MutableList<String>,
+    ): Pair<String, Uri> {
+        val segments = splitSafRelativePath(relativePath)
+        var parentId = document.treeDocumentId
+        for (index in 0 until segments.size - 1) {
+            val folderName = segments[index]
+            val parentUri = DocumentsContract.buildDocumentUriUsingTree(
+                document.treeUri,
+                parentId,
+            )
+            val existing = findSafChild(document, parentId, folderName)
+            if (existing != null) {
+                if (existing.mimeType != DocumentsContract.Document.MIME_TYPE_DIR) {
+                    throw ContentConflictException(
+                        "A file already exists at destination folder: $folderName",
+                    )
+                }
+                parentId = existing.documentId
+            } else {
+                val created = createdSafFolder(document, parentUri, folderName)
+                val createdId = safDocumentId(created)
+                    ?: throw IOException("Unable to resolve created destination folder")
+                createdFolderIds.add(createdId)
+                parentId = createdId
+            }
+        }
+        return parentId to DocumentsContract.buildDocumentUriUsingTree(
+            document.treeUri,
+            parentId,
+        )
+    }
+
+    private fun cleanupCreatedSafFolders(
+        document: SafDocument,
+        folderIds: List<String>,
+    ) {
+        for (folderId in folderIds.asReversed()) {
+            try {
+                val uri = DocumentsContract.buildDocumentUriUsingTree(
+                    document.treeUri,
+                    folderId,
+                )
+                DocumentsContract.deleteDocument(contentResolver, uri)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun moveOrRenameSafDocument(
+        document: SafDocument,
+        sourceUri: Uri,
+        sourceParentId: String,
+        sourceParentUri: Uri,
+        sourceName: String,
+        targetParentId: String,
+        targetParentUri: Uri,
+        targetName: String,
+    ): Uri {
+        if (sourceParentId == targetParentId && sourceName == targetName) {
+            return sourceUri
+        }
+        var workingUri = sourceUri
+        var renamed = false
+        if (sourceName != targetName) {
+            val renamedUri = try {
+                DocumentsContract.renameDocument(contentResolver, workingUri, targetName)
+            } catch (error: SecurityException) {
+                throw error
+            } catch (error: UnsupportedOperationException) {
+                throw UnsupportedOperationException(
+                    "The selected folder does not support renaming files",
+                    error,
+                )
+            } catch (error: Exception) {
+                throw IOException("Unable to rename the selected file", error)
+            } ?: throw IOException("The document provider did not rename the file")
+            workingUri = asTreeDocumentUri(document.treeUri, renamedUri)
+            renamed = true
+        }
+        if (sourceParentId != targetParentId) {
+            try {
+                val movedUri = DocumentsContract.moveDocument(
+                    contentResolver,
+                    workingUri,
+                    sourceParentUri,
+                    targetParentUri,
+                ) ?: throw IOException("The document provider did not move the file")
+                workingUri = asTreeDocumentUri(document.treeUri, movedUri)
+            } catch (error: Exception) {
+                if (renamed) {
+                    try {
+                        DocumentsContract.renameDocument(contentResolver, workingUri, sourceName)
+                    } catch (_: Exception) {
+                    }
+                }
+                when (error) {
+                    is SecurityException -> throw error
+                    is UnsupportedOperationException -> throw UnsupportedOperationException(
+                        "The selected folder does not support moving files",
+                        error,
+                    )
+                    is IOException -> throw error
+                    else -> throw IOException("Unable to move the selected file", error)
+                }
+            }
+        }
+        return workingUri
+    }
+
+    private fun moveSafLyricsSidecar(
+        document: SafDocument,
+        oldParentId: String,
+        oldTrackName: String,
+        targetParentId: String,
+        targetParentUri: Uri,
+        targetTrackName: String,
+    ) {
+        val oldLyricsName = oldTrackName.substringBeforeLast('.', oldTrackName) + ".lrc"
+        val oldLyrics = findSafChild(document, oldParentId, oldLyricsName) ?: return
+        val newLyricsName = targetTrackName.substringBeforeLast('.', targetTrackName) + ".lrc"
+        if (oldParentId == targetParentId && oldLyricsName == newLyricsName) return
+        val existing = findSafChild(document, targetParentId, newLyricsName)
+        if (existing != null && existing.documentId != oldLyrics.documentId) return
+        try {
+            val oldParentUri = DocumentsContract.buildDocumentUriUsingTree(
+                document.treeUri,
+                oldParentId,
+            )
+            moveOrRenameSafDocument(
+                document = document,
+                sourceUri = oldLyrics.uri,
+                sourceParentId = oldParentId,
+                sourceParentUri = oldParentUri,
+                sourceName = oldLyrics.displayName,
+                targetParentId = targetParentId,
+                targetParentUri = targetParentUri,
+                targetName = newLyricsName,
+            )
+        } catch (_: Exception) {
+            // The audio file has already moved; a sidecar failure is reported by
+            // a later completion pass instead of rolling back the track.
+        }
+    }
+
+    private fun organizeTrackDocument(
+        uri: Uri,
+        base: String,
+        relativePath: String,
+    ): Map<String, Any> {
+        val document = parseSafDocument(uri) ?: throw UnsupportedOperationException(
+            "Only Android SAF folder documents can be organized",
+        )
+        if (base != "root" && base != "parent") {
+            throw IOException("The organize base is invalid")
+        }
+        val relativeSegments = splitSafRelativePath(relativePath)
+        val location = locateSafDocument(document)
+        val targetSegments = if (base == "root") {
+            relativeSegments
+        } else {
+            val currentParent = location.relativePath.substringBeforeLast('/', "")
+            val parentSegments = if (currentParent.isEmpty()) {
+                emptyList()
+            } else {
+                splitSafRelativePath(currentParent)
+            }
+            parentSegments + relativeSegments
+        }
+        val targetRelative = targetSegments.joinToString("/")
+        val targetName = targetSegments.last()
+        if (targetRelative == location.relativePath) {
+            return mapOf(
+                "status" to "unchanged",
+                "oldPath" to uri.toString(),
+                "newPath" to uri.toString(),
+                "oldRelativePath" to location.relativePath,
+                "newRelativePath" to targetRelative,
+            )
+        }
+        val createdFolders = mutableListOf<String>()
+        try {
+            val (targetParentId, targetParentUri) = resolveSafTargetParent(
+                document,
+                targetRelative,
+                createdFolders,
+            )
+            val existing = findSafChild(document, targetParentId, targetName)
+            if (existing != null && existing.documentId != document.documentId) {
+                throw ContentConflictException("Destination file already exists: $targetName")
+            }
+            val oldParentUri = DocumentsContract.buildDocumentUriUsingTree(
+                document.treeUri,
+                location.parentDocumentId,
+            )
+            val newUri = moveOrRenameSafDocument(
+                document = document,
+                sourceUri = document.documentUri,
+                sourceParentId = location.parentDocumentId,
+                sourceParentUri = oldParentUri,
+                sourceName = location.displayName,
+                targetParentId = targetParentId,
+                targetParentUri = targetParentUri,
+                targetName = targetName,
+            )
+            moveSafLyricsSidecar(
+                document = document,
+                oldParentId = location.parentDocumentId,
+                oldTrackName = location.displayName,
+                targetParentId = targetParentId,
+                targetParentUri = targetParentUri,
+                targetTrackName = targetName,
+            )
+            return mapOf(
+                "status" to "renamed",
+                "oldPath" to uri.toString(),
+                "newPath" to newUri.toString(),
+                "oldRelativePath" to location.relativePath,
+                "newRelativePath" to targetRelative,
+            )
+        } catch (error: Exception) {
+            cleanupCreatedSafFolders(document, createdFolders)
+            throw error
+        }
+    }
+
+    private fun restoreTrackDocument(
+        uri: Uri,
+        relativePath: String,
+    ): Map<String, Any> {
+        val document = parseSafDocument(uri) ?: throw UnsupportedOperationException(
+            "Only Android SAF folder documents can be restored",
+        )
+        val targetSegments = splitSafRelativePath(relativePath)
+        val targetRelative = targetSegments.joinToString("/")
+        val targetName = targetSegments.last()
+        val location = locateSafDocument(document)
+        if (targetRelative == location.relativePath) {
+            return mapOf(
+                "status" to "restored",
+                "restoredPath" to uri.toString(),
+                "relativePath" to targetRelative,
+            )
+        }
+        val createdFolders = mutableListOf<String>()
+        try {
+            val (targetParentId, targetParentUri) = resolveSafTargetParent(
+                document,
+                targetRelative,
+                createdFolders,
+            )
+            val existing = findSafChild(document, targetParentId, targetName)
+            if (existing != null && existing.documentId != document.documentId) {
+                throw ContentConflictException("Original path is already occupied: $targetName")
+            }
+            val oldParentUri = DocumentsContract.buildDocumentUriUsingTree(
+                document.treeUri,
+                location.parentDocumentId,
+            )
+            val restoredUri = moveOrRenameSafDocument(
+                document = document,
+                sourceUri = document.documentUri,
+                sourceParentId = location.parentDocumentId,
+                sourceParentUri = oldParentUri,
+                sourceName = location.displayName,
+                targetParentId = targetParentId,
+                targetParentUri = targetParentUri,
+                targetName = targetName,
+            )
+            moveSafLyricsSidecar(
+                document = document,
+                oldParentId = location.parentDocumentId,
+                oldTrackName = location.displayName,
+                targetParentId = targetParentId,
+                targetParentUri = targetParentUri,
+                targetTrackName = targetName,
+            )
+            return mapOf(
+                "status" to "restored",
+                "restoredPath" to restoredUri.toString(),
+                "relativePath" to targetRelative,
+            )
+        } catch (error: Exception) {
+            cleanupCreatedSafFolders(document, createdFolders)
+            throw error
+        }
     }
 
     private fun findChildDocument(info: TreeDocumentInfo, displayName: String): Uri? {
@@ -1164,6 +1692,7 @@ class MainActivity : AudioServiceActivity() {
                     val code = when (error) {
                         is SecurityException -> "permission_denied"
                         is ContentConflictException -> "already_exists"
+                        is ContentNotFoundException -> "file_not_found"
                         is UnsupportedOperationException -> "unsupported_operation"
                         else -> "android_library_error"
                     }

@@ -221,3 +221,156 @@ bool _windowsReservedName(String value) {
   }
   return false;
 }
+
+/// Result of planning one Android SAF content URI organize operation.
+class ContentOrganizePlanItem {
+  const ContentOrganizePlanItem({
+    required this.path,
+    required this.status,
+    this.code = '',
+    this.message = '',
+    this.base = '',
+    this.relativePath = '',
+  });
+
+  final String path;
+  final String status;
+  final String code;
+  final String message;
+  final String base;
+  final String relativePath;
+
+  bool get isReady => status == 'ready';
+
+  factory ContentOrganizePlanItem.fromJson(Map<String, dynamic> json) =>
+      ContentOrganizePlanItem(
+        path: '${json['path'] ?? ''}',
+        status: '${json['status'] ?? ''}',
+        code: '${json['code'] ?? ''}',
+        message: '${json['message'] ?? ''}',
+        base: '${json['base'] ?? ''}',
+        relativePath: '${json['relativePath'] ?? ''}',
+      );
+}
+
+/// One successful Android SAF move reported to the core for index re-keying.
+class ContentOrganizeMove {
+  const ContentOrganizeMove({
+    required this.oldPath,
+    required this.newPath,
+    this.oldRelativePath = '',
+    this.newRelativePath = '',
+  });
+
+  final String oldPath;
+  final String newPath;
+  final String oldRelativePath;
+  final String newRelativePath;
+
+  Map<String, dynamic> toJson() => {
+    'oldPath': oldPath,
+    'newPath': newPath,
+    'oldRelativePath': oldRelativePath,
+    'newRelativePath': newRelativePath,
+  };
+}
+
+/// One pending move returned by the undo-plan endpoint.
+class TrackOrganizeUndoMove {
+  const TrackOrganizeUndoMove({
+    required this.position,
+    required this.kind,
+    required this.oldPath,
+    required this.newPath,
+    this.oldRelativePath = '',
+    this.newRelativePath = '',
+  });
+
+  final int position;
+  final String kind;
+  final String oldPath;
+  final String newPath;
+  final String oldRelativePath;
+  final String newRelativePath;
+
+  bool get isContent => kind == 'content';
+
+  factory TrackOrganizeUndoMove.fromJson(Map<String, dynamic> json) =>
+      TrackOrganizeUndoMove(
+        position: (json['position'] as num?)?.toInt() ?? 0,
+        kind: '${json['kind'] ?? 'file'}',
+        oldPath: '${json['oldPath'] ?? ''}',
+        newPath: '${json['newPath'] ?? ''}',
+        oldRelativePath: '${json['oldRelativePath'] ?? ''}',
+        newRelativePath: '${json['newRelativePath'] ?? ''}',
+      );
+}
+
+/// Pending moves returned before undo executes on the Android client.
+class TrackOrganizeUndoPlan {
+  const TrackOrganizeUndoPlan({required this.batchId, this.moves = const []});
+
+  final int batchId;
+  final List<TrackOrganizeUndoMove> moves;
+
+  factory TrackOrganizeUndoPlan.fromJson(Map<String, dynamic> json) {
+    final rawMoves = json['moves'];
+    return TrackOrganizeUndoPlan(
+      batchId: (json['batchId'] as num?)?.toInt() ?? 0,
+      moves: rawMoves is List
+          ? [
+              for (final item in rawMoves)
+                if (item is Map)
+                  TrackOrganizeUndoMove.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+            ]
+          : const [],
+    );
+  }
+}
+
+/// One SAF move restored by the native bridge before undo commit.
+class ContentOrganizeRestore {
+  const ContentOrganizeRestore({
+    required this.path,
+    required this.restoredPath,
+  });
+
+  final String path;
+  final String restoredPath;
+
+  Map<String, dynamic> toJson() => {'path': path, 'restoredPath': restoredPath};
+}
+
+/// One SAF move the native bridge could not restore.
+class ContentOrganizeFailure {
+  const ContentOrganizeFailure({
+    required this.path,
+    required this.code,
+    this.message = '',
+  });
+
+  final String path;
+  final String code;
+  final String message;
+
+  Map<String, dynamic> toJson() => {
+    'path': path,
+    'code': code,
+    'message': message,
+  };
+}
+
+/// Reports whether [path] is an Android SAF tree document URI. MediaStore
+/// `content://media/...` URIs are not folder documents and are excluded.
+bool isSafContentUriPath(String path) {
+  final uri = Uri.tryParse(path.trim());
+  if (uri == null || uri.scheme != 'content' || uri.host.isEmpty) return false;
+  final segments = uri.pathSegments;
+  return segments.length >= 4 &&
+      segments[0] == 'tree' &&
+      segments[1].isNotEmpty &&
+      segments[2] == 'document' &&
+      segments[3].isNotEmpty;
+}

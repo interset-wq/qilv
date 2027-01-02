@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/android_library_bridge.dart';
 import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
@@ -16,16 +18,26 @@ void resetOrganizeTemplateForTest() {
   _lastOrganizeTemplate = defaultOrganizeTemplate;
 }
 
-/// Reports whether a track is a local filesystem file that can be renamed or
-/// moved. Android SAF `content://` tracks are intentionally excluded.
+/// Reports whether a track can be renamed or moved. Filesystem paths and
+/// Android SAF tree document URIs are supported; MediaStore content URIs are
+/// excluded because they cannot be moved through the folder document API.
 bool supportsLocalFileOrganize(LocalTrack track) {
   if (track.isRemote) return false;
   final path = track.path.trim();
-  if (path.isEmpty || path.toLowerCase().startsWith('content://')) {
-    return false;
+  if (path.isEmpty) return false;
+  if (path.toLowerCase().startsWith('content://')) {
+    return isSafContentUriPath(path);
   }
   return path.startsWith('/') || _windowsAbsolutePath.hasMatch(path);
 }
+
+String _contentOrganizeErrorCode(String? code) => switch (code) {
+  'already_exists' => 'target_exists',
+  'permission_denied' => 'permission_denied',
+  'unsupported_operation' => 'unsupported_operation',
+  'file_not_found' => 'file_not_found',
+  _ => 'rename_failed',
+};
 
 List<LocalTrack> _organizableTracks(List<LocalTrack> tracks) {
   final seen = <String>{};
@@ -97,9 +109,190 @@ Future<TrackOrganizeSummary?> organizeLocalTrackFiles(
   try {
     final api = context.read<ApiClient>();
     final library = context.read<LibraryController>();
-    final summary = await api.organizeLibraryTracks([
-      for (final track in organizable) track.path,
-    ], template: template);
+    final contentTracks = <LocalTrack>[];
+    final filesystemTracks = <LocalTrack>[];
+    for (final track in organizable) {
+      if (track.path.trim().toLowerCase().startsWith('content://')) {
+        contentTracks.add(track);
+      } else {
+        filesystemTracks.add(track);
+      }
+    }
+    final resultsByPath = <String, TrackOrganizeItemResult>{};
+    final contentMoves = <ContentOrganizeMove>[];
+    final nativeMovesByPath = <String, Map<String, String>>{};
+    const bridge = AndroidLibraryBridge();
+    if (contentTracks.isNotEmpty) {
+      final plans = await api.planContentOrganize([
+        for (final track in contentTracks) track.path,
+      ], template: template);
+      final planByPath = {
+        for (final plan in plans)
+          if (plan.path.isNotEmpty) plan.path: plan,
+      };
+      for (final track in contentTracks) {
+        final plan = planByPath[track.path];
+        if (plan == null) {
+          resultsByPath[track.path] = TrackOrganizeItemResult(
+            path: track.path,
+            status: 'failed',
+            code: 'rename_failed',
+          );
+          continue;
+        }
+        if (!plan.isReady) {
+          resultsByPath[track.path] = TrackOrganizeItemResult(
+            path: track.path,
+            status: plan.status.isEmpty ? 'failed' : plan.status,
+            code: plan.code,
+            message: plan.message,
+          );
+          continue;
+        }
+        if (!bridge.isAndroid) {
+          resultsByPath[track.path] = TrackOrganizeItemResult(
+            path: track.path,
+            status: 'failed',
+            code: 'unsupported_path',
+          );
+          continue;
+        }
+        try {
+          final outcome = await bridge.organizeTrackDocument(
+            uri: track.path,
+            base: plan.base,
+            relativePath: plan.relativePath,
+          );
+          final status = outcome['status'] ?? '';
+          final newPath = outcome['newPath'] ?? '';
+          if (status == 'renamed' &&
+              newPath.isNotEmpty &&
+              newPath != track.path) {
+            contentMoves.add(
+              ContentOrganizeMove(
+                oldPath: track.path,
+                newPath: newPath,
+                oldRelativePath: outcome['oldRelativePath'] ?? '',
+                newRelativePath:
+                    outcome['newRelativePath'] ?? plan.relativePath,
+              ),
+            );
+            nativeMovesByPath[track.path] = outcome;
+          } else if (status == 'unchanged') {
+            resultsByPath[track.path] = TrackOrganizeItemResult(
+              path: track.path,
+              newPath: track.path,
+              status: 'unchanged',
+            );
+          } else {
+            resultsByPath[track.path] = TrackOrganizeItemResult(
+              path: track.path,
+              newPath: newPath,
+              status: 'failed',
+              code: 'rename_failed',
+            );
+          }
+        } on PlatformException catch (error) {
+          resultsByPath[track.path] = TrackOrganizeItemResult(
+            path: track.path,
+            status: 'failed',
+            code: _contentOrganizeErrorCode(error.code),
+            message: error.message ?? '',
+          );
+        } on UnsupportedError {
+          resultsByPath[track.path] = TrackOrganizeItemResult(
+            path: track.path,
+            status: 'failed',
+            code: 'unsupported_path',
+          );
+        } catch (_) {
+          resultsByPath[track.path] = TrackOrganizeItemResult(
+            path: track.path,
+            status: 'failed',
+            code: 'rename_failed',
+          );
+        }
+      }
+    }
+    TrackOrganizeSummary? backendSummary;
+    final filesystemPaths = [for (final track in filesystemTracks) track.path];
+    if (filesystemPaths.isNotEmpty || contentMoves.isNotEmpty) {
+      try {
+        backendSummary = await api.organizeLibraryTracks(
+          filesystemPaths,
+          template: template,
+          contentMoves: contentMoves,
+        );
+      } catch (_) {
+        // Native SAF moves already happened; try to put them back before
+        // surfacing the backend failure.
+        if (bridge.isAndroid) {
+          for (final move in contentMoves) {
+            final outcome = nativeMovesByPath[move.oldPath];
+            try {
+              await bridge.restoreTrackDocument(
+                uri: move.newPath,
+                relativePath: move.oldRelativePath.isEmpty
+                    ? (outcome?['oldRelativePath'] ?? '')
+                    : move.oldRelativePath,
+              );
+            } catch (_) {
+              // Reported as a batch failure; a later scan reconciles paths.
+            }
+          }
+        }
+        rethrow;
+      }
+      final backendByPath = {
+        for (final result in backendSummary.results)
+          if (result.path.isNotEmpty) result.path: result,
+      };
+      for (final track in filesystemTracks) {
+        final result = backendByPath[track.path];
+        if (result != null) resultsByPath[track.path] = result;
+      }
+      for (final move in contentMoves) {
+        final result = backendByPath[move.oldPath];
+        if (result != null && result.isRenamed) {
+          resultsByPath[move.oldPath] = result;
+          continue;
+        }
+        final failure =
+            result ??
+            TrackOrganizeItemResult(
+              path: move.oldPath,
+              newPath: move.newPath,
+              status: 'failed',
+              code: 'rename_failed',
+            );
+        if (bridge.isAndroid) {
+          final outcome = nativeMovesByPath[move.oldPath];
+          try {
+            await bridge.restoreTrackDocument(
+              uri: move.newPath,
+              relativePath: move.oldRelativePath.isEmpty
+                  ? (outcome?['oldRelativePath'] ?? '')
+                  : move.oldRelativePath,
+            );
+          } catch (_) {
+            // The backend failure is still reported per track.
+          }
+        }
+        resultsByPath[move.oldPath] = failure;
+      }
+    }
+    final results = [
+      for (final track in organizable)
+        if (resultsByPath[track.path] != null) resultsByPath[track.path]!,
+    ];
+    final summary = TrackOrganizeSummary(
+      renamed: results.where((result) => result.isRenamed).length,
+      unchanged: results.where((result) => result.isUnchanged).length,
+      skipped: results.where((result) => result.isSkipped).length,
+      failed: results.where((result) => result.isFailed).length,
+      batchId: backendSummary?.batchId ?? 0,
+      results: results,
+    );
     if (summary.renamed > 0) {
       try {
         await library.refresh();
@@ -198,7 +391,7 @@ class _OrganizeDialogState extends State<_OrganizeDialog> {
               if (widget.skippedLocally > 0) ...[
                 const SizedBox(height: 8),
                 Text(
-                  '另有 ${widget.skippedLocally} 首因不是本地文件路径将被跳过。',
+                  '另有 ${widget.skippedLocally} 首因不是可整理的本地文件或 Android SAF 文件夹曲目将被跳过。',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -241,7 +434,8 @@ class _OrganizeDialogState extends State<_OrganizeDialog> {
               Text(
                 usesFolders
                     ? '模板包含 /：会整理到所属曲库根目录下的子文件夹；'
-                          '未匹配曲库根目录时使用原文件所在目录。'
+                          '未匹配曲库根目录时使用原文件所在目录；'
+                          'Android SAF 曲目使用所选文件夹作为根目录。'
                     : '模板不含 /：仅在原文件所在目录内重命名。',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -406,7 +600,73 @@ Future<TrackOrganizeUndoSummary?> undoLocalTrackOrganize(
   try {
     final api = context.read<ApiClient>();
     final library = context.read<LibraryController>();
-    final summary = await api.undoOrganizeLibraryTracks(batchId: batchId);
+    final plan = await api.planUndoOrganizeLibraryTracks(batchId: batchId);
+    final contentRestores = <ContentOrganizeRestore>[];
+    final contentFailures = <ContentOrganizeFailure>[];
+    const bridge = AndroidLibraryBridge();
+    for (final move in plan.moves) {
+      if (!move.isContent) continue;
+      if (!bridge.isAndroid) {
+        contentFailures.add(
+          ContentOrganizeFailure(
+            path: move.newPath,
+            code: 'content_restore_required',
+            message: 'Android SAF tracks can only be restored on Android',
+          ),
+        );
+        continue;
+      }
+      if (move.oldRelativePath.trim().isEmpty) {
+        contentFailures.add(
+          ContentOrganizeFailure(
+            path: move.newPath,
+            code: 'content_restore_required',
+            message: 'The original relative path is unavailable',
+          ),
+        );
+        continue;
+      }
+      try {
+        final outcome = await bridge.restoreTrackDocument(
+          uri: move.newPath,
+          relativePath: move.oldRelativePath,
+        );
+        final restoredPath = outcome['restoredPath'] ?? '';
+        if (restoredPath.isEmpty) {
+          contentFailures.add(
+            ContentOrganizeFailure(
+              path: move.newPath,
+              code: 'rename_failed',
+              message: 'Android did not confirm the restored track path',
+            ),
+          );
+        } else {
+          contentRestores.add(
+            ContentOrganizeRestore(
+              path: move.newPath,
+              restoredPath: restoredPath,
+            ),
+          );
+        }
+      } on PlatformException catch (error) {
+        contentFailures.add(
+          ContentOrganizeFailure(
+            path: move.newPath,
+            code: _contentOrganizeErrorCode(error.code),
+            message: error.message ?? '',
+          ),
+        );
+      } catch (_) {
+        contentFailures.add(
+          ContentOrganizeFailure(path: move.newPath, code: 'rename_failed'),
+        );
+      }
+    }
+    final summary = await api.undoOrganizeLibraryTracks(
+      batchId: plan.batchId,
+      contentRestores: contentRestores,
+      contentFailures: contentFailures,
+    );
     if (summary.restored > 0) {
       try {
         await library.refresh();

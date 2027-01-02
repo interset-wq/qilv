@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -16,23 +17,59 @@ import 'package:qilv/theme/app_theme.dart';
 class _OrganizeApi extends ApiClient {
   _OrganizeApi() : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
 
-  final calls = <({List<String> paths, String template})>[];
+  final calls =
+      <
+        ({
+          List<String> paths,
+          String template,
+          List<ContentOrganizeMove> contentMoves,
+        })
+      >[];
+  final planCalls = <({List<String> paths, String template})>[];
   final undoCalls = <int>[];
+  final undoPlanCalls = <int>[];
   List<LocalTrack> libraryTracks = const [];
   TrackOrganizeSummary Function(List<String> paths)? summaryBuilder;
+  TrackOrganizeSummary Function(
+    List<String> paths,
+    List<ContentOrganizeMove> contentMoves,
+  )?
+  contentSummaryBuilder;
+  List<ContentOrganizePlanItem> Function(List<String> paths)? planBuilder;
   TrackOrganizeUndoSummary Function()? undoBuilder;
+  TrackOrganizeUndoPlan Function(int batchId)? undoPlanBuilder;
   void Function()? onUndo;
+  List<ContentOrganizeRestore> lastRestores = const [];
+  List<ContentOrganizeFailure> lastFailures = const [];
+
+  @override
+  Future<List<ContentOrganizePlanItem>> planContentOrganize(
+    List<String> paths, {
+    required String template,
+  }) async {
+    planCalls.add((paths: List.of(paths), template: template));
+    final custom = planBuilder;
+    if (custom != null) return custom(paths);
+    return const [];
+  }
 
   @override
   Future<TrackOrganizeSummary> organizeLibraryTracks(
     List<String> paths, {
     required String template,
+    List<ContentOrganizeMove> contentMoves = const [],
   }) async {
-    calls.add((paths: List.of(paths), template: template));
+    calls.add((
+      paths: List.of(paths),
+      template: template,
+      contentMoves: List.of(contentMoves),
+    ));
+    final contentCustom = contentSummaryBuilder;
+    if (contentCustom != null) return contentCustom(paths, contentMoves);
     final custom = summaryBuilder;
     if (custom != null) return custom(paths);
     return TrackOrganizeSummary(
-      renamed: paths.length,
+      renamed: paths.length + contentMoves.length,
       unchanged: 0,
       skipped: 0,
       failed: 0,
@@ -43,15 +80,35 @@ class _OrganizeApi extends ApiClient {
             newPath: '/music/new/${path.split('/').last}',
             status: 'renamed',
           ),
+        for (final move in contentMoves)
+          TrackOrganizeItemResult(
+            path: move.oldPath,
+            newPath: move.newPath,
+            status: 'renamed',
+          ),
       ],
     );
   }
 
   @override
-  Future<TrackOrganizeUndoSummary> undoOrganizeLibraryTracks({
+  Future<TrackOrganizeUndoPlan> planUndoOrganizeLibraryTracks({
     int batchId = 0,
   }) async {
+    undoPlanCalls.add(batchId);
+    final custom = undoPlanBuilder;
+    if (custom != null) return custom(batchId);
+    return TrackOrganizeUndoPlan(batchId: batchId);
+  }
+
+  @override
+  Future<TrackOrganizeUndoSummary> undoOrganizeLibraryTracks({
+    int batchId = 0,
+    List<ContentOrganizeRestore> contentRestores = const [],
+    List<ContentOrganizeFailure> contentFailures = const [],
+  }) async {
     undoCalls.add(batchId);
+    lastRestores = List.of(contentRestores);
+    lastFailures = List.of(contentFailures);
     onUndo?.call();
     final custom = undoBuilder;
     if (custom != null) return custom();
@@ -155,9 +212,17 @@ Widget _batchApp(
 void main() {
   setUp(resetOrganizeTemplateForTest);
 
-  test('local organize accepts absolute filesystem files only', () {
+  test('local organize accepts filesystem and Android SAF document paths', () {
     expect(supportsLocalFileOrganize(_track('/music/a.mp3')), isTrue);
     expect(supportsLocalFileOrganize(_track(r'C:\Music\a.flac')), isTrue);
+    expect(
+      supportsLocalFileOrganize(
+        _track(
+          'content://com.android.providers.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fsong.mp3',
+        ),
+      ),
+      isTrue,
+    );
     expect(
       supportsLocalFileOrganize(
         _track('content://media/external/audio/media/1'),
@@ -251,7 +316,10 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '整理文件'));
     await tester.pumpAndSettle();
     expect(find.text('整理与重命名文件'), findsOneWidget);
-    expect(find.textContaining('另有 1 首因不是本地文件路径将被跳过'), findsOneWidget);
+    expect(
+      find.textContaining('另有 1 首因不是可整理的本地文件或 Android SAF 文件夹曲目将被跳过'),
+      findsOneWidget,
+    );
 
     await tester.enterText(find.byType(TextField), '{artist}/{album}/{title}');
     await tester.pump();
@@ -535,5 +603,259 @@ void main() {
     expect(api.calls, hasLength(1));
     expect(api.calls.single.paths, ['/music/a.mp3']);
     expect(find.text('已重命名 1 首曲目'), findsOneWidget);
+  });
+
+  testWidgets('SAF content organize plans, moves natively, and commits', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const oldPath =
+        'content://com.android.providers.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fold.mp3';
+    const newPath =
+        'content://com.android.providers.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fsinger%2Fnew.mp3';
+    final api = _OrganizeApi();
+    final old = _track(oldPath, title: 'Old Title', artist: '歌手', album: '专辑');
+    final newTrack = old.withPath(newPath);
+    api.libraryTracks = [newTrack];
+    api.planBuilder = (paths) => [
+      ContentOrganizePlanItem(
+        path: paths.single,
+        status: 'ready',
+        base: 'root',
+        relativePath: '歌手/歌手 - Old Title.mp3',
+      ),
+    ];
+    api.contentSummaryBuilder = (paths, moves) => TrackOrganizeSummary(
+      renamed: moves.length,
+      unchanged: 0,
+      skipped: 0,
+      failed: 0,
+      batchId: 11,
+      results: [
+        for (final move in moves)
+          TrackOrganizeItemResult(
+            path: move.oldPath,
+            newPath: move.newPath,
+            status: 'renamed',
+          ),
+      ],
+    );
+    final channelCalls = <MethodCall>[];
+    const channel = MethodChannel('qilv/android');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          channelCalls.add(call);
+          if (call.method == 'organizeTrackDocument') {
+            return {
+              'status': 'renamed',
+              'oldPath': oldPath,
+              'newPath': newPath,
+              'oldRelativePath': 'old.mp3',
+              'newRelativePath': '歌手/歌手 - Old Title.mp3',
+            };
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    final player = _FakePlayerController();
+    await tester.pumpWidget(_batchApp(api, [old], player));
+    await tester.pump();
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '整理文件'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '开始整理'));
+    await tester.pumpAndSettle();
+
+    expect(api.planCalls, hasLength(1));
+    expect(api.planCalls.single.paths, [oldPath]);
+    expect(channelCalls.single.method, 'organizeTrackDocument');
+    expect(channelCalls.single.arguments, {
+      'uri': oldPath,
+      'base': 'root',
+      'relativePath': '歌手/歌手 - Old Title.mp3',
+    });
+    expect(api.calls, hasLength(1));
+    expect(api.calls.single.paths, isEmpty);
+    expect(api.calls.single.contentMoves, hasLength(1));
+    expect(api.calls.single.contentMoves.single.oldPath, oldPath);
+    expect(api.calls.single.contentMoves.single.newPath, newPath);
+    expect(api.calls.single.contentMoves.single.oldRelativePath, 'old.mp3');
+    expect(
+      api.calls.single.contentMoves.single.newRelativePath,
+      '歌手/歌手 - Old Title.mp3',
+    );
+    expect(player.appliedRenames, {oldPath: newPath});
+    expect(player.refreshedTracks.single.path, newPath);
+    expect(find.text('整理完成'), findsOneWidget);
+  });
+
+  testWidgets('SAF content organize reports native conflicts without commit', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const oldPath =
+        'content://com.android.providers.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fold.mp3';
+    final api = _OrganizeApi();
+    final old = _track(oldPath, title: 'Old Title', artist: '歌手', album: '专辑');
+    api.planBuilder = (paths) => [
+      ContentOrganizePlanItem(
+        path: paths.single,
+        status: 'ready',
+        base: 'parent',
+        relativePath: 'Old Title.mp3',
+      ),
+    ];
+    const channel = MethodChannel('qilv/android');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'organizeTrackDocument') {
+            throw PlatformException(
+              code: 'already_exists',
+              message: 'Destination file already exists',
+            );
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    final player = _FakePlayerController();
+    await tester.pumpWidget(_batchApp(api, [old], player));
+    await tester.pump();
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '整理文件'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '开始整理'));
+    await tester.pumpAndSettle();
+
+    expect(api.calls, isEmpty);
+    expect(find.text('整理文件失败'), findsOneWidget);
+    expect(find.textContaining('目标文件已存在，未覆盖。'), findsOneWidget);
+    expect(player.appliedRenames, isNull);
+  });
+
+  testWidgets('SAF content undo restores natively before backend commit', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const oldPath =
+        'content://com.android.providers.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fold.mp3';
+    const newPath =
+        'content://com.android.providers.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fsinger%2Fnew.mp3';
+    final api = _OrganizeApi();
+    final old = _track(oldPath, title: 'Old Title');
+    final newTrack = old.withPath(newPath);
+    api.libraryTracks = [newTrack];
+    api.planBuilder = (paths) => [
+      ContentOrganizePlanItem(
+        path: paths.single,
+        status: 'ready',
+        base: 'root',
+        relativePath: 'singer/new.mp3',
+      ),
+    ];
+    api.contentSummaryBuilder = (_, moves) => TrackOrganizeSummary(
+      renamed: 1,
+      unchanged: 0,
+      skipped: 0,
+      failed: 0,
+      batchId: 12,
+      results: [
+        TrackOrganizeItemResult(
+          path: oldPath,
+          newPath: newPath,
+          status: 'renamed',
+        ),
+      ],
+    );
+    api.undoPlanBuilder = (batchId) => TrackOrganizeUndoPlan(
+      batchId: batchId,
+      moves: const [
+        TrackOrganizeUndoMove(
+          position: 1,
+          kind: 'content',
+          oldPath: oldPath,
+          newPath: newPath,
+          oldRelativePath: 'old.mp3',
+          newRelativePath: 'singer/new.mp3',
+        ),
+      ],
+    );
+    api.undoBuilder = () => TrackOrganizeUndoSummary(
+      batchId: 12,
+      restored: 1,
+      failed: 0,
+      results: const [
+        TrackOrganizeUndoItemResult(
+          path: newPath,
+          restoredPath: oldPath,
+          status: 'restored',
+        ),
+      ],
+    );
+    api.onUndo = () => api.libraryTracks = [old];
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('qilv/android');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          if (call.method == 'organizeTrackDocument') {
+            return {
+              'status': 'renamed',
+              'oldPath': oldPath,
+              'newPath': newPath,
+              'oldRelativePath': 'old.mp3',
+              'newRelativePath': 'singer/new.mp3',
+            };
+          }
+          if (call.method == 'restoreTrackDocument') {
+            return {
+              'status': 'restored',
+              'restoredPath': oldPath,
+              'relativePath': 'old.mp3',
+            };
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    final player = _FakePlayerController();
+    await tester.pumpWidget(_batchApp(api, [old], player));
+    await tester.pump();
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '整理文件'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '开始整理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '撤销本次整理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '撤销整理'));
+    await tester.pumpAndSettle();
+
+    expect(calls.map((call) => call.method), [
+      'organizeTrackDocument',
+      'restoreTrackDocument',
+    ]);
+    expect(calls.last.arguments, {'uri': newPath, 'relativePath': 'old.mp3'});
+    expect(api.undoPlanCalls, [12]);
+    expect(api.undoCalls, [12]);
+    expect(api.lastRestores, hasLength(1));
+    expect(api.lastRestores.single.path, newPath);
+    expect(api.lastRestores.single.restoredPath, oldPath);
+    expect(api.lastFailures, isEmpty);
+    expect(player.appliedRenames, {newPath: oldPath});
+    expect(player.refreshedTracks.single.path, oldPath);
   });
 }

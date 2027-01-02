@@ -12,7 +12,7 @@ import (
 // portable JSON structure.
 func (s *Store) ExportBackup(ctx context.Context) (Backup, error) {
 	backup := Backup{
-		Version: 3, ExportedAt: time.Now().UTC(),
+		Version: 4, ExportedAt: time.Now().UTC(),
 		Tracks: []Track{}, Playlists: []BackupPlaylist{},
 		OrganizeBatches: []BackupOrganizeBatch{},
 	}
@@ -118,7 +118,7 @@ ORDER BY b.id`)
 	}
 	for _, batch := range pending {
 		moveRows, err := s.db.QueryContext(ctx, `
-SELECT position, old_path, new_path
+SELECT position, old_path, new_path, old_relative, new_relative
 FROM organize_items
 WHERE batch_id = ? AND undone = 0
 ORDER BY position`, batch.id)
@@ -128,7 +128,10 @@ ORDER BY position`, batch.id)
 		moves := make([]BackupOrganizeMove, 0)
 		for moveRows.Next() {
 			var move BackupOrganizeMove
-			if err := moveRows.Scan(&move.Position, &move.OldPath, &move.NewPath); err != nil {
+			if err := moveRows.Scan(
+				&move.Position, &move.OldPath, &move.NewPath,
+				&move.OldRelativePath, &move.NewRelativePath,
+			); err != nil {
 				moveRows.Close()
 				return Backup{}, err
 			}
@@ -153,7 +156,7 @@ ORDER BY position`, batch.id)
 // entries are added; existing tracks keep their identity while metadata and
 // favorites come from the backup. Tracks missing from the backup are untouched.
 func (s *Store) ImportBackup(ctx context.Context, backup Backup) (BackupSummary, error) {
-	if backup.Version != 1 && backup.Version != 2 && backup.Version != 3 {
+	if backup.Version < 1 || backup.Version > 4 {
 		return BackupSummary{}, fmt.Errorf("unsupported backup version %d", backup.Version)
 	}
 	if len(backup.Tracks) > 100000 || len(backup.Playlists) > 10000 || len(backup.Settings) > 1000 ||
@@ -253,7 +256,15 @@ ON CONFLICT(playlist_id, track_path) DO NOTHING`, playlistID, position, trackPat
 			if oldPath == "" || newPath == "" || oldPath == newPath {
 				continue
 			}
-			moves = append(moves, BackupOrganizeMove{OldPath: oldPath, NewPath: newPath})
+			oldRelative := strings.TrimSpace(move.OldRelativePath)
+			newRelative := strings.TrimSpace(move.NewRelativePath)
+			if len(oldRelative) > 4096 || len(newRelative) > 4096 {
+				return BackupSummary{}, errors.New("backup organize path is too long")
+			}
+			moves = append(moves, BackupOrganizeMove{
+				OldPath: oldPath, NewPath: newPath,
+				OldRelativePath: oldRelative, NewRelativePath: newRelative,
+			})
 		}
 		if len(moves) == 0 {
 			continue
@@ -278,8 +289,10 @@ INSERT INTO organize_batches(template, created_at) VALUES(?, ?)`, template, crea
 		}
 		for index, move := range moves {
 			if _, err := tx.ExecContext(ctx, `
-INSERT INTO organize_items(batch_id, position, old_path, new_path)
-VALUES(?, ?, ?, ?)`, batchID, index+1, move.OldPath, move.NewPath); err != nil {
+INSERT INTO organize_items(
+  batch_id, position, old_path, new_path, old_relative, new_relative
+) VALUES(?, ?, ?, ?, ?, ?)`, batchID, index+1, move.OldPath, move.NewPath,
+				move.OldRelativePath, move.NewRelativePath); err != nil {
 				return BackupSummary{}, err
 			}
 		}

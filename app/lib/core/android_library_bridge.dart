@@ -162,6 +162,47 @@ class AndroidLibraryBridge {
     });
   }
 
+  /// Renames or moves one Android SAF audio document through
+  /// DocumentsContract. [base] is `root` (relative to the granted tree root)
+  /// or `parent` (relative to the document's current folder). Returns status,
+  /// path, and relative-path fields reported by the native bridge.
+  Future<Map<String, String>> organizeTrackDocument({
+    required String uri,
+    required String base,
+    required String relativePath,
+  }) async {
+    if (!isAndroid || !uri.startsWith('content://')) {
+      throw UnsupportedError('Only Android SAF content URIs can be organized');
+    }
+    final data = await _channel.invokeMapMethod<String, dynamic>(
+      'organizeTrackDocument',
+      {'uri': uri, 'base': base, 'relativePath': relativePath},
+    );
+    return {
+      for (final entry in (data ?? const <String, dynamic>{}).entries)
+        entry.key: '${entry.value ?? ''}',
+    };
+  }
+
+  /// Restores one moved Android SAF audio document to [relativePath] inside
+  /// its granted tree. Returns the provider-assigned restored URI.
+  Future<Map<String, String>> restoreTrackDocument({
+    required String uri,
+    required String relativePath,
+  }) async {
+    if (!isAndroid || !uri.startsWith('content://')) {
+      throw UnsupportedError('Only Android SAF content URIs can be restored');
+    }
+    final data = await _channel.invokeMapMethod<String, dynamic>(
+      'restoreTrackDocument',
+      {'uri': uri, 'relativePath': relativePath},
+    );
+    return {
+      for (final entry in (data ?? const <String, dynamic>{}).entries)
+        entry.key: '${entry.value ?? ''}',
+    };
+  }
+
   /// Decodes a bounded section of a local file or remote stream with Android
   /// MediaCodec and returns its integrated loudness and peak level.
   Future<Map<String, dynamic>?> analyzeLoudness({

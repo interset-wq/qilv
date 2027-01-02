@@ -57,7 +57,9 @@ func TestBackupPreservesPendingOrganizeBatches(t *testing.T) {
 	defer source.Close()
 	batchID, err := source.CreateOrganizeBatch(ctx, "{artist}/{title}", []OrganizeMove{
 		{Position: 1, OldPath: `C:\Music\old-a.mp3`, NewPath: `C:\Music\Artist\a.mp3`},
-		{Position: 2, OldPath: `C:\Music\old-b.mp3`, NewPath: `C:\Music\Artist\b.mp3`},
+		{Position: 2, OldPath: `content://provider/tree/root/document/a.mp3`,
+			NewPath:         `content://provider/tree/root/document/b.mp3`,
+			OldRelativePath: `a.mp3`, NewRelativePath: `Artist/b.mp3`},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -69,12 +71,14 @@ func TestBackupPreservesPendingOrganizeBatches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if backup.Version != 3 || len(backup.OrganizeBatches) != 1 {
+	if backup.Version != 4 || len(backup.OrganizeBatches) != 1 {
 		t.Fatalf("backup = %#v", backup)
 	}
 	if len(backup.OrganizeBatches[0].Moves) != 1 ||
-		backup.OrganizeBatches[0].Moves[0].OldPath != `C:\Music\old-b.mp3` ||
-		backup.OrganizeBatches[0].Moves[0].NewPath != `C:\Music\Artist\b.mp3` {
+		backup.OrganizeBatches[0].Moves[0].OldPath != `content://provider/tree/root/document/a.mp3` ||
+		backup.OrganizeBatches[0].Moves[0].NewPath != `content://provider/tree/root/document/b.mp3` ||
+		backup.OrganizeBatches[0].Moves[0].OldRelativePath != `a.mp3` ||
+		backup.OrganizeBatches[0].Moves[0].NewRelativePath != `Artist/b.mp3` {
 		t.Fatalf("exported pending moves = %#v", backup.OrganizeBatches[0].Moves)
 	}
 
@@ -95,7 +99,9 @@ func TestBackupPreservesPendingOrganizeBatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	moves, err := target.OrganizeBatchMoves(ctx, latest.ID)
-	if err != nil || len(moves) != 1 || moves[0].OldPath != `C:\Music\old-b.mp3` {
+	if err != nil || len(moves) != 1 ||
+		moves[0].OldPath != `content://provider/tree/root/document/a.mp3` ||
+		moves[0].OldRelativePath != `a.mp3` || moves[0].NewRelativePath != `Artist/b.mp3` {
 		t.Fatalf("restored moves = %#v, err = %v", moves, err)
 	}
 	again, err := target.ImportBackup(ctx, backup)

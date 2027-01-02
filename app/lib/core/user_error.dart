@@ -65,6 +65,8 @@ String onlineErrorText(String? code, [String? fallback]) {
     'no_organize_history' => '没有可撤销的整理记录。',
     'invalid_batch' => '整理记录编号无效。',
     'rename_failed' => '重命名或移动文件失败，请检查文件权限或磁盘状态。',
+    'unsupported_operation' => '当前文件夹或文件提供方不支持该操作。',
+    'content_restore_required' => '该 Android 文件夹曲目需要在 Android 设备上恢复。',
     'metadata_invalid' => '歌曲信息不完整，请检查标题。',
     'file_not_found' => '找不到目标文件，可能已被移动或删除。',
     'query_required' => '请输入搜索内容。',

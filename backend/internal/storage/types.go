@@ -42,9 +42,11 @@ type BackupPlaylist struct {
 }
 
 type BackupOrganizeMove struct {
-	Position int    `json:"position"`
-	OldPath  string `json:"oldPath"`
-	NewPath  string `json:"newPath"`
+	Position        int    `json:"position"`
+	OldPath         string `json:"oldPath"`
+	NewPath         string `json:"newPath"`
+	OldRelativePath string `json:"oldRelativePath,omitempty"`
+	NewRelativePath string `json:"newRelativePath,omitempty"`
 }
 
 type BackupOrganizeBatch struct {
