@@ -11,10 +11,12 @@ import 'api_client.dart';
 import 'audio_handler.dart';
 import 'models.dart';
 import 'music_playlist.dart';
+import 'playback_rate.dart';
 import 'settings_controller.dart';
 
 part 'player_controller_snapshot.dart';
 part 'player_controller_crossfade.dart';
+part 'player_controller_rate.dart';
 part 'player_controller_recovery.dart';
 part 'player_controller_volume.dart';
 
@@ -134,6 +136,11 @@ class PlayerController extends ChangeNotifier {
   Object? error;
   bool shuffle = false;
   PlaybackRepeat repeat = PlaybackRepeat.all;
+
+  /// Normalized playback speed (0.5x–3.0x), restored from local preferences.
+  double playbackRate = 1.0;
+
+  String get playbackRateLabel => formatPlaybackRate(playbackRate);
   Timer? _sleepTimer;
   DateTime? sleepAt;
   Duration? sleepDuration;
@@ -170,7 +177,21 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> initialize() async {
     _listenToActivePlayer();
+    await _restorePlaybackRate();
     await _restoreSnapshot();
+  }
+
+  /// Changes playback speed without restarting the current track and persists
+  /// the choice for later sessions.
+  Future<void> setPlaybackRate(double rate) async {
+    final normalized = normalizePlaybackRate(rate);
+    if (normalized == playbackRate) return;
+    playbackRate = normalized;
+    _notify();
+    await _applyPlaybackRateTo(_player);
+    final standby = _standbyPlayer;
+    if (standby != null) await _applyPlaybackRateTo(standby);
+    await savePlaybackRate(normalized);
   }
 
   void _listenToActivePlayer() {
@@ -610,6 +631,7 @@ class PlayerController extends ChangeNotifier {
         ),
         play: false,
       );
+      await _applyPlaybackRateTo(_player);
       _hasMedia = true;
       _throwPendingStreamError();
       if (seekTo != null && seekTo > Duration.zero) {

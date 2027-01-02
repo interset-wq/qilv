@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import '../../core/playback_rate.dart';
 import '../../core/player_controller.dart';
 import '../library/track_actions.dart';
 import '../library/track_metadata_actions.dart';
@@ -13,6 +14,7 @@ import 'now_playing_lyrics.dart';
 import 'now_playing_metadata.dart';
 import 'now_playing_more_sheet.dart';
 import 'playback_actions.dart';
+import 'playback_rate_sheet.dart';
 import 'player_source_sheet.dart';
 import 'sleep_timer_sheet.dart';
 import '../shared/cover_art.dart';
@@ -25,6 +27,7 @@ typedef _NowPlayingState = ({
   bool shuffle,
   PlaybackRepeat repeat,
   bool sleepActive,
+  double playbackRate,
   Duration duration,
 });
 
@@ -85,6 +88,7 @@ class _NowPlayingViewState extends State<NowPlayingView> {
           shuffle: player.shuffle,
           repeat: player.repeat,
           sleepActive: player.sleepActive,
+          playbackRate: player.playbackRate,
           duration: player.duration,
         );
       },
@@ -435,6 +439,7 @@ class _NowPlayingViewState extends State<NowPlayingView> {
           track: track,
           showLyrics: _showLyrics,
           sleepActive: state.sleepActive,
+          playbackRate: state.playbackRate,
           onToggleLyrics: _toggleLyrics,
           onOpenQueue: widget.onOpenQueue,
         ),
@@ -572,6 +577,7 @@ class _NowPlayingActions extends StatelessWidget {
     required this.track,
     required this.showLyrics,
     required this.sleepActive,
+    required this.playbackRate,
     required this.onToggleLyrics,
     required this.onOpenQueue,
   });
@@ -579,6 +585,7 @@ class _NowPlayingActions extends StatelessWidget {
   final LocalTrack track;
   final bool showLyrics;
   final bool sleepActive;
+  final double playbackRate;
   final VoidCallback onToggleLyrics;
   final VoidCallback onOpenQueue;
 
@@ -652,6 +659,14 @@ class _NowPlayingActions extends StatelessWidget {
           label: showLyrics ? '封面' : '歌词',
           active: showLyrics,
           onPressed: onToggleLyrics,
+        ),
+        _SheetAction(
+          icon: Icons.speed_rounded,
+          label: (playbackRate - 1.0).abs() < 0.001
+              ? '倍速'
+              : formatPlaybackRate(playbackRate),
+          active: (playbackRate - 1.0).abs() > 0.001,
+          onPressed: () => showPlaybackRateSheet(context),
         ),
         _SheetAction(
           icon: Icons.bedtime_outlined,

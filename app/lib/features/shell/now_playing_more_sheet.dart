@@ -9,6 +9,7 @@ import '../library/track_actions.dart';
 import '../library/track_metadata_actions.dart';
 import '../shared/cover_art.dart';
 import 'playback_actions.dart';
+import 'playback_rate_sheet.dart';
 import 'player_source_sheet.dart';
 import 'track_info_sheet.dart';
 
@@ -208,6 +209,14 @@ class _NowPlayingMoreSheetState extends State<_NowPlayingMoreSheet> {
                     () => editLocalTrackMetadata(widget.hostContext, track),
                   ),
                 ),
+              ListTile(
+                leading: const Icon(Icons.speed_rounded),
+                title: const Text('播放速度'),
+                subtitle: const Text('调整当前播放速度（0.5x–3.0x）'),
+                onTap: () => _closeAndRun(
+                  () => showPlaybackRateSheet(widget.hostContext),
+                ),
+              ),
               ListTile(
                 leading: const Icon(Icons.info_outline_rounded),
                 title: const Text('歌曲信息'),

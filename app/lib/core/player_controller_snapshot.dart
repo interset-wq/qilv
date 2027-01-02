@@ -91,6 +91,7 @@ extension _PlayerControllerSnapshot on PlayerController {
           ? await const AndroidLibraryBridge().materializeTrack(track.path)
           : track.path;
       await _player.open(Media(path), play: false);
+      await _applyPlaybackRateTo(_player);
       _hasMedia = true;
       position = savedPosition;
       if (savedPosition > Duration.zero) {

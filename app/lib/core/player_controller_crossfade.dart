@@ -72,6 +72,7 @@ extension _PlayerControllerCrossfade on PlayerController {
         ),
         play: false,
       );
+      await _applyPlaybackRateTo(incoming);
       if (_disposed || generation != _crossfadeGeneration) {
         if (identical(incoming, _standbyPlayer)) {
           unawaited(incoming.pause().catchError((_) {}));
@@ -170,6 +171,7 @@ extension _PlayerControllerCrossfade on PlayerController {
     _crossfadeIncomingVolume = 100;
     _crossfadeGeneration++;
     _outputVolume = incomingVolume;
+    unawaited(_applyPlaybackRateTo(incoming).catchError((_) {}));
     unawaited(incoming.setVolume(incomingVolume).catchError((_) {}));
     unawaited(oldPlayer.setVolume(100).catchError((_) {}));
     unawaited(oldPlayer.pause().catchError((_) {}));

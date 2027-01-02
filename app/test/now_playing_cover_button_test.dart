@@ -129,6 +129,12 @@ class _CoverPlayer extends ChangeNotifier implements PlayerController {
   bool get sleepActive => false;
 
   @override
+  double get playbackRate => 1.0;
+
+  @override
+  Future<void> setPlaybackRate(double rate) async {}
+
+  @override
   String get resolvedFormat => '';
 
   @override
