@@ -41,7 +41,7 @@ This review covers the v3.0.0 codebase and its release inputs. No production sig
 - JSON backups include library roots, tracks (including favorites), playlists, and non-sensitive settings.
 - Backup import and export explicitly exclude online consent (`online.*`) and any setting containing `token`, `secret`, `cookie`, `password`, `credential`, `key`, or `auth`. Restoring a backup never enables online features without a new explicit consent.
 - SQLite schema migrations use `PRAGMA user_version` with sequential migrations and refuse databases from newer, unsupported schemas.
-- Android uses `/data/data/<package>/...` app-private storage; SAF tracks remain `content://` URIs and are never modified.
+- Android uses `/data/data/<package>/...` app-private storage; SAF tracks remain `content://` URIs. Scanning, playback, metadata calibration, and cover completion never modify the documents; only explicit confirmed tag writing copies to a temporary file and writes back through `ContentResolver` when Android grants write access.
 
 ## Dependency and license review
 

@@ -26,7 +26,7 @@ Completed downloads are published to the public music library: `~/Music/qilv/` o
 
 Calibrating metadata updates QILV's library display metadata only, so rescanning refreshes values from embedded tags unless you keep the edited display metadata (QILV preserves user-edited display metadata across rescans). Original files (including Android SAF `content://` documents) are untouched by calibration.
 
-To write metadata into a file itself, use the track menu `写入音频标签` or the batch action `写入标签`. After confirmation, QILV writes title/artist/album (and optionally a cover already cached in the library) into local MP3, FLAC, M4A/MP4 files through a temporary copy; Android SAF `content://` tracks are not modified and are skipped. The separate `转换格式并写入标签` action always creates a new file and never touches the original.
+To write metadata into a file itself, use the track menu `写入音频标签` or the batch action `写入标签`. After confirmation, QILV writes title/artist/album (and optionally a cover already cached in the library) into local MP3, FLAC, M4A/MP4 files through a temporary copy. Android `content://` tracks are also supported: QILV copies the track to a fresh temporary file, writes tags there, and writes the bytes back through Android's ContentResolver; this requires write permission for the track or its SAF folder, and tracks without write access fail individually with a permission error. If an older Android folder grant only has read access, re-select that folder from Settings/Library to grant write access. The separate `转换格式并写入标签` action always creates a new file and never touches the original.
 
 ## Are file-organize undo records included in backups?
 
