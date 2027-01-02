@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
+import '../../core/description_text.dart';
 import '../../core/models.dart';
 import '../../core/music_playlist.dart';
 import '../../core/online_controller.dart';
@@ -197,7 +198,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
         ? (ranking ? '未命名榜单' : (isAlbum ? '未命名专辑' : '未命名歌单'))
         : playlist.title.trim();
     final creator = playlist.creator.trim();
-    final description = playlist.description.trim();
+    final description = cleanProviderDescription(playlist.description).trim();
     final seed = playlist.sourceRef.collectionId.isNotEmpty
         ? playlist.sourceRef.collectionId
         : (playlist.id.isNotEmpty ? playlist.id : title);
@@ -238,6 +239,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: theme.colorScheme.surface,
+        bottomNavigationBar: SafeArea(top: false, child: const PlayerBar()),
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -442,10 +444,13 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                                                 text: description,
                                                 style: TextStyle(
                                                   color: Colors.white
-                                                      .withValues(alpha: .68),
+                                                      .withValues(alpha: .88),
                                                   fontSize: 12.5,
                                                   height: 1.55,
                                                 ),
+                                                expandedBackgroundColor: Colors
+                                                    .black
+                                                    .withValues(alpha: .62),
                                               ),
                                             ],
                                             const SizedBox(height: 18),
@@ -664,7 +669,6 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                           ],
                         ),
                       ),
-                      SafeArea(top: false, child: const PlayerBar()),
                     ],
                   ),
                 ),

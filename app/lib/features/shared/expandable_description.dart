@@ -9,6 +9,8 @@ class ExpandableDescription extends StatefulWidget {
     this.maxLines = 3,
     this.expandLabel = '展开全文',
     this.collapseLabel = '收起',
+    this.expandedBackgroundColor,
+    this.expandedPadding = const EdgeInsets.fromLTRB(12, 10, 12, 8),
   });
 
   final String text;
@@ -16,6 +18,11 @@ class ExpandableDescription extends StatefulWidget {
   final int maxLines;
   final String expandLabel;
   final String collapseLabel;
+
+  /// Optional contrast scrim shown only while expanded, for descriptions over
+  /// backdrops that fade into the page surface.
+  final Color? expandedBackgroundColor;
+  final EdgeInsetsGeometry expandedPadding;
 
   @override
   State<ExpandableDescription> createState() => _ExpandableDescriptionState();
@@ -36,7 +43,7 @@ class _ExpandableDescriptionState extends State<ExpandableDescription> {
         )..layout(maxWidth: constraints.maxWidth);
         final overflows = painter.didExceedMaxLines;
         final linkColor = widget.style.color ?? Colors.white;
-        return Column(
+        final content = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -68,6 +75,17 @@ class _ExpandableDescriptionState extends State<ExpandableDescription> {
               ),
           ],
         );
+        if (_expanded && widget.expandedBackgroundColor != null) {
+          return Container(
+            padding: widget.expandedPadding,
+            decoration: BoxDecoration(
+              color: widget.expandedBackgroundColor,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: content,
+          );
+        }
+        return content;
       },
     );
   }

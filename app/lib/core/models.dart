@@ -1,3 +1,4 @@
+import 'description_text.dart';
 import 'local_metadata.dart';
 import 'remote_track.dart';
 export 'remote_track.dart';
@@ -436,7 +437,9 @@ class RemoteTopList {
     source: (json['source'] ?? '').toString(),
     cover: (json['cover'] ?? '').toString(),
     updateFrequency: (json['update_frequency'] ?? '').toString(),
-    description: (json['description'] ?? '').toString(),
+    description: cleanProviderDescription(
+      (json['description'] ?? '').toString(),
+    ),
     trackCount: (json['track_count'] as num?)?.toInt() ?? 0,
     playCount: (json['play_count'] as num?)?.toInt() ?? 0,
     link: (json['link'] ?? '').toString(),
@@ -474,7 +477,9 @@ class RemotePlaylist {
     trackCount: (json['track_count'] as num?)?.toInt() ?? 0,
     playCount: (json['play_count'] as num?)?.toInt() ?? 0,
     creator: (json['creator'] ?? '').toString(),
-    description: (json['description'] ?? '').toString(),
+    description: cleanProviderDescription(
+      (json['description'] ?? '').toString(),
+    ),
     link: (json['link'] ?? '').toString(),
     raw: Map<String, dynamic>.from(json),
   );

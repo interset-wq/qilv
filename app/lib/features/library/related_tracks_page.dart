@@ -367,6 +367,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: theme.colorScheme.surface,
+        bottomNavigationBar: SafeArea(top: false, child: const PlayerBar()),
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -557,7 +558,6 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                           ],
                         ),
                       ),
-                      SafeArea(top: false, child: const PlayerBar()),
                     ],
                   ),
                 ),

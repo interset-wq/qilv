@@ -308,6 +308,7 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: theme.colorScheme.surface,
+        bottomNavigationBar: SafeArea(top: false, child: const PlayerBar()),
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -541,7 +542,6 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
                           ],
                         ),
                       ),
-                      SafeArea(top: false, child: const PlayerBar()),
                     ],
                   ),
                 ),

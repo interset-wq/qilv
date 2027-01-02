@@ -220,6 +220,7 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: theme.colorScheme.surface,
+        bottomNavigationBar: SafeArea(top: false, child: const PlayerBar()),
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -596,7 +597,6 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                           ],
                         ),
                       ),
-                      SafeArea(top: false, child: const PlayerBar()),
                     ],
                   ),
                 ),

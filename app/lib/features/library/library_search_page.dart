@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/library_controller.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/state_views.dart';
+import '../shell/player_bar.dart';
 import 'track_row.dart';
 
 /// Dedicated local-library search page opened from the Library search box.
@@ -57,7 +58,9 @@ class _LibrarySearchPageState extends State<LibrarySearchPage> {
         }
       },
       child: Scaffold(
+        bottomNavigationBar: SafeArea(top: false, child: const PlayerBar()),
         body: SafeArea(
+          bottom: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 8, 16, 0),
             child: Column(

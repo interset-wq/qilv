@@ -7,6 +7,7 @@ import '../../core/online_controller.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
+import '../shell/player_bar.dart';
 import 'discover_results.dart';
 
 /// Dedicated mobile search page opened from the Discover search box.
@@ -56,7 +57,9 @@ class _DiscoverSearchPageState extends State<DiscoverSearchPage> {
         final showRecent =
             _query.text.trim().isEmpty && discovery.recentQueries.isNotEmpty;
         return Scaffold(
+          bottomNavigationBar: SafeArea(top: false, child: const PlayerBar()),
           body: SafeArea(
+            bottom: false,
             child: Column(
               children: [
                 Padding(
