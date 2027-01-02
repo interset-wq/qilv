@@ -48,6 +48,10 @@ Yes. In the full-screen player tap `倍速` (or open More → `播放速度`) an
 
 Yes. Use the sort button next to `全部歌曲` or `我的收藏` (and in the desktop library action row) to choose default order, title, artist, album, duration (longest first), or file size (largest first). The choice is saved on this device and applies to local songs, search results, and favorites. `最近播放` stays chronological, and local playlists keep their manual order.
 
+## How do I fill missing covers or lyrics?
+
+Open Toolbox → `补全封面与歌词`. QILV lists local library tracks missing a cached cover or local lyrics and lets you select some or all of them. After confirmation it searches your enabled, non-preview online sources with strict title/artist/duration matching. Matched covers are stored in the local cover cache without changing metadata or audio files; matched lyrics are saved as a new same-name `.lrc` file beside the audio file and existing `.lrc` files are never overwritten. Android `content://` tracks support cover completion but not lyrics saving. Progress is shown inline with a cancel action, and per-track failures are reported in a summary dialog.
+
 ## How does QILV inspect duplicate tracks?
 
 Toolbox → `疑似重复曲目` groups files that share the same title, artist, and byte size. Each candidate shows its format, duration, derived bitrate, and size, and can be previewed in the playback queue. You can remove one index record or keep a chosen copy and remove the other records in that group after confirmation. To hide a candidate group without changing files or records, use `忽略此组重复候选`; hidden groups are listed under `已忽略` in the page header and can be restored at any time. QILV never deletes files from disk; removed files that still exist are indexed again on a later rescan.
