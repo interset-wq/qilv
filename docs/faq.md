@@ -30,7 +30,7 @@ To write metadata into a file itself, use the track menu `写入音频标签` or
 
 ## Can QILV rename or organize my music files?
 
-Yes, for local filesystem tracks (desktop and iOS app-managed imports): open the batch page and choose `整理文件`, or use `整理文件` in a track menu. Templates support `{artist}`, `{title}`, `{album}`, and `{id}`; templates containing `/` create subfolders under the matching library root (or the current folder when no root matches). QILV never overwrites an existing file and fails conflicting tracks individually. Successful renames update the library index, playlists, favorites, play history, listening statistics, cached local covers, same-name `.lrc` sidecars, and the live playback queue. Android SAF `content://` tracks are skipped.
+Yes, for local filesystem tracks (desktop and iOS app-managed imports): open the batch page and choose `整理文件`, or use `整理文件` in a track menu. Templates support `{artist}`, `{title}`, `{album}`, and `{id}`; templates containing `/` create subfolders under the matching library root (or the current folder when no root matches). QILV never overwrites an existing file and fails conflicting tracks individually. Successful renames update the library index, playlists, favorites, play history, listening statistics, cached local covers, same-name `.lrc` sidecars, and the live playback queue. Android SAF `content://` tracks are skipped. After organizing, use `撤销本次整理` in the result dialog or Toolbox → `撤销文件整理` to restore the latest batch in reverse order; QILV never overwrites files recreated at an original path, reports conflicts per track, and keeps partially failed batches retryable.
 
 ## Does the AI assistant send my library to the provider?
 
