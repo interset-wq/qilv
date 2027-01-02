@@ -74,6 +74,18 @@ class LibraryGaps {
 
 /// Toolbox endpoints for backups and duplicate ignore state.
 extension ApiClientToolbox on ApiClient {
+  /// Removes a configured library folder and its indexed tracks while leaving
+  /// files and Android documents untouched. Returns the number of removed
+  /// track records.
+  Future<int> removeLibraryRoot(String path) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/library/roots/remove',
+      body: {'path': path},
+    );
+    return (data['removed'] as num?)?.toInt() ?? 0;
+  }
+
   Future<Map<String, dynamic>> exportBackup() =>
       _request('GET', '/api/v1/backup');
 

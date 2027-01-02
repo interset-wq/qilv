@@ -92,6 +92,80 @@ func (s *Store) Roots(ctx context.Context) ([]Root, error) {
 	return roots, rows.Err()
 }
 
+// RemoveRoot removes a configured library root and all indexed tracks beneath
+// it without touching files on disk or Android documents. Playlist references
+// to removed tracks cascade through the tracks foreign key.
+func (s *Store) RemoveRoot(ctx context.Context, rootPath string) (int64, error) {
+	rootPath = strings.TrimSpace(rootPath)
+	if rootPath == "" {
+		return 0, errors.New("root path is required")
+	}
+	prefix := rootPath
+	separator := string(filepath.Separator)
+	if strings.HasPrefix(prefix, "content://") {
+		prefix = strings.TrimRight(prefix, "/")
+		separator = "/"
+	} else {
+		prefix = strings.TrimRight(prefix, `/\`)
+	}
+	if prefix == "" {
+		return 0, errors.New("root path is required")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `DELETE FROM library_roots WHERE path = ?`, rootPath)
+	if err != nil {
+		return 0, err
+	}
+	deleted, err := result.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if deleted == 0 {
+		return 0, sql.ErrNoRows
+	}
+	pattern := escapeLike(prefix+separator) + "%"
+	rows, err := tx.QueryContext(ctx,
+		`SELECT path FROM tracks WHERE path LIKE ? ESCAPE '\'`, pattern)
+	if err != nil {
+		return 0, err
+	}
+	var paths []string
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		paths = append(paths, path)
+	}
+	if err := rows.Close(); err != nil {
+		return 0, err
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	var removed int64
+	for _, path := range paths {
+		result, err := tx.ExecContext(ctx, `DELETE FROM tracks WHERE path = ?`, path)
+		if err != nil {
+			return 0, err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return 0, err
+		}
+		removed += affected
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return removed, nil
+}
+
 func (s *Store) UpsertTrack(ctx context.Context, track Track) error {
 	track.UpdatedAt = time.Now().UTC()
 	_, err := s.db.ExecContext(ctx, `

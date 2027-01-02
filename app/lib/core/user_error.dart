@@ -78,6 +78,8 @@ String onlineErrorText(String? code, [String? fallback]) {
     'prune_failed' => '清理曲库记录失败，请稍后重试。',
     'delete_failed' => '删除曲目失败，请稍后重试。',
     'invalid_root' => '请选择可用的曲库文件夹。',
+    'root_not_found' => '曲库中未找到该目录，请刷新后重试。',
+    'root_remove_failed' => '移除曲库目录失败，请稍后重试。',
     'invalid_path' => '文件路径无效或文件不存在。',
     'invalid_paths' => '请选择至少一首本地曲目。',
     'track_not_found' => '曲库中未找到该曲目，请重新扫描。',

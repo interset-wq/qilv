@@ -137,6 +137,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/library/summary", s.summary)
 	mux.HandleFunc("GET /api/v1/library/roots", s.roots)
 	mux.HandleFunc("POST /api/v1/library/roots", s.addRoot)
+	mux.HandleFunc("POST /api/v1/library/roots/remove", s.removeRoot)
 	mux.HandleFunc("POST /api/v1/library/scan", s.scan)
 	mux.HandleFunc("POST /api/v1/library/import", s.importTracks)
 	mux.HandleFunc("POST /api/v1/library/prune", s.pruneTracks)

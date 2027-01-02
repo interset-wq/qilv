@@ -20,6 +20,34 @@ func (s *Server) roots(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"roots": roots})
 }
 
+func (s *Server) removeRoot(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Path string `json:"path"`
+	}
+	if err := decodeJSON(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	path := strings.TrimSpace(request.Path)
+	if path == "" {
+		writeError(w, http.StatusBadRequest, "invalid_root", "A library folder path is required")
+		return
+	}
+	removed, err := s.store.RemoveRoot(r.Context(), path)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "root_not_found", "Library folder is not indexed")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "root_remove_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"path":    path,
+		"removed": removed,
+	})
+}
+
 func (s *Server) addRoot(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Path string `json:"path"`
