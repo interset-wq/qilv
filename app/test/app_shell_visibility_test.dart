@@ -63,4 +63,46 @@ void main() {
       expect(find.text('栖律助手'), findsNothing);
     },
   );
+
+  testWidgets('bottom nav highlights exactly one visible tab while switching', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(_app(SettingsController()));
+    await tester.pump();
+    await tester.pump();
+    final nav = find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.label == '主导航',
+    );
+    final primary = Theme.of(tester.element(nav)).colorScheme.primaryContainer;
+    void expectSingleHighlight() {
+      final containers = tester.widgetList<Container>(
+        find.descendant(of: nav, matching: find.byType(Container)),
+      );
+      final highlighted = containers
+          .where(
+            (container) =>
+                container.decoration is BoxDecoration &&
+                (container.decoration as BoxDecoration).color == primary,
+          )
+          .length;
+      expect(highlighted, 1);
+    }
+
+    expect(
+      find.descendant(of: nav, matching: find.byType(AnimatedContainer)),
+      findsNothing,
+    );
+    expectSingleHighlight();
+    await tester.tap(find.descendant(of: nav, matching: find.text('工具箱')));
+    await tester.pump();
+    expectSingleHighlight();
+    await tester.pump(const Duration(milliseconds: 90));
+    expectSingleHighlight();
+    await tester.pumpAndSettle();
+    expectSingleHighlight();
+  });
 }

@@ -492,8 +492,7 @@ class _AppShellState extends State<AppShell> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
+                            Container(
                               width: 48,
                               height: 28,
                               decoration: BoxDecoration(
