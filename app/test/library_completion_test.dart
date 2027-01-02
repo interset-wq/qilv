@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -8,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:qilv/core/api_client.dart';
 import 'package:qilv/core/library_completion.dart';
 import 'package:qilv/core/library_controller.dart';
+import 'package:qilv/core/lyrics_source.dart';
 import 'package:qilv/core/models.dart';
 import 'package:qilv/core/online_controller.dart';
 import 'package:qilv/features/toolbox/library_gaps_page.dart';
@@ -339,5 +341,117 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('请先在「设置 → 音源与账号」中开启在线功能'), findsOneWidget);
     expect(backend.coverBodies, isEmpty);
+  });
+
+  test('loadLocalTrackLyrics reads SAF sidecar through platform bridge', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('qilv/android');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'readTrackLyrics') return '[00:00]saf lyric';
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    final api = ApiClient(
+      baseUrl: 'http://test.local',
+      token: 't',
+      client: _CompletionBackend(const []).client,
+    );
+    const path =
+        'content://com.android.providers.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fsong.mp3';
+    expect(await loadLocalTrackLyrics(api, path), '[00:00]saf lyric');
+  });
+
+  testWidgets('missing media page checks and writes SAF content lyrics', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({});
+    const firstPath =
+        'content://com.android.providers.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fsong1.mp3';
+    const secondPath =
+        'content://com.android.providers.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fsong2.mp3';
+    final writes = <Map<dynamic, dynamic>>[];
+    const channel = MethodChannel('qilv/android');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'readTrackLyrics') {
+            final args = call.arguments as Map;
+            return '${args['uri']}'.contains('song2') ? '[00:00]已有歌词' : '';
+          }
+          if (call.method == 'writeTrackLyrics') {
+            writes.add(Map<dynamic, dynamic>.from(call.arguments as Map));
+            return {'uri': '$firstPath.lrc', 'name': 'song1.lrc'};
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    final firstTrack = LocalTrack(
+      path: firstPath,
+      title: '夜曲',
+      artist: '歌手',
+      album: '专辑',
+      format: 'mp3',
+      size: 1024,
+      duration: 200,
+      favorite: false,
+    );
+    final secondTrack = LocalTrack(
+      path: secondPath,
+      title: '晴天',
+      artist: '歌手',
+      album: '专辑',
+      format: 'mp3',
+      size: 1024,
+      duration: 200,
+      favorite: false,
+    );
+    final backend = _CompletionBackend([
+      {
+        'track': _trackJson(firstTrack),
+        'missingCover': false,
+        'missingLyrics': false,
+        'contentLyricsCheck': true,
+      },
+      {
+        'track': _trackJson(secondTrack),
+        'missingCover': false,
+        'missingLyrics': false,
+        'contentLyricsCheck': true,
+      },
+    ]);
+    final api = ApiClient(
+      baseUrl: 'http://test.local',
+      token: 't',
+      client: backend.client,
+    );
+    await tester.pumpWidget(_pageApp(api, _online(api)));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('发现 0 首缺少封面、1 首缺少歌词'), findsOneWidget);
+    expect(find.text('缺封面'), findsNothing);
+    expect(find.text('缺歌词'), findsOneWidget);
+    expect(find.text('夜曲'), findsOneWidget);
+    expect(find.text('晴天'), findsNothing);
+
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('补全歌词（1）'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '开始补全'));
+    await tester.pumpAndSettle();
+
+    expect(writes, [
+      {'uri': firstPath, 'lyrics': '[00:00]夜曲歌词'},
+    ]);
+    expect(backend.lyricsBodies, isEmpty);
+    expect(find.text('歌词补全：成功 1 首'), findsOneWidget);
   });
 }

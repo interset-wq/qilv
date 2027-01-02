@@ -135,6 +135,33 @@ class AndroidLibraryBridge {
     await _channel.invokeMethod<bool>('deleteMusicUri', {'uri': uri});
   }
 
+  /// Reads a same-name `.lrc` sidecar next to an Android SAF document URI.
+  /// Returns an empty string when the URI is not a SAF document or has no
+  /// reachable sidecar.
+  Future<String> readTrackLyrics(String uri) async {
+    if (!isAndroid || !uri.startsWith('content://')) return '';
+    final lyrics = await _channel.invokeMethod<String>('readTrackLyrics', {
+      'uri': uri,
+    });
+    return lyrics ?? '';
+  }
+
+  /// Creates a same-name `.lrc` sidecar next to an Android SAF document URI.
+  /// Throws a [PlatformException] with `already_exists`, `permission_denied`,
+  /// or `unsupported_operation` when the sidecar cannot be created.
+  Future<void> writeTrackLyrics({
+    required String uri,
+    required String lyrics,
+  }) async {
+    if (!isAndroid || !uri.startsWith('content://')) {
+      throw UnsupportedError('Only Android SAF content URIs support lyrics');
+    }
+    await _channel.invokeMethod<Map<dynamic, dynamic>>('writeTrackLyrics', {
+      'uri': uri,
+      'lyrics': lyrics,
+    });
+  }
+
   /// Decodes a bounded section of a local file or remote stream with Android
   /// MediaCodec and returns its integrated loudness and peak level.
   Future<Map<String, dynamic>?> analyzeLoudness({

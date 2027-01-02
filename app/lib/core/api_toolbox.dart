@@ -32,11 +32,13 @@ class LibraryGapTrack {
     required this.track,
     required this.missingCover,
     required this.missingLyrics,
+    this.contentLyricsCheck = false,
   });
 
   final LocalTrack track;
   final bool missingCover;
   final bool missingLyrics;
+  final bool contentLyricsCheck;
 
   factory LibraryGapTrack.fromJson(Map<String, dynamic> json) {
     final rawTrack = json['track'];
@@ -48,6 +50,7 @@ class LibraryGapTrack {
       ),
       missingCover: json['missingCover'] == true,
       missingLyrics: json['missingLyrics'] == true,
+      contentLyricsCheck: json['contentLyricsCheck'] == true,
     );
   }
 }

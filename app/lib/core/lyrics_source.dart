@@ -1,6 +1,25 @@
+import 'android_library_bridge.dart';
+import 'api_client.dart';
 import 'models.dart';
 import 'online_controller.dart';
 import 'playback_source.dart';
+
+/// Reads local lyrics for [path]: filesystem tracks go through the core's
+/// sidecar/embedded reader, while Android SAF `content://` documents read a
+/// same-name `.lrc` sidecar through the native bridge.
+Future<String> loadLocalTrackLyrics(ApiClient api, String path) async {
+  final trimmed = path.trim();
+  if (trimmed.toLowerCase().startsWith('content://')) {
+    const bridge = AndroidLibraryBridge();
+    if (!bridge.isAndroid) return '';
+    try {
+      return await bridge.readTrackLyrics(trimmed);
+    } catch (_) {
+      return '';
+    }
+  }
+  return api.trackLyrics(trimmed);
+}
 
 /// Finds the best online provider track whose lyrics can be used for [track].
 /// When [preferredSource] is empty the user's enabled source priority is used.

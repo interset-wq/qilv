@@ -18,9 +18,10 @@ const (
 )
 
 type libraryGapTrack struct {
-	Track         storage.Track `json:"track"`
-	MissingCover  bool          `json:"missingCover"`
-	MissingLyrics bool          `json:"missingLyrics"`
+	Track              storage.Track `json:"track"`
+	MissingCover       bool          `json:"missingCover"`
+	MissingLyrics      bool          `json:"missingLyrics"`
+	ContentLyricsCheck bool          `json:"contentLyricsCheck"`
 }
 
 // libraryGaps lists local library tracks that still lack a cached local cover
@@ -40,13 +41,14 @@ func (s *Server) libraryGaps(w http.ResponseWriter, r *http.Request) {
 		if _, _, found := localTrackLyrics(track.Path); isFilesystemTrackPath(track.Path) {
 			lyricsMissing = !found
 		}
+		contentLyricsCheck := strings.HasPrefix(strings.ToLower(track.Path), "content://")
 		if coverMissing {
 			missingCover++
 		}
 		if lyricsMissing {
 			missingLyrics++
 		}
-		if !coverMissing && !lyricsMissing {
+		if !coverMissing && !lyricsMissing && !contentLyricsCheck {
 			continue
 		}
 		totalGapTracks++
@@ -54,9 +56,10 @@ func (s *Server) libraryGaps(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		gaps = append(gaps, libraryGapTrack{
-			Track:         s.withCovers([]storage.Track{track})[0],
-			MissingCover:  coverMissing,
-			MissingLyrics: lyricsMissing,
+			Track:              s.withCovers([]storage.Track{track})[0],
+			MissingCover:       coverMissing,
+			MissingLyrics:      lyricsMissing,
+			ContentLyricsCheck: contentLyricsCheck,
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{

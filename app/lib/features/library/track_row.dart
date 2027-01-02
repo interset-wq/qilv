@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/library_controller.dart';
+import '../../core/lyrics_source.dart';
 import '../../core/models.dart';
 import '../../core/playback_source.dart';
 import '../../core/player_controller.dart';
@@ -304,7 +305,7 @@ class TrackRow extends StatelessWidget {
               ),
               Expanded(
                 child: FutureBuilder<String>(
-                  future: api.trackLyrics(track.path),
+                  future: loadLocalTrackLyrics(api, track.path),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState != ConnectionState.done) {
                       return const Center(child: CircularProgressIndicator());
@@ -320,7 +321,7 @@ class TrackRow extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.all(24),
                           child: Text(
-                            '未找到本地歌词。\n请把同名 .lrc 文件放在音频文件旁；Android 的 content:// 曲目暂不支持读取同目录歌词。',
+                            '未找到本地歌词。\n请把同名 .lrc 文件放在音频文件旁；Android SAF 文件夹曲目会读取同目录 .lrc，MediaStore 曲目暂不支持。',
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(

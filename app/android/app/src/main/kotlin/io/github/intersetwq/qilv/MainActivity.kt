@@ -24,6 +24,7 @@ import io.flutter.plugin.common.MethodChannel
 import io.github.intersetwq.qilv.core.qilvcore.Qilvcore
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -33,6 +34,8 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.Executors
+
+private class ContentConflictException(message: String) : IOException(message)
 
 class MainActivity : AudioServiceActivity() {
     private val worker = Executors.newSingleThreadExecutor()
@@ -196,6 +199,29 @@ class MainActivity : AudioServiceActivity() {
                     runInBackground(result) {
                         writeTrackContent(Uri.parse(uri), inputPath)
                         true
+                    }
+                }
+            }
+            "readTrackLyrics" -> {
+                val uri = call.argument<String>("uri")
+                if (uri.isNullOrBlank()) {
+                    result.error("invalid_track_uri", "A content URI is required", null)
+                } else {
+                    runInBackground(result) { readTrackLyrics(Uri.parse(uri)) }
+                }
+            }
+            "writeTrackLyrics" -> {
+                val uri = call.argument<String>("uri")
+                val lyrics = call.argument<String>("lyrics")
+                if (uri.isNullOrBlank() || lyrics == null) {
+                    result.error(
+                        "invalid_track_uri",
+                        "A content URI and lyrics content are required",
+                        null,
+                    )
+                } else {
+                    runInBackground(result) {
+                        writeTrackLyrics(Uri.parse(uri), lyrics)
                     }
                 }
             }
@@ -916,6 +942,133 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    private data class TreeDocumentInfo(
+        val treeUri: Uri,
+        val parentDocumentId: String,
+        val parentDocumentUri: Uri,
+    )
+
+    private fun treeDocumentInfo(uri: Uri): TreeDocumentInfo? {
+        val segments = uri.pathSegments
+        if (
+            segments.size < 4 ||
+            segments[0] != "tree" ||
+            segments[2] != "document"
+        ) {
+            return null
+        }
+        val authority = uri.authority ?: return null
+        val treeDocumentId = segments[1]
+        val documentId = segments[3]
+        val parentDocumentId = if (documentId.contains('/')) {
+            documentId.substringBeforeLast('/')
+        } else {
+            treeDocumentId
+        }
+        val treeUri = DocumentsContract.buildTreeDocumentUri(authority, treeDocumentId)
+        val parentDocumentUri = DocumentsContract.buildDocumentUriUsingTree(
+            treeUri,
+            parentDocumentId,
+        )
+        return TreeDocumentInfo(treeUri, parentDocumentId, parentDocumentUri)
+    }
+
+    private fun findChildDocument(info: TreeDocumentInfo, displayName: String): Uri? {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+            info.treeUri,
+            info.parentDocumentId,
+        )
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        )
+        contentResolver.query(childrenUri, columns, null, null, null)?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            )
+            val nameColumn = cursor.getColumnIndexOrThrow(
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            )
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(nameColumn).orEmpty()
+                if (name.equals(displayName, ignoreCase = true)) {
+                    val id = cursor.getString(idColumn) ?: continue
+                    return DocumentsContract.buildDocumentUriUsingTree(info.treeUri, id)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun readTrackLyrics(uri: Uri): String? {
+        if (uri.scheme != "content") return null
+        val info = treeDocumentInfo(uri) ?: return null
+        val name = displayName(uri)
+        if (name.isBlank()) return null
+        val lyricsName = name.substringBeforeLast('.', name) + ".lrc"
+        val lyricsUri = findChildDocument(info, lyricsName) ?: return null
+        contentResolver.openInputStream(lyricsUri)?.use { input ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (output.size() + read > MAX_LYRICS_BYTES) return null
+                output.write(buffer, 0, read)
+            }
+            return output.toByteArray().toString(Charsets.UTF_8)
+        }
+        return null
+    }
+
+    private fun writeTrackLyrics(uri: Uri, lyrics: String): Map<String, Any> {
+        if (uri.scheme != "content") {
+            throw UnsupportedOperationException(
+                "Lyrics sidecar files are only supported for SAF folder documents",
+            )
+        }
+        val info = treeDocumentInfo(uri) ?: throw UnsupportedOperationException(
+            "Lyrics sidecar files are only supported for SAF folder documents",
+        )
+        val name = displayName(uri)
+        if (name.isBlank()) throw IOException("Unable to resolve the track file name")
+        val lyricsName = name.substringBeforeLast('.', name) + ".lrc"
+        if (findChildDocument(info, lyricsName) != null) {
+            throw ContentConflictException("A lyrics file already exists for this track")
+        }
+        val created = try {
+            DocumentsContract.createDocument(
+                contentResolver,
+                info.parentDocumentUri,
+                "text/plain",
+                lyricsName,
+            )
+        } catch (error: SecurityException) {
+            throw error
+        } catch (error: UnsupportedOperationException) {
+            throw UnsupportedOperationException(
+                "The selected folder does not support creating lyrics files",
+                error,
+            )
+        } catch (error: Exception) {
+            throw IOException("Unable to create the lyrics file", error)
+        } ?: throw IOException("Unable to create the lyrics file")
+        try {
+            val output = contentResolver.openOutputStream(created, "wt")
+                ?: throw IOException("Unable to open the lyrics file for writing")
+            output.use { stream ->
+                stream.write(lyrics.toByteArray(Charsets.UTF_8))
+            }
+        } catch (error: Exception) {
+            try {
+                DocumentsContract.deleteDocument(contentResolver, created)
+            } catch (_: Exception) {
+            }
+            throw error
+        }
+        return mapOf("uri" to created.toString(), "name" to lyricsName)
+    }
+
     private fun pruneAudioCache(directory: File, keep: File) {
         val files = directory.listFiles()?.filter(File::isFile) ?: return
         var totalBytes = files.sumOf(File::length)
@@ -1008,10 +1161,11 @@ class MainActivity : AudioServiceActivity() {
                 runOnUiThread { result.success(value) }
             } catch (error: Exception) {
                 runOnUiThread {
-                    val code = if (error is SecurityException) {
-                        "permission_denied"
-                    } else {
-                        "android_library_error"
+                    val code = when (error) {
+                        is SecurityException -> "permission_denied"
+                        is ContentConflictException -> "already_exists"
+                        is UnsupportedOperationException -> "unsupported_operation"
+                        else -> "android_library_error"
                     }
                     result.error(code, error.message ?: error.javaClass.simpleName, null)
                 }
@@ -1062,6 +1216,7 @@ class MainActivity : AudioServiceActivity() {
         private const val REQUEST_AUDIO_PERMISSION = 43824
         private const val MEDIA_MUSIC_ROOT = "content://media/external/audio/media"
         private const val MAX_AUDIO_CACHE_BYTES = 512L * 1024 * 1024
+        private const val MAX_LYRICS_BYTES = 512 * 1024
         private const val MAX_COVER_BYTES = 8 * 1024 * 1024
         private val audioFormats = setOf(
             "aac", "aiff", "flac", "m4a", "mp3", "ogg", "opus", "wav", "wma",

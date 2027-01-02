@@ -63,9 +63,10 @@ func TestLibraryGapsAndSaveLyrics(t *testing.T) {
 	}
 	var gaps struct {
 		Tracks []struct {
-			Track         storage.Track `json:"track"`
-			MissingCover  bool          `json:"missingCover"`
-			MissingLyrics bool          `json:"missingLyrics"`
+			Track              storage.Track `json:"track"`
+			MissingCover       bool          `json:"missingCover"`
+			MissingLyrics      bool          `json:"missingLyrics"`
+			ContentLyricsCheck bool          `json:"contentLyricsCheck"`
 		} `json:"tracks"`
 		MissingCover  int  `json:"missingCover"`
 		MissingLyrics int  `json:"missingLyrics"`
@@ -92,7 +93,10 @@ func TestLibraryGapsAndSaveLyrics(t *testing.T) {
 	contentGap := false
 	for _, gap := range gaps.Tracks {
 		if gap.Track.Path == contentPath {
-			contentGap = gap.MissingCover && !gap.MissingLyrics
+			contentGap = gap.MissingCover && !gap.MissingLyrics && gap.ContentLyricsCheck
+		}
+		if gap.Track.Path == gapPath && gap.ContentLyricsCheck {
+			t.Fatalf("filesystem gap marked for content lyrics check: %#v", gap)
 		}
 	}
 	if !contentGap {

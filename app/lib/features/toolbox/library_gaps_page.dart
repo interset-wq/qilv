@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/android_library_bridge.dart';
 import '../../core/api_client.dart';
 import '../../core/library_completion.dart';
 import '../../core/library_controller.dart';
@@ -40,7 +42,49 @@ class _LibraryGapsPageState extends State<LibraryGapsPage> {
       _loadError = null;
     });
     try {
-      final gaps = await context.read<ApiClient>().libraryGaps();
+      var gaps = await context.read<ApiClient>().libraryGaps();
+      if (gaps.tracks.any((item) => item.contentLyricsCheck)) {
+        const bridge = AndroidLibraryBridge();
+        final adjusted = <LibraryGapTrack>[];
+        var missingCover = 0;
+        var missingLyrics = 0;
+        for (final item in gaps.tracks) {
+          var lyricsMissing = item.missingLyrics;
+          if (item.contentLyricsCheck) {
+            lyricsMissing = false;
+            if (bridge.isAndroid) {
+              try {
+                lyricsMissing = (await bridge.readTrackLyrics(item.track.path))
+                    .trim()
+                    .isEmpty;
+              } catch (_) {
+                // An unreadable provider stays out of the gap list rather
+                // than producing a misleading missing-lyrics badge.
+                lyricsMissing = false;
+              }
+            }
+          }
+          if (item.missingCover) missingCover++;
+          if (lyricsMissing) missingLyrics++;
+          if (item.missingCover || lyricsMissing) {
+            adjusted.add(
+              LibraryGapTrack(
+                track: item.track,
+                missingCover: item.missingCover,
+                missingLyrics: lyricsMissing,
+                contentLyricsCheck: item.contentLyricsCheck,
+              ),
+            );
+          }
+        }
+        gaps = LibraryGaps(
+          tracks: adjusted,
+          missingCover: missingCover,
+          missingLyrics: missingLyrics,
+          total: adjusted.length,
+          truncated: gaps.truncated,
+        );
+      }
       if (!mounted) return;
       final available = {for (final item in gaps.tracks) item.track.path};
       setState(() {
@@ -184,7 +228,26 @@ class _LibraryGapsPageState extends State<LibraryGapsPage> {
         if (match == null) return '未找到匹配的歌词音源';
         final lyrics = await online.fetchLyrics(match);
         if (lyrics.trim().isEmpty) return '匹配到的音源未返回歌词';
-        await api.saveTrackLyrics(path: track.path, lyrics: lyrics);
+        if (track.path.trim().toLowerCase().startsWith('content://')) {
+          if (!const AndroidLibraryBridge().isAndroid) {
+            return '仅 Android 支持保存内容 URI 歌词';
+          }
+          try {
+            await const AndroidLibraryBridge().writeTrackLyrics(
+              uri: track.path,
+              lyrics: lyrics,
+            );
+          } on PlatformException catch (error) {
+            return switch (error.code) {
+              'already_exists' => '歌词文件已存在，未覆盖',
+              'unsupported_operation' => '该曲目不在支持创建歌词的 SAF 文件夹中',
+              'permission_denied' => '缺少文件夹写入权限，请重新选择音乐文件夹授权',
+              _ => '写入歌词失败',
+            };
+          }
+        } else {
+          await api.saveTrackLyrics(path: track.path, lyrics: lyrics);
+        }
         return null;
       },
     );
@@ -331,7 +394,8 @@ class _LibraryGapsPageState extends State<LibraryGapsPage> {
                       children: [
                         Text(
                           '发现 ${gaps!.missingCover} 首缺少封面、${gaps.missingLyrics} 首缺少歌词。'
-                          ' Android 的 content:// 曲目可补全封面，歌词仅支持本地文件路径。',
+                          ' Android 的 content:// 曲目可补全封面；SAF 文件夹曲目还可将歌词保存为同目录 .lrc，'
+                          '需要文件夹写入权限，MediaStore 曲目暂不支持保存歌词。',
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontSize: 12,
                           ),

@@ -67,7 +67,7 @@ class _LyricsPageState extends State<LyricsPage> {
     try {
       var raw = '';
       if (preferLocal) {
-        raw = await api.trackLyrics(track.path);
+        raw = await loadLocalTrackLyrics(api, track.path);
         if (raw.trim().isEmpty && online.online.enabled) {
           try {
             final matched = await _resolveRemoteTrack(track, online);

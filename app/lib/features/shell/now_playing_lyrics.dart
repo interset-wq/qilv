@@ -62,7 +62,7 @@ class _NowPlayingLyricsState extends State<NowPlayingLyrics> {
     }
     var local = '';
     try {
-      local = await api.trackLyrics(track.path);
+      local = await loadLocalTrackLyrics(api, track.path);
     } catch (_) {
       local = '';
     }
