@@ -295,9 +295,31 @@ String _normalizeMatchText(String value) => value
     .replaceAll(RegExp(r'\s+'), '')
     .replaceAll(RegExp(r'[\(（\[【].*?[\)）\]】]'), '');
 
-/// Picks the candidate most likely to be the same recording. Exact title match
-/// is required, then artist overlap and duration proximity reinforce the match;
-/// unrelated covers or live versions are rejected rather than silently played.
+List<String> _artistTokens(String value) => value
+    .split(RegExp(r'[/,、&;；]'))
+    .map(_normalizeMatchText)
+    .where((token) => token.isNotEmpty)
+    .toList();
+
+bool _artistTokenMatches(String wanted, String candidate) {
+  if (wanted == candidate) return true;
+  if (wanted.length < 2 || candidate.length < 2) return false;
+  return wanted.contains(candidate) || candidate.contains(wanted);
+}
+
+bool _artistMatches(List<String> wantedTokens, List<String> candidateTokens) {
+  for (final wanted in wantedTokens) {
+    for (final candidate in candidateTokens) {
+      if (_artistTokenMatches(wanted, candidate)) return true;
+    }
+  }
+  return false;
+}
+
+/// Picks the candidate most likely to be the same recording. The normalized
+/// title and artist must both match; duration proximity chooses between
+/// otherwise valid versions. Unrelated covers, live versions, and mismatched
+/// artists are rejected rather than silently played.
 RemoteTrack? bestSourceMatch(
   Iterable<RemoteTrack> candidates, {
   required String title,
@@ -307,41 +329,36 @@ RemoteTrack? bestSourceMatch(
 }) {
   final wantedTitle = _normalizeMatchText(title);
   if (wantedTitle.isEmpty) return null;
-  String firstArtist(String value) {
-    final split = value.split(RegExp(r'[/,、&]'));
-    return split.isEmpty ? '' : _normalizeMatchText(split.first);
-  }
-
-  final wantedArtist = firstArtist(artist);
+  final wantedArtists = _artistTokens(artist);
   RemoteTrack? best;
   var bestScore = 0.0;
   for (final candidate in candidates) {
     if (sourceId.isNotEmpty && candidate.source != sourceId) continue;
     final candidateTitle = _normalizeMatchText(candidate.name);
-    var score = 0.0;
-    if (candidateTitle == wantedTitle) {
-      score += 6;
-    } else if (candidateTitle.contains(wantedTitle) ||
-        wantedTitle.contains(candidateTitle)) {
-      score += 2;
-    } else {
-      continue;
+    if (candidateTitle != wantedTitle) continue;
+
+    final candidateArtists = _artistTokens(candidate.artist);
+    if (wantedArtists.isNotEmpty) {
+      if (candidateArtists.isEmpty ||
+          !_artistMatches(wantedArtists, candidateArtists)) {
+        continue;
+      }
     }
-    final candidateArtist = _normalizeMatchText(candidate.artist);
-    if (candidateArtist.isNotEmpty &&
-        wantedArtist.isNotEmpty &&
-        (candidateArtist.contains(wantedArtist) ||
-            wantedArtist.contains(candidateArtist))) {
-      score += 3;
+
+    final durationDifference = (duration > 0 && candidate.duration > 0)
+        ? (duration - candidate.duration).abs()
+        : null;
+    if (durationDifference != null) {
+      if (wantedArtists.isEmpty && durationDifference > 8) continue;
+      if (durationDifference > 60) continue;
     }
-    if (duration > 0 && candidate.duration > 0) {
-      final difference = (duration - candidate.duration).abs();
-      if (difference <= 3) {
+
+    var score = 10.0;
+    if (durationDifference != null) {
+      if (durationDifference <= 3) {
         score += 4;
-      } else if (difference <= 8) {
-        score += 1;
-      } else if (difference > 30) {
-        score -= 3;
+      } else if (durationDifference <= 8) {
+        score += 2;
       }
     }
     if (candidate.isVip) score -= 0.5;
@@ -350,5 +367,5 @@ RemoteTrack? bestSourceMatch(
       best = candidate;
     }
   }
-  return bestScore >= 6 ? best : null;
+  return bestScore >= 10 ? best : null;
 }

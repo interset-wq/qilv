@@ -202,6 +202,85 @@ void main() {
     },
   );
 
+  test('bestSourceMatch rejects mismatched artists and unrelated titles', () {
+    const candidates = [
+      RemoteTrack(
+        id: 'wrong-artist',
+        name: '摇滚圣徒',
+        artist: '扁鹊心经',
+        album: '翻唱合集',
+        source: 'kugou',
+        duration: 215,
+      ),
+      RemoteTrack(
+        id: 'wrong-title',
+        name: '扁鹊心经',
+        artist: '周杰伦',
+        album: '翻唱合集',
+        source: 'kugou',
+        duration: 215,
+      ),
+      RemoteTrack(
+        id: 'correct',
+        name: '摇滚圣徒',
+        artist: '周杰伦',
+        album: '专辑',
+        source: 'kugou',
+        duration: 214,
+      ),
+    ];
+    expect(
+      bestSourceMatch(
+        candidates,
+        title: '摇滚圣徒',
+        artist: '周杰伦等歌手',
+        duration: 215,
+        sourceId: 'kugou',
+      )?.id,
+      'correct',
+    );
+    expect(
+      bestSourceMatch(
+        candidates.skip(2),
+        title: '摇滚圣徒',
+        artist: '周杰伦等歌手',
+        duration: 215,
+        sourceId: 'kugou',
+      )?.id,
+      'correct',
+    );
+    expect(
+      bestSourceMatch(
+        candidates.take(2),
+        title: '摇滚圣徒',
+        artist: '周杰伦等歌手',
+        duration: 215,
+        sourceId: 'kugou',
+      ),
+      isNull,
+    );
+    const unrelated = [
+      RemoteTrack(
+        id: 'medley',
+        name: '摇滚圣徒',
+        artist: '扁鹊心经',
+        album: '',
+        source: 'kugou',
+        duration: 215,
+      ),
+    ];
+    expect(
+      bestSourceMatch(
+        unrelated,
+        title: '摇滚圣徒',
+        artist: '周杰伦等歌手',
+        duration: 215,
+        sourceId: 'kugou',
+      ),
+      isNull,
+    );
+  });
+
   test(
     'remote bitrate falls back to provider CDN quality tag in stream URL',
     () {
