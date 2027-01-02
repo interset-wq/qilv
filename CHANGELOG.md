@@ -2,8 +2,16 @@
 
 All notable changes to QILV are documented here. Versions follow Semantic Versioning.
 
-## Unreleased
+## v3.1.0 - Media conversion, preview fallback and playback polish
 
+- Added download filename templates (`{artist}`, `{title}`, `{album}`, `{id}` and presets), download-time format conversion (Android M4A/AAC via MediaCodec; desktop M4A/MP3/FLAC via libmpv), and metadata/cover writing for MP3, FLAC, and M4A/MP4 with compressed covers (long edge 800px / JPEG 85; transparent PNG preserved).
+- Added a cover-in-metadata toggle and a local track “转换格式并写入标签” action that writes tags to a new file after two confirmations and never modifies the original audio.
+- Added Settings → 播放 → 试听自动换源 (enabled by default): preview-only playback automatically tries up to four other full sources and falls back to the original preview when none succeed. Source matching now requires normalized title and artist agreement and rejects unrelated durations.
+- Playback recovery now retries up to four alternate providers, excluding failed sources, before skipping an unplayable queue item.
+- Added animated QILV Lottie logo splash/sidebar branding with parallel audio initialization and a native launch paint; kept notification and media control icons in release builds.
+- Default library scanning now covers Music and Downloads on Android (MediaStore) and XDG desktop directories, with a persistent “扫描所有库目录” setting; local metadata repair handles legacy non-UTF-8 tags.
+- Added crossfade between tracks, local listening statistics, refined now-playing/queue/download UI, IME-safe shell controls, and Android physical-device verification for local conversion, tag embedding, and playback.
+- Improved source-switch verification: playlist locate/highlighting follows provider-id changes, and automatic/manual source switches avoid mismatched artists.
 - Expanded Settings → About with app version/build metadata, clickable GitHub repository and issue links, GitHub Releases update checking with version comparison and download dialog, in-app AGPL-3.0 license viewer, bundled third-party notices, and a shortcut to the complete Flutter/Dart dependency license list.
 - Fixed tool box duplicate-candidate layout overflowing on narrow phones: long paths, size labels, candidate counts, and the safety note now wrap or stack cleanly.
 - Enhanced Android media notification integration: replaced the generic status icon with the QILV logo vector, added notification accent color, album metadata, downscaled artwork, and authenticated cover loading with the QILV app logo as the fallback notification artwork.

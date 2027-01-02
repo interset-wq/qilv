@@ -90,7 +90,7 @@ The runtime capability matrix exposes the implemented feature flags `parseLink`,
 ## Download policy
 
 - Save location: `<core data dir>/downloads/` on every platform (app-private storage on Android/iOS, QILV data directory on desktop). Paths are sanitized and restricted to that directory.
-- Metadata/cover policy: downloaded bytes are stored as returned by the provider. QILV records metadata in the download job record and does not rewrite audio tags or embed cover art or lyrics into the file. On completion, the downloaded file is indexed into the local library (and linked into any local playlist import that queued it).
+- Metadata/cover policy: downloaded bytes are stored as returned by the provider, unless the user enables format conversion or metadata embedding. QILV can write title/artist/album and compressed cover art into MP3/FLAC/M4A tags (cover embedding is switchable) and can recode downloads/local copies; local conversion writes a new file and never alters the original audio. On completion, the downloaded file is indexed into the local library (and linked into any local playlist import that queued it).
 - Remote cover art is fetched on demand by Flutter `Image.network` for display only; it is not embedded into audio files. Cache is bounded by Flutter's image cache and can be evicted by the OS/runtime.
 - Streaming writes go to a `.part` file and are renamed only after completion. Interrupted jobs are marked `download_interrupted` after an app restart because provider stream URLs are short-lived.
 - Pause/resume uses HTTP `Range` when the provider supports it (`206 Partial Content` / `Accept-Ranges: bytes`), and restarts from zero when it does not.

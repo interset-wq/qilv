@@ -34,7 +34,7 @@ This review covers the v3.0.0 codebase and its release inputs. No production sig
 - Downloads are saved only inside `<core data dir>/downloads/`; file names are sanitized and all removals are restricted to that directory.
 - Provider stream URLs are short-lived secrets: they are held in memory only and are not persisted to `jobs.json` or returned in job listings.
 - Download records store SHA-256 checksums and deduplicate identical content. Partial files are written to `.part` files and finalized only on completion.
-- Original audio bytes are kept as-is: QILV does not rewrite tags, embed covers, or alter downloaded media.
+- Original local audio bytes are kept as-is unless the user explicitly runs local conversion (which writes a new file) and never modifies the original. Downloaded media tags/covers are rewritten only when the user enables the corresponding download preferences.
 
 ## Backups and database
 

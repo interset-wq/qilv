@@ -20,7 +20,7 @@ Open Discover, tap "查看说明" to read the online usage notice, and accept it
 
 ## Why is my downloaded file in app storage instead of my Music folder?
 
-Downloads are saved under `<core data dir>/downloads/` to avoid overwriting originals and to keep checksum/deduplication state consistent. QILV does not rewrite tags or embed cover art; the original provider bytes are preserved. You can play completed downloads from the toolbox's download card.
+Downloads are saved under `<core data dir>/downloads/` to avoid overwriting originals and to keep checksum/deduplication state consistent. Optional conversion and metadata/cover embedding run on the completed download or on a new copy for local conversion; the user's original local audio file is never modified. You can play completed downloads from the toolbox's download card.
 
 ## Does metadata editing change my audio files?
 
