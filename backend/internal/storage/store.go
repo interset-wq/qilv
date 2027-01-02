@@ -174,199 +174,6 @@ UPDATE tracks SET title = ?, artist = ?, album = ?, metadata_edited = 1, updated
 	return s.TrackByPath(ctx, path)
 }
 
-// ExportBackup snapshots roots, tracks, favorites, and playlists into a
-// portable JSON structure.
-func (s *Store) ExportBackup(ctx context.Context) (Backup, error) {
-	backup := Backup{Version: 2, ExportedAt: time.Now().UTC(), Tracks: []Track{}, Playlists: []BackupPlaylist{}}
-	roots, err := s.Roots(ctx)
-	if err != nil {
-		return Backup{}, err
-	}
-	backup.Roots = roots
-	rows, err := s.db.QueryContext(ctx, `
-SELECT path, title, artist, album, format, size, duration, favorite, updated_at
-FROM tracks ORDER BY path`)
-	if err != nil {
-		return Backup{}, err
-	}
-	tracks, err := scanTracks(rows)
-	rows.Close()
-	if err != nil {
-		return Backup{}, err
-	}
-	backup.Tracks = tracks
-	playlists, err := s.Playlists(ctx)
-	if err != nil {
-		return Backup{}, err
-	}
-	for _, playlist := range playlists {
-		pathRows, err := s.db.QueryContext(ctx,
-			`SELECT track_path FROM playlist_tracks WHERE playlist_id = ? ORDER BY position`, playlist.ID)
-		if err != nil {
-			return Backup{}, err
-		}
-		paths := make([]string, 0)
-		for pathRows.Next() {
-			var path string
-			if err := pathRows.Scan(&path); err != nil {
-				pathRows.Close()
-				return Backup{}, err
-			}
-			paths = append(paths, path)
-		}
-		if err := pathRows.Close(); err != nil {
-			return Backup{}, err
-		}
-		if err := pathRows.Err(); err != nil {
-			return Backup{}, err
-		}
-		backup.Playlists = append(backup.Playlists, BackupPlaylist{Name: playlist.Name, Tracks: paths})
-	}
-	settingRows, err := s.db.QueryContext(ctx, `SELECT key, value FROM settings ORDER BY key`)
-	if err != nil {
-		return Backup{}, err
-	}
-	for settingRows.Next() {
-		var key, value string
-		if err := settingRows.Scan(&key, &value); err != nil {
-			settingRows.Close()
-			return Backup{}, err
-		}
-		if safeBackupSetting(key) {
-			if backup.Settings == nil {
-				backup.Settings = map[string]string{}
-			}
-			backup.Settings[key] = value
-		}
-	}
-	if err := settingRows.Close(); err != nil {
-		return Backup{}, err
-	}
-	if err := settingRows.Err(); err != nil {
-		return Backup{}, err
-	}
-	return backup, nil
-}
-
-// ImportBackup merges a backup additively: missing roots, tracks, and playlist
-// entries are added; existing tracks keep their identity while metadata and
-// favorites come from the backup. Tracks missing from the backup are untouched.
-func (s *Store) ImportBackup(ctx context.Context, backup Backup) (BackupSummary, error) {
-	if backup.Version != 1 && backup.Version != 2 {
-		return BackupSummary{}, fmt.Errorf("unsupported backup version %d", backup.Version)
-	}
-	if len(backup.Tracks) > 100000 || len(backup.Playlists) > 10000 || len(backup.Settings) > 1000 {
-		return BackupSummary{}, errors.New("backup contains too many entries")
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return BackupSummary{}, err
-	}
-	defer tx.Rollback()
-	now := time.Now().UTC().Format(time.RFC3339Nano)
-	var summary BackupSummary
-	for _, root := range backup.Roots {
-		rootPath := strings.TrimSpace(root.Path)
-		if rootPath == "" {
-			continue
-		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO library_roots(path, added_at) VALUES(?, ?) ON CONFLICT(path) DO NOTHING`,
-			rootPath, now); err != nil {
-			return BackupSummary{}, err
-		}
-		summary.Roots++
-	}
-	for _, track := range backup.Tracks {
-		path := strings.TrimSpace(track.Path)
-		title := strings.TrimSpace(track.Title)
-		if path == "" || title == "" || track.Format == "" {
-			continue
-		}
-		if _, err := tx.ExecContext(ctx, `
-INSERT INTO tracks(path, title, artist, album, format, size, duration, favorite, updated_at)
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(path) DO UPDATE SET
-  title=excluded.title, artist=excluded.artist, album=excluded.album,
-  format=excluded.format, size=excluded.size, duration=excluded.duration,
-  favorite=excluded.favorite, updated_at=excluded.updated_at`,
-			path, title, strings.TrimSpace(track.Artist), strings.TrimSpace(track.Album),
-			track.Format, track.Size, track.Duration, track.Favorite, now); err != nil {
-			return BackupSummary{}, err
-		}
-		summary.Tracks++
-	}
-	for _, playlist := range backup.Playlists {
-		name := strings.TrimSpace(playlist.Name)
-		if name == "" {
-			continue
-		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO playlists(name, created_at) VALUES(?, ?) ON CONFLICT(name) DO NOTHING`,
-			name, now); err != nil {
-			return BackupSummary{}, err
-		}
-		var playlistID int64
-		if err := tx.QueryRowContext(ctx, `SELECT id FROM playlists WHERE name = ?`, name).Scan(&playlistID); err != nil {
-			return BackupSummary{}, err
-		}
-		var position int
-		if err := tx.QueryRowContext(ctx,
-			`SELECT COALESCE(MAX(position) + 1, 0) FROM playlist_tracks WHERE playlist_id = ?`,
-			playlistID).Scan(&position); err != nil {
-			return BackupSummary{}, err
-		}
-		for _, trackPath := range playlist.Tracks {
-			result, err := tx.ExecContext(ctx, `
-INSERT INTO playlist_tracks(playlist_id, track_path, position)
-SELECT ?, path, ? FROM tracks WHERE path = ?
-ON CONFLICT(playlist_id, track_path) DO NOTHING`, playlistID, position, trackPath)
-			if err != nil {
-				return BackupSummary{}, err
-			}
-			added, _ := result.RowsAffected()
-			if added > 0 {
-				position++
-			}
-		}
-		summary.Playlists++
-	}
-	for key, value := range backup.Settings {
-		key = strings.TrimSpace(key)
-		if !safeBackupSetting(key) {
-			continue
-		}
-		if len(value) > 4096 {
-			return BackupSummary{}, errors.New("backup setting value is too long")
-		}
-		if _, err := tx.ExecContext(ctx, `
-INSERT INTO settings(key, value) VALUES(?, ?)
-ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value); err != nil {
-			return BackupSummary{}, err
-		}
-		summary.Settings++
-	}
-	if err := tx.Commit(); err != nil {
-		return BackupSummary{}, err
-	}
-	return summary, nil
-}
-
-// safeBackupSetting keeps secrets, credentials, and online consent out of
-// portable backups. Consent must always be granted explicitly on each install.
-func safeBackupSetting(key string) bool {
-	key = strings.ToLower(strings.TrimSpace(key))
-	if key == "" || len(key) > 128 {
-		return false
-	}
-	for _, forbidden := range []string{"token", "secret", "cookie", "password", "credential", "key", "auth", "online."} {
-		if strings.Contains(key, forbidden) {
-			return false
-		}
-	}
-	return true
-}
-
 func (s *Store) ToggleFavorite(ctx context.Context, path string) (bool, error) {
 	result, err := s.db.ExecContext(ctx, `
 UPDATE tracks SET favorite = CASE favorite WHEN 1 THEN 0 ELSE 1 END
@@ -764,11 +571,20 @@ ORDER BY size, title COLLATE NOCASE, artist COLLATE NOCASE`)
 			groups[len(groups)-1] = append(groups[len(groups)-1], track)
 		}
 	}
+	ignored, err := s.ignoredDuplicateKeySet(ctx)
+	if err != nil {
+		return nil, err
+	}
 	duplicates := groups[:0]
 	for _, group := range groups {
-		if len(group) > 1 {
-			duplicates = append(duplicates, group)
+		if len(group) <= 1 {
+			continue
 		}
+		first := group[0]
+		if _, skip := ignored[duplicateGroupKey(first.Title, first.Artist, first.Size)]; skip {
+			continue
+		}
+		duplicates = append(duplicates, group)
 	}
 	return duplicates, nil
 }

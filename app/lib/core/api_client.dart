@@ -16,6 +16,7 @@ import 'tag_write.dart';
 import 'track_organize.dart';
 
 part 'api_assistant.dart';
+part 'api_toolbox.dart';
 part 'api_track_writes.dart';
 
 class ApiClient {
@@ -260,12 +261,6 @@ class ApiClient {
     );
     return '${data['lyrics'] ?? ''}';
   }
-
-  Future<Map<String, dynamic>> exportBackup() =>
-      _request('GET', '/api/v1/backup');
-
-  Future<Map<String, dynamic>> importBackup(Map<String, dynamic> backup) =>
-      _request('POST', '/api/v1/backup', body: backup);
 
   Future<String> exportPlaylistM3u(int playlistId) =>
       _requestText('/api/v1/playlists/$playlistId/export?format=m3u');

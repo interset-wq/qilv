@@ -19,17 +19,29 @@ class DuplicatesPage extends StatefulWidget {
 
 class _DuplicatesPageState extends State<DuplicatesPage> {
   late Future<List<List<LocalTrack>>> _duplicates;
+  List<IgnoredDuplicateGroup> _ignored = const [];
 
   @override
   void initState() {
     super.initState();
     _duplicates = context.read<ApiClient>().duplicates();
+    _loadIgnored();
+  }
+
+  Future<void> _loadIgnored() async {
+    try {
+      final ignored = await context.read<ApiClient>().ignoredDuplicateGroups();
+      if (mounted) setState(() => _ignored = ignored);
+    } catch (_) {
+      // The ignored list is supplementary; keep the inspector usable offline.
+    }
   }
 
   void _reload() {
     setState(() {
       _duplicates = context.read<ApiClient>().duplicates();
     });
+    _loadIgnored();
   }
 
   void _showMessage(String message) {
@@ -126,6 +138,95 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     }
   }
 
+  Future<void> _ignoreGroup(List<LocalTrack> tracks) async {
+    try {
+      await context.read<ApiClient>().ignoreDuplicateGroup([
+        for (final track in tracks) track.path,
+      ]);
+      if (!mounted) return;
+      _reload();
+      _showMessage('已忽略这组候选，可在右上角“已忽略”中恢复');
+    } catch (error) {
+      _showMessage('忽略失败：${friendlyError(error)}');
+    }
+  }
+
+  Future<void> _showIgnored() async {
+    var groups = List<IgnoredDuplicateGroup>.of(_ignored);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '已忽略的重复候选',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '恢复后会重新出现在重复检查结果中。',
+                  style: Theme.of(sheetContext).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                if (groups.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: Text('暂未忽略任何候选')),
+                  )
+                else
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final group in groups)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              '《${group.title}》${group.artist.trim().isEmpty ? '' : ' · ${group.artist}'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              '${group.size < 1024 * 1024 ? '${(group.size / 1024).toStringAsFixed(0)} KB' : '${(group.size / (1024 * 1024)).toStringAsFixed(1)} MB'} · 已忽略',
+                            ),
+                            trailing: TextButton(
+                              onPressed: () async {
+                                try {
+                                  await context
+                                      .read<ApiClient>()
+                                      .unignoreDuplicateGroup(
+                                        title: group.title,
+                                        artist: group.artist,
+                                        size: group.size,
+                                      );
+                                  if (!sheetContext.mounted) return;
+                                  setSheetState(() => groups.remove(group));
+                                  _reload();
+                                  _showMessage('已恢复这组候选的提示');
+                                } catch (error) {
+                                  _showMessage('恢复失败：${friendlyError(error)}');
+                                }
+                              },
+                              child: const Text('恢复'),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -134,6 +235,11 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
       appBar: AppBar(
         title: const Text('疑似重复曲目'),
         actions: [
+          if (_ignored.isNotEmpty)
+            TextButton(
+              onPressed: _showIgnored,
+              child: Text('已忽略 ${_ignored.length}'),
+            ),
           IconButton(
             tooltip: '重新检查',
             onPressed: _reload,
@@ -230,6 +336,17 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
                     fontSize: 10.5,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
+                ),
+                IconButton(
+                  tooltip: '忽略此组重复候选',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
+                  onPressed: () => _ignoreGroup(tracks),
+                  icon: const Icon(Icons.visibility_off_outlined, size: 18),
                 ),
               ],
             ),

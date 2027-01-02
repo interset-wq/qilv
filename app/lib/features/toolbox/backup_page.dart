@@ -85,8 +85,11 @@ class _BackupPageState extends State<BackupPage> {
       if (!mounted) return;
       await context.read<LibraryController>().refresh();
       if (!mounted) return;
+      final organizeBatches =
+          (summary['organizeBatches'] as num?)?.toInt() ?? 0;
       _showMessage(
-        '已导入：${summary['tracks'] ?? 0} 首曲目、${summary['playlists'] ?? 0} 个歌单、${summary['roots'] ?? 0} 个目录',
+        '已导入：${summary['tracks'] ?? 0} 首曲目、${summary['playlists'] ?? 0} 个歌单、${summary['roots'] ?? 0} 个目录'
+        '${organizeBatches > 0 ? '、$organizeBatches 批整理记录' : ''}',
       );
     } catch (error) {
       _showMessage('导入备份失败：${friendlyError(error)}');
@@ -107,7 +110,7 @@ class _BackupPageState extends State<BackupPage> {
           QilvNoteCard(
             icon: Icons.shield_outlined,
             child: Text(
-              '备份包含目录、收藏、曲目信息和歌单；导入只做合并，不会删除本机已有内容。',
+              '备份包含目录、收藏、曲目信息、歌单和尚未撤销的文件整理记录；导入只做合并，不会删除本机已有内容。',
               style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
             ),
           ),
@@ -117,7 +120,7 @@ class _BackupPageState extends State<BackupPage> {
             theme,
             icon: Icons.file_upload_outlined,
             title: '导出备份',
-            description: '把目录、收藏、曲目信息和歌单导出为 JSON 文件。',
+            description: '把目录、收藏、曲目信息、歌单和待撤销整理记录导出为 JSON 文件。',
             buttonLabel: '导出为 JSON 文件',
             buttonIcon: Icons.file_upload_outlined,
             busy: _busyAction == 'export',

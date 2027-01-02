@@ -41,18 +41,32 @@ type BackupPlaylist struct {
 	Tracks []string `json:"tracks"`
 }
 
+type BackupOrganizeMove struct {
+	Position int    `json:"position"`
+	OldPath  string `json:"oldPath"`
+	NewPath  string `json:"newPath"`
+}
+
+type BackupOrganizeBatch struct {
+	Template  string               `json:"template"`
+	CreatedAt time.Time            `json:"createdAt"`
+	Moves     []BackupOrganizeMove `json:"moves"`
+}
+
 type Backup struct {
-	Version    int               `json:"version"`
-	ExportedAt time.Time         `json:"exportedAt"`
-	Roots      []Root            `json:"roots"`
-	Tracks     []Track           `json:"tracks"`
-	Playlists  []BackupPlaylist  `json:"playlists"`
-	Settings   map[string]string `json:"settings,omitempty"`
+	Version         int                   `json:"version"`
+	ExportedAt      time.Time             `json:"exportedAt"`
+	Roots           []Root                `json:"roots"`
+	Tracks          []Track               `json:"tracks"`
+	Playlists       []BackupPlaylist      `json:"playlists"`
+	OrganizeBatches []BackupOrganizeBatch `json:"organizeBatches"`
+	Settings        map[string]string     `json:"settings,omitempty"`
 }
 
 type BackupSummary struct {
-	Roots     int `json:"roots"`
-	Tracks    int `json:"tracks"`
-	Playlists int `json:"playlists"`
-	Settings  int `json:"settings,omitempty"`
+	Roots           int `json:"roots"`
+	Tracks          int `json:"tracks"`
+	Playlists       int `json:"playlists"`
+	OrganizeBatches int `json:"organizeBatches,omitempty"`
+	Settings        int `json:"settings,omitempty"`
 }

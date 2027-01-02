@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:qilv/core/api_client.dart';
@@ -9,8 +13,78 @@ import 'package:qilv/core/player_controller.dart';
 import 'package:qilv/features/toolbox/duplicates_page.dart';
 import 'package:qilv/theme/app_theme.dart';
 
+class _IgnoreBackend {
+  _DuplicateApi? api;
+  final ignored = <Map<String, dynamic>>[];
+  final removedGroups = <List<LocalTrack>>[];
+  final ignoreBodies = <Map<String, dynamic>>[];
+  final unignoreBodies = <Map<String, dynamic>>[];
+
+  late final MockClient client = MockClient((request) async {
+    final path = request.url.path;
+    if (request.method == 'GET' &&
+        path == '/api/v1/toolbox/duplicates/ignored') {
+      return _json({'groups': ignored});
+    }
+    if (request.method == 'POST' &&
+        path == '/api/v1/toolbox/duplicates/ignore') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      ignoreBodies.add(body);
+      final paths = (body['paths'] as List).cast<String>().toSet();
+      final current = api;
+      if (current != null) {
+        final remaining = <List<LocalTrack>>[];
+        for (final group in current.groups) {
+          final matched = group.where((t) => paths.contains(t.path)).toList();
+          if (matched.isEmpty) {
+            remaining.add(group);
+            continue;
+          }
+          removedGroups.add(group);
+          ignored.add({
+            'title': matched.first.title,
+            'artist': matched.first.artist,
+            'size': matched.first.size,
+            'ignoredAt': DateTime(2027, 1, 2).toUtc().toIso8601String(),
+          });
+        }
+        current.groups = remaining;
+      }
+      return _json({'ignored': 1});
+    }
+    if (request.method == 'POST' &&
+        path == '/api/v1/toolbox/duplicates/unignore') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      unignoreBodies.add(body);
+      ignored.removeWhere(
+        (item) =>
+            item['title'] == body['title'] &&
+            item['artist'] == body['artist'] &&
+            item['size'] == body['size'],
+      );
+      final current = api;
+      if (current != null && removedGroups.isNotEmpty) {
+        current.groups = [removedGroups.removeLast(), ...current.groups];
+      }
+      return _json({'restored': 1});
+    }
+    return http.Response('{}', 404);
+  });
+
+  static http.Response _json(Map<String, dynamic> body) => http.Response(
+    jsonEncode(body),
+    200,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
+}
+
 class _DuplicateApi extends ApiClient {
-  _DuplicateApi(this.groups) : super(baseUrl: 'http://127.0.0.1:1', token: 't');
+  _DuplicateApi(this.groups, {http.Client? client})
+    : super(
+        baseUrl: 'http://127.0.0.1:1',
+        token: 't',
+        client: client ?? _IgnoreBackend().client,
+      );
 
   List<List<LocalTrack>> groups;
   final deleteCalls = <List<String>>[];
@@ -150,6 +224,46 @@ void main() {
     ]);
     expect(find.text('已保留“Long Song”，移除 1 条曲库记录'), findsOneWidget);
     expect(find.text('暂未发现明显的重复候选'), findsOneWidget);
+  });
+
+  testWidgets('duplicates can be ignored and restored from the ignored list', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final backend = _IgnoreBackend();
+    final api = _DuplicateApi([
+      [_first, _second],
+    ], client: backend.client);
+    backend.api = api;
+    final library = LibraryController(api);
+    final player = _FakePlayerController();
+    await tester.pumpWidget(_app(api, library, player));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('忽略此组重复候选'));
+    await tester.pumpAndSettle();
+    expect(backend.ignoreBodies, [
+      {
+        'paths': [_first.path, _second.path],
+      },
+    ]);
+    expect(find.text('暂未发现明显的重复候选'), findsOneWidget);
+    expect(find.text('已忽略 1'), findsOneWidget);
+    expect(find.textContaining('已忽略这组候选'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+
+    await tester.tap(find.text('已忽略 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('已忽略的重复候选'), findsOneWidget);
+    expect(find.text('《Long Song》 · Artist'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, '恢复'));
+    await tester.pumpAndSettle();
+    expect(backend.unignoreBodies, [
+      {'title': 'Long Song', 'artist': 'Artist', 'size': _first.size},
+    ]);
+    expect(find.text('已恢复这组候选的提示'), findsOneWidget);
+    expect(find.text('暂未忽略任何候选'), findsOneWidget);
   });
 
   testWidgets('duplicates keep action reports failed cleanup', (tester) async {

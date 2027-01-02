@@ -117,8 +117,8 @@ func TestBackupRoundTripRestoresLibraryButNotConsentOrSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if backup.Version != 2 {
-		t.Fatalf("backup version = %d, want 2", backup.Version)
+	if backup.Version != 3 {
+		t.Fatalf("backup version = %d, want 3", backup.Version)
 	}
 	if len(backup.Settings) != 2 || backup.Settings["ui.theme"] != "dark" || backup.Settings["downloads.layout"] != "compact" {
 		t.Fatalf("backup settings = %#v", backup.Settings)
@@ -197,7 +197,7 @@ SELECT id, 'C:\Music\two.mp3', 1 FROM playlists WHERE name = 'Legacy Mix';`); er
 	if err != nil {
 		t.Fatal(err)
 	}
-	if backup.Version != 2 || len(backup.Tracks) != 2 || len(backup.Roots) != 1 || len(backup.Playlists) != 1 {
+	if backup.Version != 3 || len(backup.Tracks) != 2 || len(backup.Roots) != 1 || len(backup.Playlists) != 1 {
 		t.Fatalf("exported legacy backup = %#v", backup)
 	}
 	if len(backup.Playlists[0].Tracks) != 2 {
@@ -263,7 +263,7 @@ func TestSchemaV2DatabaseKeepsSettingsAcrossReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if backup.Version != 2 || len(backup.Settings) != 2 {
+	if backup.Version != 3 || len(backup.Settings) != 2 {
 		t.Fatalf("v2 backup = %#v", backup)
 	}
 }
