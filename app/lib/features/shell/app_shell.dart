@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/assistant_controller.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
@@ -152,7 +153,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _selectPrimary(int index) {
-    final items = _visiblePrimaryItems(_settingsOrNull());
+    final items = _visiblePrimaryItems(_settingsOrNull(), _assistantOrNull());
     if (index < 0 || index >= items.length) return;
     _navigate(items[index].screen, root: true);
   }
@@ -165,9 +166,21 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  List<_NavItem> _visiblePrimaryItems(SettingsController? settings) {
+  AssistantController? _assistantOrNull() {
+    try {
+      return context.read<AssistantController>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<_NavItem> _visiblePrimaryItems(
+    SettingsController? settings,
+    AssistantController? assistant,
+  ) {
     final showToolbox = settings?.showToolbox ?? true;
-    final showAssistant = settings?.showAssistant ?? true;
+    final showAssistant =
+        (settings?.showAssistant ?? false) && (assistant?.hasApiKey ?? false);
     return [
       for (final item in _primaryItems)
         if ((item.screen != ShellScreen.toolbox || showToolbox) &&
@@ -210,9 +223,7 @@ class _AppShellState extends State<AppShell> {
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 900;
     final narrow = width < 620;
-    final lyricsDark = narrow && _screen == ShellScreen.lyrics;
     final nowPlaying = _nowPlaying;
-    final darkChrome = lyricsDark || nowPlaying;
     final theme = Theme.of(context);
     _measureBottomControls();
     final media = MediaQuery.of(context);
@@ -226,7 +237,23 @@ class _AppShellState extends State<AppShell> {
     );
     final library = context.watch<LibraryController>();
     final settings = context.watch<SettingsController>();
-    final visiblePrimary = _visiblePrimaryItems(settings);
+    final assistant = context.watch<AssistantController>();
+    final visiblePrimary = _visiblePrimaryItems(settings, assistant);
+    final assistantVisible = visiblePrimary.any(
+      (item) => item.screen == ShellScreen.assistant,
+    );
+    final screen = _screen == ShellScreen.assistant && !assistantVisible
+        ? ShellScreen.library
+        : _screen;
+    final lyricsDark = narrow && screen == ShellScreen.lyrics;
+    final darkChrome = lyricsDark || nowPlaying;
+    if (screen != _screen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _screen == ShellScreen.assistant && !assistantVisible) {
+          setState(() => _screen = ShellScreen.library);
+        }
+      });
+    }
     final shortcuts = QilvKeyboardShortcuts(
       onSelectTab: _selectPrimary,
       onPlayPause: () {
@@ -306,7 +333,12 @@ class _AppShellState extends State<AppShell> {
                             child: Row(
                               children: [
                                 if (wide)
-                                  _sidebar(context, library, visiblePrimary),
+                                  _sidebar(
+                                    context,
+                                    library,
+                                    visiblePrimary,
+                                    screen,
+                                  ),
                                 Expanded(
                                   child: LayoutBuilder(
                                     builder: (context, constraints) {
@@ -323,10 +355,10 @@ class _AppShellState extends State<AppShell> {
                                             child: Column(
                                               children: [
                                                 if (!(narrow &&
-                                                        _screen ==
+                                                        screen ==
                                                             ShellScreen
                                                                 .assistant) &&
-                                                    _screen !=
+                                                    screen !=
                                                         ShellScreen.settings)
                                                   const QilvTopBar(),
                                                 Expanded(
@@ -363,8 +395,8 @@ class _AppShellState extends State<AppShell> {
                                                           );
                                                         },
                                                     child: KeyedSubtree(
-                                                      key: ValueKey(_screen),
-                                                      child: _pageFor(_screen),
+                                                      key: ValueKey(screen),
+                                                      child: _pageFor(screen),
                                                     ),
                                                   ),
                                                 ),
@@ -381,17 +413,18 @@ class _AppShellState extends State<AppShell> {
                                                     CrossAxisAlignment.stretch,
                                                 children: [
                                                   if (!(narrow &&
-                                                      _screen ==
+                                                      screen ==
                                                           ShellScreen.lyrics))
                                                     const PlayerBar(),
                                                   if (!wide &&
-                                                      _screen !=
+                                                      screen !=
                                                           ShellScreen.lyrics)
                                                     SafeArea(
                                                       top: false,
                                                       child: _bottomNav(
                                                         context,
                                                         visiblePrimary,
+                                                        screen,
                                                       ),
                                                     ),
                                                 ],
@@ -452,11 +485,15 @@ class _AppShellState extends State<AppShell> {
     return shortcuts;
   }
 
-  Widget _bottomNav(BuildContext context, List<_NavItem> items) {
+  Widget _bottomNav(
+    BuildContext context,
+    List<_NavItem> items,
+    ShellScreen current,
+  ) {
     final theme = Theme.of(context);
-    final target = _screen == ShellScreen.sources
+    final target = current == ShellScreen.sources
         ? ShellScreen.settings
-        : _screen;
+        : current;
     final selected = items.indexWhere((item) => item.screen == target);
     final selectedIndex = selected < 0 ? 0 : selected;
     final labels = {
@@ -539,6 +576,7 @@ class _AppShellState extends State<AppShell> {
     BuildContext context,
     LibraryController library,
     List<_NavItem> items,
+    ShellScreen current,
   ) {
     final theme = Theme.of(context);
     return Container(
@@ -594,7 +632,7 @@ class _AppShellState extends State<AppShell> {
                         _sideItem(
                           context,
                           item,
-                          selected: _screen == item.screen,
+                          selected: current == item.screen,
                           count:
                               item.screen == ShellScreen.library &&
                                   library.tracks.isNotEmpty
@@ -608,7 +646,7 @@ class _AppShellState extends State<AppShell> {
                       _sideItem(
                         context,
                         item,
-                        selected: _screen == item.screen,
+                        selected: current == item.screen,
                         onTap: () => _navigate(item.screen),
                       ),
                     if (library.playlists.isNotEmpty) ...[
@@ -624,7 +662,7 @@ class _AppShellState extends State<AppShell> {
                     _sideItem(
                       context,
                       _settingsItem,
-                      selected: _screen == ShellScreen.settings,
+                      selected: current == ShellScreen.settings,
                       onTap: () => _navigate(ShellScreen.settings, root: true),
                     ),
                   ],

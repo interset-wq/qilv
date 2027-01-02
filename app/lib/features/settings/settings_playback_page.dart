@@ -56,13 +56,6 @@ class SettingsPlaybackPage extends StatelessWidget {
               value: settings.showToolbox,
               onChanged: settings.setShowToolbox,
             ),
-            SettingsSwitchTile(
-              icon: Icons.forum_outlined,
-              title: '显示栖律助手',
-              subtitle: '在底部导航和侧边栏显示栖律助手',
-              value: settings.showAssistant,
-              onChanged: settings.setShowAssistant,
-            ),
           ],
         ),
       ],

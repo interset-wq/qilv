@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:qilv/core/api_client.dart';
+import 'package:qilv/core/assistant_controller.dart';
 import 'package:qilv/core/library_controller.dart';
 import 'package:qilv/core/models.dart';
 import 'package:qilv/core/online_controller.dart';
@@ -104,11 +106,13 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     final api = _FakeSettingsApiClient();
     final settings = SettingsController();
     await settings.load();
     final library = LibraryController(api);
     final online = OnlineController(api);
+    final assistant = AssistantController(api);
     await tester.binding.setSurfaceSize(const Size(420, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -118,6 +122,7 @@ void main() {
           ChangeNotifierProvider<SettingsController>.value(value: settings),
           ChangeNotifierProvider<LibraryController>.value(value: library),
           ChangeNotifierProvider<OnlineController>.value(value: online),
+          ChangeNotifierProvider<AssistantController>.value(value: assistant),
         ],
         child: MaterialApp(theme: AppTheme.light(), home: const SettingsPage()),
       ),
@@ -128,6 +133,7 @@ void main() {
     expect(find.text('播放与导航'), findsOneWidget);
     expect(find.text('曲库与扫描'), findsOneWidget);
     expect(find.text('在线与下载'), findsOneWidget);
+    expect(find.text('栖律助手'), findsOneWidget);
     expect(find.text('工具与备份'), findsNothing);
     expect(find.text('工具箱与备份'), findsOneWidget);
     expect(find.text('关于'), findsOneWidget);
@@ -143,7 +149,7 @@ void main() {
     await tester.tap(find.text('播放与导航'));
     await tester.pumpAndSettle();
     expect(find.text('显示工具箱'), findsOneWidget);
-    expect(find.text('显示栖律助手'), findsOneWidget);
+    expect(find.text('显示栖律助手'), findsNothing);
     expect(find.text('统一音量'), findsOneWidget);
     expect(find.text('试听自动换源'), findsOneWidget);
     expect(settings.volumeNormalization, isTrue);
@@ -188,6 +194,31 @@ void main() {
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('栖律助手'));
+    await tester.pumpAndSettle();
+    expect(find.text('启用栖律助手'), findsOneWidget);
+    expect(find.text('API 地址'), findsOneWidget);
+    expect(find.text('模型'), findsOneWidget);
+    expect(settings.showAssistant, isFalse);
+    await tester.tap(find.widgetWithText(SwitchListTile, '启用栖律助手'));
+    await tester.pump();
+    expect(settings.showAssistant, isTrue);
+    await tester.enterText(
+      find.byType(TextField).at(0),
+      'https://example.com/v1',
+    );
+    await tester.enterText(find.byType(TextField).at(1), 'gpt-test');
+    await tester.enterText(find.byType(TextField).at(2), 'sk-test');
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(assistant.baseUrl, 'https://example.com/v1');
+    expect(assistant.model, 'gpt-test');
+    expect(assistant.apiKey, 'sk-test');
+    expect(assistant.hasApiKey, isTrue);
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+
     var openedToolbox = 0;
     await tester.pumpWidget(
       MultiProvider(
@@ -196,6 +227,7 @@ void main() {
           ChangeNotifierProvider<SettingsController>.value(value: settings),
           ChangeNotifierProvider<LibraryController>.value(value: library),
           ChangeNotifierProvider<OnlineController>.value(value: online),
+          ChangeNotifierProvider<AssistantController>.value(value: assistant),
         ],
         child: MaterialApp(
           theme: AppTheme.light(),

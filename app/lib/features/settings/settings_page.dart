@@ -8,6 +8,7 @@ import '../../core/update_checker.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import 'settings_about_page.dart';
+import 'settings_assistant_page.dart';
 import 'settings_library_page.dart';
 import 'settings_online_page.dart';
 import 'settings_playback_page.dart';
@@ -164,6 +165,13 @@ class _SettingsPageState extends State<SettingsPage> {
                                     : _openSourcesFromSecondary,
                               ),
                             ),
+                          ),
+                          SettingsEntryTile(
+                            icon: Icons.auto_awesome_outlined,
+                            title: '栖律助手',
+                            subtitle: '可选启用、API 地址、模型与 API Key',
+                            onTap: () =>
+                                _openPage(const SettingsAssistantPage()),
                           ),
                           if (_isAndroid)
                             SettingsEntryTile(

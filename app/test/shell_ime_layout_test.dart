@@ -19,13 +19,12 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetViewInsets);
       final api = ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test');
+      final settings = SettingsController()..showAssistant = true;
       await tester.pumpWidget(
         MultiProvider(
           providers: [
             Provider<ApiClient>.value(value: api),
-            ChangeNotifierProvider<SettingsController>.value(
-              value: SettingsController(),
-            ),
+            ChangeNotifierProvider<SettingsController>.value(value: settings),
             ChangeNotifierProvider<LibraryController>.value(
               value: LibraryController(api),
             ),
@@ -33,7 +32,7 @@ void main() {
               value: OnlineController(api),
             ),
             ChangeNotifierProvider<AssistantController>.value(
-              value: AssistantController(api),
+              value: AssistantController(api)..apiKey = 'sk-test',
             ),
           ],
           child: MaterialApp(theme: AppTheme.light(), home: const AppShell()),

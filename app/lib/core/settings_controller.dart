@@ -18,7 +18,7 @@ class SettingsController extends ChangeNotifier {
   bool crossfadeEnabled = false;
   bool volumeNormalization = true;
   bool showToolbox = true;
-  bool showAssistant = true;
+  bool showAssistant = false;
   bool scanAllLibraryRoots = false;
   bool autoSwitchPreviewSource = true;
   bool loaded = false;
@@ -36,7 +36,7 @@ class SettingsController extends ChangeNotifier {
       volumeNormalization =
           prefs.getBool(settingsVolumeNormalizationKey) ?? true;
       showToolbox = prefs.getBool(settingsShowToolboxKey) ?? true;
-      showAssistant = prefs.getBool(settingsShowAssistantKey) ?? true;
+      showAssistant = prefs.getBool(settingsShowAssistantKey) ?? false;
       scanAllLibraryRoots =
           prefs.getBool(settingsScanAllLibraryRootsKey) ?? false;
       autoSwitchPreviewSource =

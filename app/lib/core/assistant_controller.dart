@@ -134,6 +134,8 @@ class AssistantController extends ChangeNotifier {
       messages.isNotEmpty &&
       messages.last.role == 'user';
 
+  bool get hasApiKey => apiKey.trim().isNotEmpty;
+
   String? get activityLabel {
     if (toolActivity.isEmpty) return null;
     final last = toolActivity.last;
