@@ -67,6 +67,7 @@ void main() {
         settingsShowToolboxKey: false,
         settingsShowAssistantKey: true,
         settingsScanAllLibraryRootsKey: true,
+        settingsAutoRefreshLibraryKey: false,
         settingsAutoSwitchPreviewSourceKey: false,
       });
       final controller = SettingsController();
@@ -78,6 +79,7 @@ void main() {
       expect(controller.showToolbox, isFalse);
       expect(controller.showAssistant, isTrue);
       expect(controller.scanAllLibraryRoots, isTrue);
+      expect(controller.autoRefreshLibrary, isFalse);
       expect(controller.autoSwitchPreviewSource, isFalse);
 
       await controller.setThemeMode(ThemeMode.light);
@@ -87,6 +89,7 @@ void main() {
       await controller.setShowToolbox(true);
       await controller.setShowAssistant(false);
       await controller.setScanAllLibraryRoots(false);
+      await controller.setAutoRefreshLibrary(true);
       await controller.setAutoSwitchPreviewSource(true);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(settingsThemeModeKey), 'light');
@@ -96,6 +99,7 @@ void main() {
       expect(prefs.getBool(settingsShowToolboxKey), isTrue);
       expect(prefs.getBool(settingsShowAssistantKey), isFalse);
       expect(prefs.getBool(settingsScanAllLibraryRootsKey), isFalse);
+      expect(prefs.getBool(settingsAutoRefreshLibraryKey), isTrue);
       expect(prefs.getBool(settingsAutoSwitchPreviewSourceKey), isTrue);
     },
   );
@@ -178,11 +182,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('音乐曲库'), findsOneWidget);
     expect(find.text('扫描所有库目录'), findsOneWidget);
+    expect(find.text('回到应用时自动刷新曲库'), findsOneWidget);
     expect(find.text('重新扫描曲库'), findsOneWidget);
     await tester.tap(find.widgetWithText(SwitchListTile, '扫描所有库目录'));
     await tester.pump();
     expect(settings.scanAllLibraryRoots, isTrue);
     await settings.setScanAllLibraryRoots(false);
+    await tester.pump();
+    expect(settings.autoRefreshLibrary, isTrue);
+    await tester.tap(find.widgetWithText(SwitchListTile, '回到应用时自动刷新曲库'));
+    await tester.pump();
+    expect(settings.autoRefreshLibrary, isFalse);
+    await settings.setAutoRefreshLibrary(true);
     await tester.pump();
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();

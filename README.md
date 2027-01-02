@@ -29,7 +29,7 @@ flutter run -d windows
 
 开发模式下核心默认只监听 `127.0.0.1:43821`，数据保存在系统用户配置目录下的 `QILV/qilv.db`。可通过 `QILV_DATA_DIR` 修改数据目录、通过 `QILV_PORT` 修改端口；客户端和核心的 `QILV_API_TOKEN` 必须一致。Windows 便携发布包内置 `qilv-core.exe`，启动 `qilv.exe` 时会自动生成并安全保存每台设备的随机令牌、启动核心并在退出时关闭核心；`QILV_API_TOKEN` 或 `QILV_DATA_DIR` 仍可显式覆盖开发配置。
 
-桌面版启动时会自动扫描 `~/Music`（或 `XDG_MUSIC_DIR`），Android 在授予音频权限后会自动扫描设备 `Music` 目录；仍可通过系统目录选择器或 Storage Access Framework（SAF）手动添加其他音乐目录。曲目以本地路径或 `content://` URI 入库，Android 开始播放时暂存到应用私有缓存（上限 512 MB）供播放器读取，原文件不会被修改。Android 构建使用 NDK/cgo 版 SQLite 驱动，桌面端继续使用纯 Go 驱动，以避开 Android x86_64 的 seccomp 对旧 `stat/lstat` 系统调用的拦截。在线功能默认关闭：需要先在“发现”页同意在线使用说明后开启；各音源的真实能力、Cookie 要求、地区与授权说明见 [`docs/provider-capabilities.md`](docs/provider-capabilities.md)，并可通过 `GET /api/v1/sources` 查询。在线播放仅解析你有权访问的音频流，下载保存到公共音乐目录（桌面 `~/Music/qilv/`，Android `Music/qilv/`）并做 SHA-256 去重，可选择转换格式并写入歌曲标签与封面；不绕过 DRM。音源 Cookie 只保存在设备安全存储中，不写入数据库。AI 助手为可选标签页，需在设置中启用并配置 API Key，密钥保存在设备安全存储中。
+桌面版启动时会自动扫描 `~/Music`（或 `XDG_MUSIC_DIR`），Android 在授予音频权限后会自动扫描设备 `Music` 目录；仍可通过系统目录选择器或 Storage Access Framework（SAF）手动添加其他音乐目录。从后台回到应用时可按设置自动刷新已添加目录，桌面重新扫描会移除磁盘上已不存在的曲目，手动校准过的曲库元数据会保留。曲目以本地路径或 `content://` URI 入库，Android 开始播放时暂存到应用私有缓存（上限 512 MB）供播放器读取，原文件不会被修改。Android 构建使用 NDK/cgo 版 SQLite 驱动，桌面端继续使用纯 Go 驱动，以避开 Android x86_64 的 seccomp 对旧 `stat/lstat` 系统调用的拦截。在线功能默认关闭：需要先在“发现”页同意在线使用说明后开启；各音源的真实能力、Cookie 要求、地区与授权说明见 [`docs/provider-capabilities.md`](docs/provider-capabilities.md)，并可通过 `GET /api/v1/sources` 查询。在线播放仅解析你有权访问的音频流，下载保存到公共音乐目录（桌面 `~/Music/qilv/`，Android `Music/qilv/`）并做 SHA-256 去重，可选择转换格式并写入歌曲标签与封面；不绕过 DRM。音源 Cookie 只保存在设备安全存储中，不写入数据库。AI 助手为可选标签页，需在设置中启用并配置 API Key，密钥保存在设备安全存储中。
 
 Android 构建按单一 ABI 进行：脚本会用同一个架构分别构建 Flutter APK 和 Go Mobile 核心，不会打入多架构库。Windows 上的 Android Studio 模拟器通常使用 `x86_64`：
 

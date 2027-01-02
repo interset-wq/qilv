@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -97,13 +98,50 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   ShellScreen _screen = ShellScreen.library;
   ShellScreen _secondaryReturn = ShellScreen.discover;
   LibrarySection _librarySection = LibrarySection.songs;
   bool _nowPlaying = false;
   final GlobalKey _bottomControlsKey = GlobalKey();
   double _bottomControlsHeight = 0;
+  DateTime? _backgroundedAt;
+  DateTime? _lastAutoRefreshAt;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _backgroundedAt ??= DateTime.now();
+      return;
+    }
+    if (state != AppLifecycleState.resumed || _backgroundedAt == null) return;
+    _backgroundedAt = null;
+    if (!mounted) return;
+    final now = DateTime.now();
+    if (_lastAutoRefreshAt != null &&
+        now.difference(_lastAutoRefreshAt!) < const Duration(minutes: 5)) {
+      return;
+    }
+    final settings = context.read<SettingsController>();
+    if (!settings.autoRefreshLibrary) return;
+    final library = context.read<LibraryController>();
+    if (library.scanning) return;
+    _lastAutoRefreshAt = now;
+    unawaited(library.rescan(scanAllRoots: true).catchError((_) => 0));
+  }
 
   void _measureBottomControls() {
     WidgetsBinding.instance.addPostFrameCallback((_) {

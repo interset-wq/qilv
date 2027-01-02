@@ -9,6 +9,7 @@ const settingsVolumeNormalizationKey = 'app.volumeNormalization.v1';
 const settingsShowToolboxKey = 'app.showToolbox.v1';
 const settingsShowAssistantKey = 'app.showAssistant.v1';
 const settingsScanAllLibraryRootsKey = 'app.scanAllLibraryRoots.v1';
+const settingsAutoRefreshLibraryKey = 'app.autoRefreshLibrary.v1';
 const settingsAutoSwitchPreviewSourceKey = 'app.autoSwitchPreviewSource.v1';
 
 /// Persists app-level preferences such as appearance and playback behavior.
@@ -20,6 +21,7 @@ class SettingsController extends ChangeNotifier {
   bool showToolbox = true;
   bool showAssistant = false;
   bool scanAllLibraryRoots = false;
+  bool autoRefreshLibrary = true;
   bool autoSwitchPreviewSource = true;
   bool loaded = false;
 
@@ -39,6 +41,7 @@ class SettingsController extends ChangeNotifier {
       showAssistant = prefs.getBool(settingsShowAssistantKey) ?? false;
       scanAllLibraryRoots =
           prefs.getBool(settingsScanAllLibraryRootsKey) ?? false;
+      autoRefreshLibrary = prefs.getBool(settingsAutoRefreshLibraryKey) ?? true;
       autoSwitchPreviewSource =
           prefs.getBool(settingsAutoSwitchPreviewSourceKey) ?? true;
     } catch (_) {
@@ -140,6 +143,18 @@ class SettingsController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(settingsScanAllLibraryRootsKey, value);
+    } catch (_) {
+      // Keep the in-memory preference for this session.
+    }
+  }
+
+  Future<void> setAutoRefreshLibrary(bool value) async {
+    if (autoRefreshLibrary == value) return;
+    autoRefreshLibrary = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(settingsAutoRefreshLibraryKey, value);
     } catch (_) {
       // Keep the in-memory preference for this session.
     }

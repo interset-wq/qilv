@@ -157,6 +157,34 @@ class _SettingsLibraryPageState extends State<SettingsLibraryPage> {
                   ),
                 ),
               ),
+              Divider(
+                height: 1,
+                indent: 62,
+                color: theme.dividerColor.withValues(alpha: .7),
+              ),
+              Material(
+                color: Colors.transparent,
+                child: SwitchListTile(
+                  secondary: const SettingsIcon(Icons.autorenew_rounded),
+                  title: Text(
+                    '回到应用时自动刷新曲库',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '从后台回到前台时检查已添加目录中的新增与移除曲目',
+                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+                  ),
+                  value: settings.autoRefreshLibrary,
+                  onChanged: settings.setAutoRefreshLibrary,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 2,
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -197,7 +225,7 @@ class _SettingsLibraryPageState extends State<SettingsLibraryPage> {
               ],
               const SizedBox(height: 10),
               Text(
-                '默认扫描 Music 和 Downloads 目录；曲库和目录会持久化保存，启动时不会重复全量扫描。',
+                '默认扫描 Music 和 Downloads 目录；曲库和目录会持久化保存，启动时不会重复全量扫描；外部文件变化可通过重新扫描或回到应用时自动刷新同步。',
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontSize: 11.5,
                   height: 1.5,
