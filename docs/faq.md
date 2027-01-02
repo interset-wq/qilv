@@ -28,6 +28,10 @@ Calibrating metadata updates QILV's library display metadata only, so rescanning
 
 To write metadata into a file itself, use the track menu `写入音频标签` or the batch action `写入标签`. After confirmation, QILV writes title/artist/album (and optionally a cover already cached in the library) into local MP3, FLAC, M4A/MP4 files through a temporary copy; Android SAF `content://` tracks are not modified and are skipped. The separate `转换格式并写入标签` action always creates a new file and never touches the original.
 
+## Are file-organize undo records included in backups?
+
+Yes. JSON backups (version 3) include pending organize batches, so importing a backup on a library with the same files keeps `撤销文件整理` available. Moves already undone and older batch history are not exported, and importing the same backup twice does not duplicate batches.
+
 ## Can QILV rename or organize my music files?
 
 Yes, for local filesystem tracks (desktop and iOS app-managed imports): open the batch page and choose `整理文件`, or use `整理文件` in a track menu. Templates support `{artist}`, `{title}`, `{album}`, and `{id}`; templates containing `/` create subfolders under the matching library root (or the current folder when no root matches). QILV never overwrites an existing file and fails conflicting tracks individually. Successful renames update the library index, playlists, favorites, play history, listening statistics, cached local covers, same-name `.lrc` sidecars, and the live playback queue. Android SAF `content://` tracks are skipped. After organizing, use `撤销本次整理` in the result dialog or Toolbox → `撤销文件整理` to restore the latest batch in reverse order; QILV never overwrites files recreated at an original path, reports conflicts per track, and keeps partially failed batches retryable.
@@ -42,7 +46,7 @@ Yes. Use the sort button next to `全部歌曲` or `我的收藏` (and in the de
 
 ## How does QILV inspect duplicate tracks?
 
-Toolbox → `疑似重复曲目` groups files that share the same title, artist, and byte size. Each candidate shows its format, duration, derived bitrate, and size, and can be previewed in the playback queue. You can remove one index record or keep a chosen copy and remove the other records in that group after confirmation. QILV never deletes files from disk; removed files that still exist are indexed again on a later rescan.
+Toolbox → `疑似重复曲目` groups files that share the same title, artist, and byte size. Each candidate shows its format, duration, derived bitrate, and size, and can be previewed in the playback queue. You can remove one index record or keep a chosen copy and remove the other records in that group after confirmation. To hide a candidate group without changing files or records, use `忽略此组重复候选`; hidden groups are listed under `已忽略` in the page header and can be restored at any time. QILV never deletes files from disk; removed files that still exist are indexed again on a later rescan.
 
 ## Does the AI assistant send my library to the provider?
 
