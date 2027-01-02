@@ -14,6 +14,7 @@ import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
 import 'library_search_page.dart';
 import 'local_playlist_page.dart';
+import 'local_sort_button.dart';
 import 'local_tracks_batch_page.dart';
 import 'track_row.dart';
 
@@ -107,7 +108,7 @@ class _MobileLibraryViewState extends State<MobileLibraryView> {
   }
 
   Widget _songsView(BuildContext context) {
-    final tracks = library.tracks;
+    final tracks = library.sortedTracks(library.tracks);
     final pristineEmpty =
         !library.loading &&
         library.roots.isEmpty &&
@@ -167,6 +168,10 @@ class _MobileLibraryViewState extends State<MobileLibraryView> {
                         ? '${tracks.length} 首匹配'
                         : '${tracks.length} 首歌曲',
                     showPlay: tracks.isNotEmpty,
+                    sortButton: LocalTrackSortButton(
+                      library: library,
+                      compact: true,
+                    ),
                     onPlayAll: () => _playAll(context, tracks, shuffle: false),
                     onShuffle: () => _playAll(context, tracks, shuffle: true),
                     onBatch: tracks.isEmpty
@@ -394,7 +399,7 @@ class _MobileLibraryViewState extends State<MobileLibraryView> {
   }
 
   Widget _favoritesView(BuildContext context) {
-    final favorites = library.favorites;
+    final favorites = library.sortedTracks(library.favorites);
     return _withLocator(
       CustomScrollView(
         controller: _locator.scroll,
@@ -409,6 +414,10 @@ class _MobileLibraryViewState extends State<MobileLibraryView> {
                     title: '我的收藏',
                     meta: '${favorites.length} 首歌曲',
                     showPlay: favorites.isNotEmpty,
+                    sortButton: LocalTrackSortButton(
+                      library: library,
+                      compact: true,
+                    ),
                     onPlayAll: () => _playAll(
                       context,
                       favorites,
@@ -730,6 +739,7 @@ class _ListHeader extends StatelessWidget {
     required this.onPlayAll,
     required this.onShuffle,
     this.onBatch,
+    this.sortButton,
   });
 
   final String title;
@@ -738,6 +748,7 @@ class _ListHeader extends StatelessWidget {
   final VoidCallback onPlayAll;
   final VoidCallback onShuffle;
   final VoidCallback? onBatch;
+  final Widget? sortButton;
 
   @override
   Widget build(BuildContext context) {
@@ -767,6 +778,7 @@ class _ListHeader extends StatelessWidget {
           ),
         ),
         if (showPlay) ...[
+          if (sortButton != null) ...[sortButton!, const SizedBox(width: 8)],
           if (onBatch != null) ...[
             QilvMobileIconButton(
               icon: Icons.playlist_add_check_rounded,

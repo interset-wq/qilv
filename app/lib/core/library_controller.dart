@@ -7,8 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'android_library_bridge.dart';
 import 'api_client.dart';
 import 'default_music.dart';
+import 'local_track_sort.dart';
 import 'models.dart';
 import 'play_history.dart';
+
+const librarySortOrderKey = 'library.sortOrder.v1';
 
 class LibraryController extends ChangeNotifier {
   LibraryController(this._api);
@@ -25,9 +28,11 @@ class LibraryController extends ChangeNotifier {
   bool scanning = false;
   bool _defaultScanStarted = false;
   bool querying = false;
+  LocalTrackSort sortOrder = LocalTrackSort.defaultOrder;
   final List<String> recentQueries = <String>[];
 
   Future<void> load() async {
+    await _loadSortOrder();
     loading = true;
     error = null;
     notifyListeners();
@@ -84,6 +89,36 @@ class LibraryController extends ChangeNotifier {
     history = result[4] as List<PlayHistoryEntry>;
     error = null;
     notifyListeners();
+  }
+
+  Future<void> _loadSortOrder() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(librarySortOrderKey);
+      sortOrder = LocalTrackSort.values.firstWhere(
+        (order) => order.name == saved,
+        orElse: () => LocalTrackSort.defaultOrder,
+      );
+      notifyListeners();
+    } catch (_) {
+      // Preferences are best-effort; keep the default order.
+    }
+  }
+
+  /// Returns [tracks] ordered according to the persisted local sort setting.
+  List<LocalTrack> sortedTracks(Iterable<LocalTrack> tracks) =>
+      sortLocalTracks(tracks, sortOrder);
+
+  Future<void> setSortOrder(LocalTrackSort order) async {
+    if (sortOrder == order) return;
+    sortOrder = order;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(librarySortOrderKey, order.name);
+    } catch (_) {
+      // Keep the in-memory order for this session.
+    }
   }
 
   /// Recently played tracks with fresh local metadata and favorite state.

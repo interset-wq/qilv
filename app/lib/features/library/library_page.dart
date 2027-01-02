@@ -17,6 +17,7 @@ import '../shell/shell_navigation.dart';
 import 'library_mobile.dart';
 import 'library_overview.dart';
 import 'local_playlist_page.dart';
+import 'local_sort_button.dart';
 import 'local_tracks_batch_page.dart';
 import 'playlist_actions.dart';
 import 'track_row.dart';
@@ -92,8 +93,8 @@ class _LibraryPageState extends State<LibraryPage> {
         final tracks = _showRecent
             ? library.historyTracks
             : _showFavorites
-            ? library.favorites
-            : library.tracks;
+            ? library.sortedTracks(library.favorites)
+            : library.sortedTracks(library.tracks);
         final featurePlaylist = library.playlists.firstOrNull;
         final hasTracks = library.tracks.isNotEmpty;
         final pristineEmpty =
@@ -515,6 +516,10 @@ class _LibraryPageState extends State<LibraryPage> {
           ),
         ),
         if (hasPlayable) ...[
+          if (!_showRecent) ...[
+            LocalTrackSortButton(library: library),
+            const SizedBox(width: 8),
+          ],
           FilledButton.icon(
             onPressed: () => _playAll(context, tracks, shuffle: false),
             style: FilledButton.styleFrom(
