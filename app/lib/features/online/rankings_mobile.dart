@@ -50,29 +50,7 @@ class MobileRankingsView extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '热门榜单',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -.55,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '按音源浏览实时榜单，点击查看详情',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              const Expanded(child: QilvPageTitle('榜单')),
               const SizedBox(width: 8),
               QilvMobileIconButton(
                 icon: Icons.refresh_rounded,

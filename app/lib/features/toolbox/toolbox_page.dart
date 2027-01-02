@@ -69,17 +69,6 @@ class _ToolboxPageState extends State<ToolboxPage> {
       (online) => online.downloads,
     );
     final children = <Widget>[
-      Padding(
-        padding: const EdgeInsets.fromLTRB(4, 2, 4, 4),
-        child: Text(
-          '只管理栖律自己的下载、缓存与曲库索引，不会直接删除原音乐文件。',
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontSize: 12,
-            height: 1.5,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ),
       const _SectionLabel('听歌记录'),
       _card(theme, [_statsTile(context)]),
       const _SectionLabel('在线与存储'),
@@ -113,8 +102,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               QilvPageHeader(
-                title: '音乐工具箱',
-                subtitle: '下载、缓存、重复项与备份集中管理。',
+                title: '工具箱',
                 trailing: OutlinedButton.icon(
                   onPressed: _reload,
                   icon: const Icon(Icons.refresh_rounded, size: 18),

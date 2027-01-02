@@ -6,7 +6,6 @@ import '../../core/online_controller.dart';
 import '../discover/online_dialogs.dart';
 import '../discover/qr_login_dialog.dart';
 import '../discover/user_playlists_sheet.dart';
-import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'source_widgets.dart';
@@ -173,12 +172,20 @@ class _SourcesPageState extends State<SourcesPage> {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 26),
         children: [
-          QilvMobileSectionTitle(
-            title: '音源与账号',
-            subtitle: '$enabledCount / ${ordered.length} 已启用 · 按优先级排序',
-            actionLabel: online.loading ? '刷新中' : '刷新',
-            actionIcon: Icons.refresh_rounded,
-            onAction: online.loading ? null : () => _refresh(online),
+          Row(
+            children: [
+              const Expanded(child: QilvPageTitle('音源与账号')),
+              TextButton.icon(
+                onPressed: online.loading ? null : () => _refresh(online),
+                icon: online.loading
+                    ? const SizedBox.square(
+                        dimension: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 17),
+                label: Text(online.loading ? '刷新中' : '刷新'),
+              ),
+            ],
           ),
           const SizedBox(height: 10),
           if (online.error != null) ...[
@@ -191,6 +198,11 @@ class _SourcesPageState extends State<SourcesPage> {
             onDisable: () => _disableOnline(online),
           ),
           const SizedBox(height: 14),
+          QilvSectionHeading(
+            title: '在线音源',
+            meta: '$enabledCount / ${ordered.length} 已启用 · 按优先级排序',
+          ),
+          const SizedBox(height: 10),
           list,
         ],
       );
@@ -207,7 +219,6 @@ class _SourcesPageState extends State<SourcesPage> {
               children: [
                 QilvPageHeader(
                   title: '音源与账号',
-                  subtitle: '管理音源启用、优先级与账号凭据。',
                   trailing: OutlinedButton.icon(
                     onPressed: online.loading ? null : () => _refresh(online),
                     icon: online.loading

@@ -267,9 +267,7 @@ class _LyricsPageState extends State<LyricsPage> {
           ),
           children: [
             QilvPageHeader(
-              eyebrow: '歌词跟着音乐走，而不只是文本',
               title: '同步歌词',
-              subtitle: '只展示音源或本地歌词实际提供的原文、翻译、罗马音与时间信息。',
               trailing: OutlinedButton.icon(
                 onPressed: track == null ? null : () => _changeSource(track),
                 icon: const Icon(Icons.swap_horiz_rounded, size: 17),

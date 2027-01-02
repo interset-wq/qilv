@@ -333,12 +333,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!compact)
-                QilvPageHeader(
-                  eyebrow: '走出熟悉的旋律',
-                  title: '去别处听听。',
-                  subtitle: '跨音源搜歌，也看看各平台为你推荐的歌单与此刻热歌；所有来源信息都会保留。',
-                ),
+              if (!compact) const QilvPageHeader(title: '发现'),
               SizedBox(height: compact ? 4 : 18),
               if (compact)
                 QilvTaobaoSearchBox(

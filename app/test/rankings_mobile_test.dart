@@ -59,7 +59,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('热门榜单'), findsOneWidget);
+    expect(find.text('榜单'), findsOneWidget);
     expect(find.text('飙升榜'), findsOneWidget);
     expect(find.text('新歌榜'), findsOneWidget);
     expect(find.text('第一首 - 歌手甲'), findsOneWidget);

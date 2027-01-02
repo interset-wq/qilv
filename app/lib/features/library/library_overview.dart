@@ -2,69 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/qilv_art.dart';
 
-/// Welcome copy shown above the library feature strip on tablet/desktop.
-class LibraryWelcome extends StatelessWidget {
-  const LibraryWelcome({
-    super.key,
-    required this.subtitle,
-    this.scanning = false,
-  });
-
-  final String subtitle;
-  final bool scanning;
-
-  static const _weekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final weekday = _weekdays[DateTime.now().weekday - 1];
-    final heading = theme.textTheme.headlineSmall?.copyWith(
-      fontSize: 32,
-      fontWeight: FontWeight.w700,
-      letterSpacing: -1.4,
-      height: 1.22,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '$weekday，留一点时间给自己',
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.primary,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: .2,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: '你的音乐，', style: heading),
-              TextSpan(
-                text: '已经安顿好。',
-                style: heading?.copyWith(color: theme.colorScheme.primary),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Semantics(
-          liveRegion: scanning,
-          child: Text(
-            subtitle,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontSize: 13,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// Hero card with vinyl groove art and a primary play/add action.
 class LibraryFeatureStrip extends StatelessWidget {
   const LibraryFeatureStrip({

@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -265,6 +266,12 @@ class _CollectionsPageState extends State<CollectionsPage> {
   void _onScrollNotification(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.vertical) return;
     if (notification.metrics.extentAfter < 480) {
+      if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.idle) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _loadMore();
+        });
+        return;
+      }
       _loadMore();
     }
   }
@@ -323,9 +330,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
         ),
         children: [
           QilvPageHeader(
-            eyebrow: '按分类浏览，再决定收藏到本地',
             title: '歌单与专辑',
-            subtitle: '推荐歌单在「推荐」流中；这里按音源分类浏览歌单与专辑，再选择播放、加入队列或导入本地。',
             trailing: OutlinedButton.icon(
               onPressed: !enabled || _source == null || _loading
                   ? null

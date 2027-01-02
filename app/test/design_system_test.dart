@@ -70,7 +70,7 @@ void main() {
           body: SingleChildScrollView(
             child: Column(
               children: [
-                const LibraryWelcome(subtitle: '2 个音乐文件夹 · 128 首曲目'),
+                const QilvPageHeader(title: '曲库'),
                 LibraryFeatureStrip(
                   eyebrow: '为今天挑一张',
                   title: '周日午后',
@@ -93,7 +93,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.textContaining('已经安顿好。'), findsOneWidget);
+    expect(find.text('曲库'), findsOneWidget);
     expect(find.text('周日午后'), findsOneWidget);
     expect(find.text('128 首曲目'), findsOneWidget);
     expect(find.text('24 首收藏'), findsOneWidget);
@@ -116,9 +116,7 @@ void main() {
         theme: AppTheme.light(),
         home: Scaffold(
           body: QilvPageHeader(
-            eyebrow: '走出熟悉的旋律',
-            title: '去别处听听。',
-            subtitle: '跨音源搜歌，也看看此刻正在发生什么。',
+            title: '发现',
             trailing: OutlinedButton(
               onPressed: () {},
               child: const Text('音源设置'),
@@ -128,7 +126,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('去别处听听。'), findsOneWidget);
+    expect(find.text('发现'), findsOneWidget);
     expect(find.text('音源设置'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

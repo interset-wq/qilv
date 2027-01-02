@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/library_controller.dart';
 import '../../core/online_controller.dart';
 import '../shared/mobile_ui.dart';
+import '../shared/qilv_layout.dart';
 import 'shell_navigation.dart';
 
 class QilvTopBar extends StatelessWidget {
@@ -163,17 +164,19 @@ class QilvTopBar extends StatelessWidget {
               const SizedBox(width: 6),
             ],
             Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: secondary ? 20 : 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.5,
-                  color: darkLyrics ? Colors.white : null,
-                ),
-              ),
+              child: darkLyrics
+                  ? Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -.5,
+                        color: Colors.white,
+                      ),
+                    )
+                  : QilvPageTitle(title),
             ),
           ],
         ),

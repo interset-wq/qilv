@@ -11,6 +11,7 @@ import '../../core/music_playlist.dart';
 import '../../core/player_controller.dart';
 import '../../core/settings_controller.dart';
 import '../shared/playlist_locate.dart';
+import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import '../shell/shell_navigation.dart';
 import 'library_mobile.dart';
@@ -253,70 +254,54 @@ class _LibraryPageState extends State<LibraryPage> {
     );
   }
 
-  String _statusText(LibraryController library, int found) {
-    if (library.scanning) return '正在扫描音乐文件夹… 已发现 $found 首';
-    if (library.roots.isEmpty) return '添加一个音乐文件夹，开始建立自己的曲库。';
-    return '${library.roots.length} 个音乐文件夹 · ${library.tracks.length} 首曲目';
-  }
-
   Widget _buildHeader(
     BuildContext context,
     LibraryController library,
     bool narrow,
   ) {
-    return ValueListenableBuilder<int>(
-      valueListenable: AndroidLibraryBridge.scanProgress,
-      builder: (context, found, _) {
-        return _desktopHeader(context, library, _statusText(library, found));
-      },
-    );
+    return _desktopHeader(context, library);
   }
 
-  Widget _desktopHeader(
-    BuildContext context,
-    LibraryController library,
-    String subtitle,
-  ) {
+  Widget _desktopHeader(BuildContext context, LibraryController library) {
     final canCancel =
         library.scanning && const AndroidLibraryBridge().isAndroid;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: LibraryWelcome(subtitle: subtitle, scanning: library.scanning),
-        ),
-        const SizedBox(width: 12),
-        OutlinedButton.icon(
-          onPressed: library.scanning
-              ? (canCancel ? () => _cancelScan(context, library) : null)
-              : () => _scan(context, library),
-          icon: library.scanning
-              ? (canCancel
-                    ? const Icon(Icons.stop_circle_outlined, size: 18)
-                    : const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ))
-              : const Icon(Icons.refresh_rounded, size: 18),
-          label: Text(
-            library.scanning ? (canCancel ? '取消扫描' : '正在扫描') : '重新扫描',
+    return QilvPageHeader(
+      title: '曲库',
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          OutlinedButton.icon(
+            onPressed: library.scanning
+                ? (canCancel ? () => _cancelScan(context, library) : null)
+                : () => _scan(context, library),
+            icon: library.scanning
+                ? (canCancel
+                      ? const Icon(Icons.stop_circle_outlined, size: 18)
+                      : const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ))
+                : const Icon(Icons.refresh_rounded, size: 18),
+            label: Text(
+              library.scanning ? (canCancel ? '取消扫描' : '正在扫描') : '重新扫描',
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        FilledButton.icon(
-          onPressed: library.scanning
-              ? null
-              : () => _addFolder(context, library),
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('添加文件夹'),
-        ),
-        const SizedBox(width: 8),
-        IconButton.outlined(
-          tooltip: '新建歌单',
-          onPressed: () => createPlaylistAction(context),
-          icon: const Icon(Icons.playlist_add_rounded),
-        ),
-      ],
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            onPressed: library.scanning
+                ? null
+                : () => _addFolder(context, library),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('添加文件夹'),
+          ),
+          const SizedBox(width: 8),
+          IconButton.outlined(
+            tooltip: '新建歌单',
+            onPressed: () => createPlaylistAction(context),
+            icon: const Icon(Icons.playlist_add_rounded),
+          ),
+        ],
+      ),
     );
   }
 

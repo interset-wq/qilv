@@ -42,78 +42,56 @@ class QilvPanel extends StatelessWidget {
   }
 }
 
-/// Standard page header: eyebrow, title, description, and optional trailing
-/// actions. Stacks into a column on narrow phone layouts.
-class QilvPageHeader extends StatelessWidget {
-  const QilvPageHeader({
-    super.key,
-    required this.title,
-    this.eyebrow,
-    this.subtitle,
-    this.trailing,
-  });
+/// Unified page title used by every top-level page header.
+class QilvPageTitle extends StatelessWidget {
+  const QilvPageTitle(this.title, {super.key});
 
   final String title;
-  final String? eyebrow;
-  final String? subtitle;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 620;
+    return Semantics(
+      header: true,
+      child: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.headlineSmall?.copyWith(
+          fontSize: compact ? 24 : 28,
+          fontWeight: FontWeight.w800,
+          letterSpacing: compact ? -.5 : -.8,
+          height: 1.2,
+        ),
+      ),
+    );
+  }
+}
+
+/// Standard page header with a unified title and optional trailing actions.
+class QilvPageHeader extends StatelessWidget {
+  const QilvPageHeader({super.key, required this.title, this.trailing});
+
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final narrow = constraints.maxWidth < 620;
-        final copy = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (eyebrow != null) ...[
-              Text(
-                eyebrow!,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .2,
-                ),
-              ),
-              SizedBox(height: narrow ? 6 : 9),
-            ],
-            Text(
-              title,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontSize: narrow ? 25 : 30,
-                fontWeight: FontWeight.w700,
-                letterSpacing: narrow ? -.75 : -1.1,
-                height: 1.2,
-              ),
-            ),
-            if (subtitle != null) ...[
-              const SizedBox(height: 8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: Text(
-                  subtitle!,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontSize: narrow ? 12 : 13,
-                    height: 1.65,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        );
-        if (trailing == null) return copy;
+        final titleWidget = QilvPageTitle(title);
+        if (trailing == null) return titleWidget;
         if (narrow) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [copy, const SizedBox(height: 12), trailing!],
+            children: [titleWidget, const SizedBox(height: 12), trailing!],
           );
         }
         return Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Expanded(child: copy),
+            Expanded(child: titleWidget),
             const SizedBox(width: 20),
             trailing!,
           ],

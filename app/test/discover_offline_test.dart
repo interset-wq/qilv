@@ -92,7 +92,7 @@ void main() {
       expect(find.text('此刻热听'), findsNothing);
       expect(find.text('为你推荐'), findsNothing);
       expect(find.text('搜索歌曲，或粘贴分享链接'), findsNothing);
-      expect(find.text('去别处听听。'), findsNothing);
+      expect(find.text('发现'), findsNothing);
 
       await tester.tap(find.text('查看说明并开启'));
       await tester.pumpAndSettle();
@@ -123,7 +123,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('开启在线功能，发现更多好音乐'), findsOneWidget);
-    expect(find.text('去别处听听。'), findsNothing);
+    expect(find.text('发现'), findsNothing);
     expect(find.text('搜索歌名、歌手或专辑，或粘贴分享链接'), findsNothing);
     expect(find.text('搜索类型'), findsNothing);
   });

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/assistant_controller.dart';
 import '../../core/models.dart';
+import '../shared/qilv_layout.dart';
 import 'safe_markdown.dart';
 
 class AssistantPage extends StatefulWidget {
@@ -111,47 +112,12 @@ class _AssistantPageState extends State<AssistantPage> {
   }
 
   Widget _header(BuildContext context, AssistantController assistant) {
-    final theme = Theme.of(context);
     final compact = MediaQuery.sizeOf(context).width < 620;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(
-              Icons.auto_awesome_rounded,
-              size: 20,
-              color: theme.colorScheme.primary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '栖律助手',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '连接你配置的 OpenAI 兼容服务',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          const Expanded(child: QilvPageTitle('栖律助手')),
           if (assistant.messages.isNotEmpty)
             IconButton(
               tooltip: '清空对话',

@@ -196,9 +196,7 @@ class _RankingsPageState extends State<RankingsPage> {
       ),
       children: [
         QilvPageHeader(
-          eyebrow: '不必先想好要搜什么',
-          title: '榜单与热歌',
-          subtitle: '榜单按音源分别呈现；点击任意榜单进入与歌单一致的全屏详情页，查看完整曲目并播放、入队、导入或下载。',
+          title: '榜单',
           trailing: OutlinedButton.icon(
             onPressed: _loadingLists || !enabled
                 ? null

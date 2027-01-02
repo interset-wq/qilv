@@ -11,6 +11,7 @@ import '../../core/project_info.dart';
 import '../../core/settings_controller.dart';
 import '../../core/update_checker.dart';
 import '../shared/mobile_ui.dart';
+import '../shared/qilv_layout.dart';
 import 'download_settings_tiles.dart';
 import 'legal_document_page.dart';
 import 'settings_about_section.dart';
@@ -306,28 +307,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                         const SizedBox(width: 6),
                       ],
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '设置',
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -.5,
-                              ),
-                            ),
-                            Text(
-                              '外观、播放、曲库与在线服务',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 11.5,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      const Expanded(child: QilvPageTitle('设置')),
                     ],
                   ),
                 ),
