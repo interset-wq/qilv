@@ -182,7 +182,7 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
           )
           .toList();
     } catch (error) {
-      localError = '$error';
+      localError = friendlyError(error);
     }
 
     final albumsBySource = <String, List<RemotePlaylist>>{};
@@ -219,7 +219,7 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
       } on ApiException catch (error) {
         errors[''] = error.friendlyMessage;
       } catch (error) {
-        errors[''] = '$error';
+        errors[''] = friendlyError(error);
       }
     }
     if (!mounted) return;

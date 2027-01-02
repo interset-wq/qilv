@@ -87,13 +87,13 @@ func (s *Service) ParseLink(ctx context.Context, sourceID, link, cookie string) 
 func (s *Service) ParseLinkDetailed(ctx context.Context, sourceID, link, cookie string) (*ParsedLink, error) {
 	link = strings.TrimSpace(link)
 	if link == "" {
-		return nil, errors.New("link is required")
+		return nil, errors.New("请粘贴要解析的分享链接。")
 	}
 	if strings.TrimSpace(sourceID) == "" {
 		if detected, _ := s.DetectSource(link); detected != "" {
 			sourceID = detected
 		} else {
-			return nil, errors.New("could not detect source from link; please select a source")
+			return nil, errors.New("无法从链接识别音源，请手动选择音源后重试。")
 		}
 	}
 	source, ok := s.findSource(sourceID)

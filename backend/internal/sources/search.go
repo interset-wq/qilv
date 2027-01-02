@@ -244,7 +244,7 @@ func (s *Service) SearchWithCredentials(ctx context.Context, query string, selec
 			responded[res.index] = true
 			groups[res.index].Songs = res.songs
 			if res.err != nil {
-				groups[res.index].Error = res.err.Error()
+				groups[res.index].Error = publicErrorMessage(res.err)
 			}
 			s.recordStatus(requested[res.index].ID, res.err)
 			result.Total += len(res.songs)
@@ -285,9 +285,9 @@ func (s *Service) recordStatus(id string, err error) {
 		s.status[id] = SourceStatus{State: "online", CheckedAt: checkedAt}
 		return
 	}
-	message := strings.TrimSpace(err.Error())
+	message := strings.TrimSpace(publicErrorMessage(err))
 	if len(message) > 300 {
-		message = message[:300]
+		message = string([]rune(message)[:300])
 	}
 	state := "offline"
 	if errors.Is(err, ErrSourceCooldown) {

@@ -39,7 +39,7 @@ func (s *Server) createDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if capability, ok := s.sources.Capability(request.Source); !ok {
-		writeError(w, http.StatusNotFound, "source_not_found", "Unknown source: "+request.Source)
+		writeError(w, http.StatusNotFound, "source_not_found", "未找到对应音源，请刷新音源列表后重试。")
 		return
 	} else if !capability.Download || !capability.Stream {
 		writeSourceError(w, sources.ErrUnsupported)

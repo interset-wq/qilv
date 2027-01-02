@@ -334,9 +334,7 @@ class PlayerController extends ChangeNotifier {
         resolvedQuality = previousResolvedQuality;
         _notify();
       }
-      return failure is ApiException
-          ? failure.friendlyMessage
-          : failure.toString();
+      return friendlyError(failure, fallback: '当前曲目无法播放，请稍后重试。');
     }
     await _saveSnapshot();
     return null;

@@ -107,7 +107,7 @@ class _RankingsPageState extends State<RankingsPage> {
       }
     } catch (exception) {
       if (mounted && request == _listsRequest) {
-        setState(() => _error = '$exception');
+        setState(() => _error = friendlyError(exception));
       }
     } finally {
       if (mounted && request == _listsRequest) {

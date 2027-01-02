@@ -204,7 +204,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     } on ApiException catch (exception) {
       error = exception.friendlyMessage;
     } catch (exception) {
-      error = '$exception';
+      error = friendlyError(exception);
     }
     if (!mounted) return;
     setState(() {
@@ -277,7 +277,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     } on ApiException catch (exception) {
       error = exception.friendlyMessage;
     } catch (exception) {
-      error = '$error';
+      error = friendlyError(exception);
     }
     if (!mounted) return;
     setState(() {

@@ -132,7 +132,7 @@ func (s *Service) TopListSongs(ctx context.Context, sourceID, topListID, cookie 
 	}
 	topListID = strings.TrimSpace(topListID)
 	if topListID == "" {
-		return nil, errors.New("top list id is required")
+		return nil, errors.New("缺少榜单标识，请重新选择榜单。")
 	}
 	if !s.capabilityFor(source).Ranking {
 		return nil, ErrUnsupported
@@ -171,7 +171,7 @@ func (s *Service) PlaylistSongs(ctx context.Context, sourceID, playlistID, cooki
 	}
 	playlistID = strings.TrimSpace(playlistID)
 	if playlistID == "" {
-		return nil, errors.New("playlist id is required")
+		return nil, errors.New("缺少歌单标识，请重新选择歌单。")
 	}
 	if !s.capabilityFor(source).Playlist {
 		return nil, ErrUnsupported
@@ -210,7 +210,7 @@ func (s *Service) AlbumSongs(ctx context.Context, sourceID, albumID, cookie stri
 	}
 	albumID = strings.TrimSpace(albumID)
 	if albumID == "" {
-		return nil, errors.New("album id is required")
+		return nil, errors.New("缺少专辑标识，请重新选择专辑。")
 	}
 	if !s.capabilityFor(source).Album {
 		return nil, ErrUnsupported

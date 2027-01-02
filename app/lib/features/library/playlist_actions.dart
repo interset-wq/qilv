@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/library_controller.dart';
+import '../../core/user_error.dart';
 import '../../core/models.dart';
 
 void _toast(BuildContext context, String message) {
@@ -41,7 +42,7 @@ Future<void> createPlaylistAction(BuildContext context) async {
     await context.read<LibraryController>().createPlaylist(trimmed);
     if (context.mounted) _toast(context, '歌单「$trimmed」已创建');
   } catch (error) {
-    if (context.mounted) _toast(context, '创建歌单失败：$error');
+    if (context.mounted) _toast(context, '创建歌单失败：${friendlyError(error)}');
   }
 }
 
@@ -63,7 +64,7 @@ Future<void> renamePlaylistAction(
     await context.read<LibraryController>().renamePlaylist(playlist, trimmed);
     if (context.mounted) _toast(context, '歌单已重命名为「$trimmed」');
   } catch (error) {
-    if (context.mounted) _toast(context, '重命名失败：$error');
+    if (context.mounted) _toast(context, '重命名失败：${friendlyError(error)}');
   }
 }
 
@@ -97,7 +98,7 @@ Future<bool> deletePlaylistAction(
     if (context.mounted) _toast(context, '已删除歌单「${playlist.name}」');
     return true;
   } catch (error) {
-    if (context.mounted) _toast(context, '删除歌单失败：$error');
+    if (context.mounted) _toast(context, '删除歌单失败：${friendlyError(error)}');
     return false;
   }
 }
@@ -117,7 +118,7 @@ Future<bool> removeTrackFromPlaylistAction(
     if (context.mounted) _toast(context, '已从歌单移除「${track.title}」');
     return true;
   } catch (error) {
-    if (context.mounted) _toast(context, '移出歌单失败：$error');
+    if (context.mounted) _toast(context, '移出歌单失败：${friendlyError(error)}');
     return false;
   }
 }
@@ -184,7 +185,7 @@ Future<bool> addTracksToPlaylistAction(
     }
     return true;
   } catch (error) {
-    if (context.mounted) _toast(context, '加入歌单失败：$error');
+    if (context.mounted) _toast(context, '加入歌单失败：${friendlyError(error)}');
     return false;
   }
 }

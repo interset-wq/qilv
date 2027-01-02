@@ -5,6 +5,7 @@ import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import 'metadata_editor.dart';
+import '../../core/user_error.dart';
 
 /// Opens the metadata calibration dialog for a local track, saves the result
 /// to the library, and refreshes the live playback queue when applicable.
@@ -46,8 +47,9 @@ Future<bool> editLocalTrackMetadata(
     return true;
   } catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('更新歌曲信息失败：$error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('更新歌曲信息失败：${friendlyError(error)}')),
+      );
     }
     return false;
   }

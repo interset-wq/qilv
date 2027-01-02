@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/guohuiyuan/music-lib/model"
@@ -123,9 +124,8 @@ func TestSearchCooldownBlocksAfterRepeatedFailures(t *testing.T) {
 	if len(result.Groups) != 1 {
 		t.Fatalf("groups = %#v", result.Groups)
 	}
-	code, message := ClassifyError(errors.New(result.Groups[0].Error))
-	if code != "provider_cooldown" || message == "" {
-		t.Fatalf("cooldown classify = %q %q (raw=%q)", code, message, result.Groups[0].Error)
+	if result.Groups[0].Error == "" || !strings.Contains(result.Groups[0].Error, "冷却") {
+		t.Fatalf("cooldown group error = %q", result.Groups[0].Error)
 	}
 	if calls != cooldownFailureThreshold {
 		t.Fatalf("search calls = %d, want %d (last should be blocked by cooldown)", calls, cooldownFailureThreshold)

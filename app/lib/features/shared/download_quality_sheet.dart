@@ -214,7 +214,7 @@ class _DownloadQualitySheetState extends State<_DownloadQualitySheet> {
     } catch (exception) {
       if (!mounted) return;
       setState(() {
-        _error = '$exception';
+        _error = friendlyError(exception);
         _options = _fallbackQualities;
         _loading = false;
       });

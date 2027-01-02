@@ -65,7 +65,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
       _reload();
       _showMessage(removed > 0 ? '已从曲库移除记录' : '该记录已不存在');
     } catch (error) {
-      _showMessage('移除失败：$error');
+      _showMessage('移除失败：${friendlyError(error)}');
     }
   }
 
@@ -95,7 +95,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
                 QilvErrorBanner(
-                  message: '无法检查重复项：${snapshot.error}',
+                  message: '无法检查重复项：${friendlyError(snapshot.error!)}',
                   onRetry: _reload,
                 ),
               ],

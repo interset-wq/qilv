@@ -122,7 +122,7 @@ class _LyricsPageState extends State<LyricsPage> {
         setState(() {
           _lyrics = '';
           _sourceLabel = label;
-          _error = '读取歌词失败：$exception';
+          _error = '读取歌词失败：${friendlyError(exception)}';
         });
       }
     } finally {

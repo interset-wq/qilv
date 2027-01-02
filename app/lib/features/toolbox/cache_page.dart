@@ -4,6 +4,7 @@ import '../../core/android_library_bridge.dart';
 import '../../core/models.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
+import '../../core/user_error.dart';
 
 /// Secondary page showing playback cache usage and clear action.
 class CachePage extends StatefulWidget {
@@ -40,7 +41,7 @@ class _CachePageState extends State<CachePage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error;
+        _error = friendlyError(error);
         _loading = false;
       });
     }
@@ -77,8 +78,9 @@ class _CachePageState extends State<CachePage> {
           .showSnackBar(const SnackBar(content: Text('播放缓存已清理')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('清理缓存失败：$error')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('清理缓存失败：${friendlyError(error)}')));
     } finally {
       if (mounted) setState(() => _clearing = false);
     }

@@ -149,7 +149,7 @@ extension ApiClientAssistant on ApiClient {
     } on ApiException {
       rethrow;
     } catch (error) {
-      throw ApiException('无法连接栖律核心：$error');
+      throw const ApiException('无法连接栖律核心，请确认服务正在运行后重试。');
     } finally {
       client.close();
     }

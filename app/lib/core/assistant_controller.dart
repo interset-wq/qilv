@@ -226,7 +226,7 @@ class AssistantController extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (exception) {
-      error = exception is ApiException ? exception.message : '$exception';
+      error = friendlyError(exception, fallback: '连接测试失败，请检查服务地址、模型和 API Key。');
       testStatus = null;
       notifyListeners();
       return false;
@@ -365,7 +365,10 @@ class AssistantController extends ChangeNotifier {
               break;
             case 'error':
               if (event.error.isNotEmpty) {
-                error = event.error;
+                error = friendlyError(
+                  event.error,
+                  fallback: 'AI 服务请求失败，请稍后重试。',
+                );
               }
               break;
             case 'done':
@@ -375,9 +378,7 @@ class AssistantController extends ChangeNotifier {
         },
         onError: (Object exception, StackTrace _) {
           if (!_cancelled) {
-            error = exception is ApiException
-                ? exception.message
-                : '$exception';
+            error = friendlyError(exception, fallback: 'AI 请求失败，请稍后重试。');
           }
           _finishStream();
         },
@@ -387,7 +388,7 @@ class AssistantController extends ChangeNotifier {
       await done.future;
     } catch (exception) {
       if (!_cancelled) {
-        error = exception is ApiException ? exception.message : '$exception';
+        error = friendlyError(exception, fallback: 'AI 请求失败，请稍后重试。');
       }
     }
     _streamSubscription = null;
@@ -431,7 +432,7 @@ class AssistantController extends ChangeNotifier {
       messages.add(AssistantMessage(role: 'assistant', content: message));
       await _saveHistory();
     } catch (exception) {
-      error = exception is ApiException ? exception.message : '$exception';
+      error = friendlyError(exception, fallback: 'AI 请求失败，请稍后重试。');
       if (exception is ApiException && exception.status == 404) {
         pendingConfirmation = null;
       }

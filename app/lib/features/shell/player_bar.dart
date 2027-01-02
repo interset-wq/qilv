@@ -11,6 +11,7 @@ import '../shared/state_views.dart';
 import 'now_playing_sheet.dart';
 import 'mini_player.dart';
 import '../shared/cover_art.dart';
+import '../../core/user_error.dart';
 
 /// Opens the play queue sheet above the current shell content.
 Future<void> showQueueSheet(BuildContext context) {
@@ -466,7 +467,8 @@ class PlayerBar extends StatelessWidget {
     final theme = Theme.of(context);
     return Semantics(
       liveRegion: true,
-      label: '播放失败：${player.error}',
+      label:
+          '播放失败：${friendlyError(player.error!, fallback: '当前曲目无法播放，请稍后重试。')}',
       child: Container(
         width: double.infinity,
         color: theme.colorScheme.errorContainer,
@@ -481,7 +483,7 @@ class PlayerBar extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '播放失败：${player.error}',
+                '播放失败：${friendlyError(player.error!, fallback: '当前曲目无法播放，请稍后重试。')}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(

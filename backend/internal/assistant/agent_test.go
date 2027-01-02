@@ -281,7 +281,7 @@ func TestOnlineToolDegradesWhenConsentMissingOrProviderFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(toolMessages) == 0 || !strings.Contains(toolMessages[0], "provider offline") {
+	if len(toolMessages) == 0 || !strings.Contains(toolMessages[0], "音源") {
 		t.Fatalf("provider error not reported to model: %#v", toolMessages)
 	}
 }

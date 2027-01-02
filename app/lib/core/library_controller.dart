@@ -34,7 +34,7 @@ class LibraryController extends ChangeNotifier {
     try {
       await refresh();
     } on ApiException catch (exception) {
-      error = exception.message;
+      error = exception.friendlyMessage;
     } finally {
       loading = false;
       notifyListeners();
@@ -121,7 +121,7 @@ class LibraryController extends ChangeNotifier {
       history = const [];
       error = null;
     } on ApiException catch (exception) {
-      error = exception.message;
+      error = exception.friendlyMessage;
     }
     notifyListeners();
   }
@@ -134,7 +134,7 @@ class LibraryController extends ChangeNotifier {
       tracks = await _api.tracks(query: value);
       error = null;
     } on ApiException catch (exception) {
-      error = exception.message;
+      error = exception.friendlyMessage;
     } finally {
       querying = false;
       notifyListeners();
@@ -202,10 +202,10 @@ class LibraryController extends ChangeNotifier {
       }
       return count;
     } on ApiException catch (exception) {
-      error = exception.message;
+      error = exception.friendlyMessage;
       rethrow;
     } catch (exception) {
-      error = '$exception';
+      error = friendlyError(exception);
       rethrow;
     } finally {
       scanning = false;
@@ -219,7 +219,7 @@ class LibraryController extends ChangeNotifier {
       tracks = await _api.tracks(query: query);
       error = null;
     } on ApiException catch (exception) {
-      error = exception.message;
+      error = exception.friendlyMessage;
     }
     notifyListeners();
   }
@@ -243,7 +243,7 @@ class LibraryController extends ChangeNotifier {
       notifyListeners();
       return updated;
     } on ApiException catch (exception) {
-      error = exception.message;
+      error = exception.friendlyMessage;
       notifyListeners();
       rethrow;
     }

@@ -75,7 +75,7 @@ class _TrackStatsPageState extends State<TrackStatsPage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
                 QilvErrorBanner(
-                  message: '读取歌曲听歌记录失败：${snapshot.error}',
+                  message: '读取歌曲听歌记录失败：${friendlyError(snapshot.error!)}',
                   onRetry: _refresh,
                 ),
               ],

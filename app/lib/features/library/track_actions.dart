@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/library_controller.dart';
 import '../../core/models.dart';
 import 'playlist_actions.dart';
+import '../../core/user_error.dart';
 
 /// Lets the user add a local [track] to one of their playlists.
 Future<void> addTrackToPlaylist(BuildContext context, LocalTrack track) async {
@@ -23,8 +24,9 @@ Future<void> addTrackToPlaylist(BuildContext context, LocalTrack track) async {
     }
   } catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('加入歌单失败：$error')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('加入歌单失败：${friendlyError(error)}')));
     }
   }
 }

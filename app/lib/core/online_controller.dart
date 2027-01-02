@@ -206,7 +206,7 @@ class OnlineController extends ChangeNotifier {
     } on ApiException catch (exception) {
       error = exception.friendlyMessage;
     } catch (exception) {
-      error = '$exception';
+      error = friendlyError(exception);
     } finally {
       loading = false;
       notifyListeners();
@@ -425,7 +425,7 @@ class OnlineController extends ChangeNotifier {
       _qualitiesCache.remove(sourceId);
       error = null;
     } catch (exception) {
-      error = '无法保存 Cookie：$exception';
+      error = '无法保存 Cookie：${friendlyError(exception)}';
     }
     notifyListeners();
   }

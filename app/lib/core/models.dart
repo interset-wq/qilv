@@ -849,31 +849,6 @@ class DownloadJob {
   );
 }
 
-String onlineErrorText(String? code, [String? fallback]) {
-  return switch (code) {
-    'online_not_enabled' => '请先开启在线播放与下载，并同意使用说明。',
-    'terms_not_accepted' => '需要先同意在线使用说明。',
-    'login_required' => '该音源需要有效的登录 Cookie，请在「设置 → 音源与账号」中填写。',
-    'region_restricted' => '该曲目在当前地区不可用。',
-    'copyright_restricted' => '该曲目受版权限制，无法播放或下载。',
-    'vip_required' => '该曲目或音质需要会员权益，当前账号不可用。',
-    'provider_restricted' => '音源未返回可用流，可能需要登录、会员或受版权限制。',
-    'quality_unavailable' => '当前账号或该曲目不提供所选音质。',
-    'invalid_quality' => '该音源不支持所选音质。',
-    'capability_unsupported' => '该音源不支持此操作。',
-    'provider_unavailable' => '音源暂时不可用或请求超时，请稍后重试。',
-    'download_not_active' => '下载当前不在进行中。',
-    'download_not_paused' => '只有已暂停的下载可以继续。',
-    'download_not_resumable' => '该下载无法继续，请重新创建下载。',
-    'download_interrupted' => '应用重启导致下载中断，请重新创建下载。',
-    'download_not_found' => '下载记录不存在。',
-    'download_not_completed' => '只有已完成的下载可以导出。',
-    'download_file_missing' => '下载文件已不存在，可能已被移除。',
-    _ =>
-      fallback != null && fallback.trim().isNotEmpty ? fallback : '操作失败，请稍后重试。',
-  };
-}
-
 class PlaybackCacheInfo {
   const PlaybackCacheInfo({
     required this.bytes,

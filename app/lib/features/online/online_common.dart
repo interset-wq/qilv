@@ -161,7 +161,7 @@ Future<void> importRemoteCollection(
   } on ApiException catch (exception) {
     if (context.mounted) _toast(context, '创建歌单失败：${exception.friendlyMessage}');
   } catch (exception) {
-    if (context.mounted) _toast(context, '创建歌单失败：$exception');
+    if (context.mounted) _toast(context, '创建歌单失败：${friendlyError(exception)}');
   }
 }
 

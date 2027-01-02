@@ -79,10 +79,10 @@ func (s *Service) Stream(ctx context.Context, sourceID string, song model.Song, 
 		song.Source = source.ID
 	}
 	if !strings.EqualFold(song.Source, source.ID) {
-		return StreamResult{}, errors.New("song source does not match selected source")
+		return StreamResult{}, errors.New("曲目所属音源与所选音源不一致。")
 	}
 	if strings.TrimSpace(song.ID) == "" {
-		return StreamResult{}, errors.New("song id is required")
+		return StreamResult{}, errors.New("缺少曲目标识，请重新选择曲目。")
 	}
 	if strings.TrimSpace(quality) == "" {
 		quality = "auto"
@@ -160,10 +160,10 @@ func (s *Service) Lyrics(ctx context.Context, sourceID string, song model.Song, 
 		song.Source = source.ID
 	}
 	if !strings.EqualFold(song.Source, source.ID) {
-		return "", errors.New("song source does not match selected source")
+		return "", errors.New("曲目所属音源与所选音源不一致。")
 	}
 	if strings.TrimSpace(song.ID) == "" {
-		return "", errors.New("song id is required")
+		return "", errors.New("缺少曲目标识，请重新选择曲目。")
 	}
 	rt, err := s.beginSourceCall(ctx, source.ID)
 	if err != nil {
@@ -179,7 +179,16 @@ func (s *Service) Lyrics(ctx context.Context, sourceID string, song model.Song, 
 }
 
 func osErrSourceNotFound(id string) error {
-	return &SourceError{Code: "source_not_found", Message: "Unknown source: " + id}
+	return &SourceError{Code: "source_not_found", Message: "未找到对应音源，请刷新音源列表后重试。"}
+}
+
+// publicErrorMessage returns the user-facing message for a provider error.
+func publicErrorMessage(err error) string {
+	_, message := ClassifyError(err)
+	if strings.TrimSpace(message) == "" {
+		return "音源暂时不可用，请稍后重试。"
+	}
+	return message
 }
 
 // SourceError carries a stable API error code and user-facing message.
@@ -201,53 +210,55 @@ func ClassifyError(err error) (code, message string) {
 	}
 	switch {
 	case errors.Is(err, ErrOnlineDisabled):
-		return "online_not_enabled", "Online playback and downloads are disabled. Enable them and accept the usage notice first."
+		return "online_not_enabled", "在线播放与下载未开启，请先开启并同意使用说明。"
 	case errors.Is(err, ErrTermsNotAccepted):
-		return "terms_not_accepted", "Accept the online usage notice before enabling online features."
+		return "terms_not_accepted", "请先同意在线使用说明，再开启在线功能。"
 	case errors.Is(err, ErrUnsupported):
-		return "capability_unsupported", "This source does not support the requested capability."
+		return "capability_unsupported", "该音源不支持此操作。"
+	case errors.Is(err, ErrLoginUnsupported):
+		return "capability_unsupported", "该音源不支持扫码登录。"
 	case errors.Is(err, ErrLoginRequired):
-		return "login_required", "This source requires a login Cookie for this action."
+		return "login_required", "该音源需要有效的登录 Cookie 才能继续，请在「设置 → 音源与账号」中配置。"
 	case errors.Is(err, ErrInvalidQuality):
-		return "invalid_quality", "The requested audio quality is not supported by this source."
+		return "invalid_quality", "该音源不支持所选音质。"
 	case errors.Is(err, ErrEmptyStream):
-		return "provider_unavailable", "The provider returned no stream URL."
+		return "provider_unavailable", "音源未返回可用的播放地址，请稍后重试。"
 	case errors.Is(err, ErrPreviewOnly):
-		return "preview_only", "This provider is preview-only in QILV. Only authorized preview playback is allowed; full-quality stream/download and DRM bypass are not supported."
+		return "preview_only", "该音源仅支持授权试听播放，不提供完整音质播放、下载或 DRM 绕过。"
 	case errors.Is(err, ErrSourceCooldown):
-		return "provider_cooldown", "This source is cooling down after recent failures. Try again shortly."
+		return "provider_cooldown", "该音源刚连续失败，正在短暂冷却，请稍后重试。"
 	}
 	lower := strings.ToLower(err.Error())
 	switch {
-	case strings.Contains(lower, "context canceled") || strings.Contains(lower, "deadline exceeded"):
-		return "provider_unavailable", "The provider request timed out. Try again later."
+	case strings.Contains(lower, "context canceled") || strings.Contains(lower, "deadline exceeded") || strings.Contains(lower, "timed out"):
+		return "provider_unavailable", "音源请求超时，请稍后重试。"
 	case strings.Contains(lower, "unsupported") && strings.Contains(lower, "audio quality"):
-		return "invalid_quality", "The requested audio quality is not supported by this source."
+		return "invalid_quality", "该音源不支持所选音质。"
 	case strings.Contains(lower, "cookie") || strings.Contains(lower, "login") ||
 		strings.Contains(lower, "not logged") || strings.Contains(lower, "unauthorized"):
-		return "login_required", "This source requires a valid login Cookie for this action."
+		return "login_required", "该音源需要有效的登录 Cookie 才能继续，请在「设置 → 音源与账号」中配置。"
 	case strings.Contains(lower, "copyright") && strings.Contains(lower, "vip"):
-		return "provider_restricted", "The provider did not return a stream; it may require membership, login, or be copyright restricted."
+		return "provider_restricted", "音源未返回可用播放地址，可能需要登录、会员或受版权限制。"
 	case strings.Contains(lower, "vip") || strings.Contains(lower, "paid") || strings.Contains(lower, "premium") || strings.Contains(lower, "membership"):
-		return "vip_required", "This track or quality requires provider membership entitlement."
+		return "vip_required", "该曲目或音质需要音源会员权益，当前账号不可用。"
 	case strings.Contains(lower, "copyright"):
-		return "copyright_restricted", "The provider reports copyright restrictions for this track."
+		return "copyright_restricted", "该曲目受版权限制，无法播放或下载。"
 	case strings.Contains(lower, "region") || strings.Contains(lower, "area") || strings.Contains(lower, "geo") || strings.Contains(lower, "country"):
-		return "region_restricted", "The provider reports regional restrictions for this track."
+		return "region_restricted", "该曲目在当前地区不可用。"
 	case strings.Contains(lower, "download url not found"):
-		return "provider_restricted", "The provider did not return a stream; it may require membership, login, or be restricted."
+		return "provider_restricted", "音源未返回可用播放地址，可能需要登录、会员或受版权限制。"
 	case strings.Contains(lower, "cooling down") || strings.Contains(lower, "cooldown"):
-		return "provider_cooldown", "This source is cooling down after recent failures. Try again shortly."
+		return "provider_cooldown", "该音源刚连续失败，正在短暂冷却，请稍后重试。"
 	case strings.Contains(lower, "too many requests") || strings.Contains(lower, "rate limit") || strings.Contains(lower, "429"):
-		return "provider_unavailable", "The provider rate-limited the request. Try again later."
+		return "provider_unavailable", "音源请求过于频繁，请稍后重试。"
 	case strings.Contains(lower, "quality") || strings.Contains(lower, "bitrate") || strings.Contains(lower, "instead of"):
-		return "quality_unavailable", "The requested quality is not available for this track or account."
+		return "quality_unavailable", "当前账号或该曲目不提供所选音质。"
 	case strings.Contains(lower, "timeout") || strings.Contains(lower, "connection") || strings.Contains(lower, "no such host") ||
 		strings.Contains(lower, "network") || strings.Contains(lower, "temporarily") || strings.Contains(lower, "unavailable") ||
 		strings.Contains(lower, "eof"):
-		return "provider_unavailable", "The provider is unavailable or the request timed out. Try again later."
+		return "provider_unavailable", "音源暂时不可用或请求超时，请稍后重试。"
 	}
-	return "provider_error", err.Error()
+	return "provider_error", "音源返回异常，请稍后重试。"
 }
 
 func runWithContext[T any](ctx context.Context, call func() (T, error)) (T, error) {

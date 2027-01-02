@@ -41,7 +41,7 @@ class _BackupPageState extends State<BackupPage> {
       );
       if (uri != null) _showMessage('备份已导出');
     } catch (error) {
-      _showMessage('导出备份失败：$error');
+      _showMessage('导出备份失败：${friendlyError(error)}');
     } finally {
       if (mounted) setState(() => _busyAction = null);
     }
@@ -89,7 +89,7 @@ class _BackupPageState extends State<BackupPage> {
         '已导入：${summary['tracks'] ?? 0} 首曲目、${summary['playlists'] ?? 0} 个歌单、${summary['roots'] ?? 0} 个目录',
       );
     } catch (error) {
-      _showMessage('导入备份失败：$error');
+      _showMessage('导入备份失败：${friendlyError(error)}');
     } finally {
       if (mounted) setState(() => _busyAction = null);
     }

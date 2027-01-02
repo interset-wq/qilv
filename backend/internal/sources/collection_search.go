@@ -152,9 +152,13 @@ func (s *Service) SearchCollections(ctx context.Context, kind, query string, sel
 			}
 			// Explicitly selected but unsupported: report a skipped group
 			// instead of calling the provider or inventing rows.
+			kindLabel := "歌单"
+			if kind == CollectionKindAlbum {
+				kindLabel = "专辑"
+			}
 			result.Groups = append(result.Groups, CollectionGroup{
 				Source: source.ID, Name: source.Name, Playlists: []model.Playlist{},
-				Skipped: true, SkipReason: "source does not support " + kind + " search",
+				Skipped: true, SkipReason: "该音源不支持" + kindLabel + "搜索。",
 			})
 			continue
 		}
@@ -216,7 +220,7 @@ func (s *Service) SearchCollections(ctx context.Context, kind, query string, sel
 			groupIndex := tasks[res.task].index
 			result.Groups[groupIndex].Playlists = res.items
 			if res.err != nil {
-				result.Groups[groupIndex].Error = res.err.Error()
+				result.Groups[groupIndex].Error = publicErrorMessage(res.err)
 			}
 			result.Total += len(res.items)
 		}

@@ -91,7 +91,7 @@ class _NowPlayingLyricsState extends State<NowPlayingLyrics> {
           );
         }
         if (snapshot.hasError) {
-          return _errorState('无法读取歌词\n${snapshot.error}');
+          return _errorState('无法读取歌词：${friendlyError(snapshot.error!)}');
         }
         final raw = (snapshot.data ?? '').trim();
         if (raw.isEmpty) {

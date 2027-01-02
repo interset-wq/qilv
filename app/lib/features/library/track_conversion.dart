@@ -202,8 +202,9 @@ Future<void> convertLocalTrackFile(
   } catch (error) {
     if (context.mounted) {
       Navigator.of(context, rootNavigator: true).pop();
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('转换失败：$error')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('转换失败：${friendlyError(error)}')));
     }
   } finally {
     if (tempDir != null && await tempDir.exists()) {

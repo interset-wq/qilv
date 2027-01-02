@@ -10,6 +10,7 @@ import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/state_views.dart';
 import 'source_widgets.dart';
+import '../../core/user_error.dart';
 
 class SourcesPage extends StatefulWidget {
   const SourcesPage({super.key});
@@ -70,7 +71,7 @@ class _SourcesPageState extends State<SourcesPage> {
       if (!mounted) return;
       setState(() => _accountStatuses[source.id] = status);
     } catch (exception) {
-      _toast('$exception');
+      _toast(friendlyError(exception));
     } finally {
       if (mounted) setState(() => _checking.remove(source.id));
     }

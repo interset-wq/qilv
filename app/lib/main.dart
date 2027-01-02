@@ -13,6 +13,7 @@ import 'core/audio_handler.dart';
 import 'core/desktop_core.dart';
 import 'features/shared/qilv_logo.dart';
 import 'theme/app_theme.dart';
+import './core/user_error.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -101,7 +102,7 @@ class _QilvBootstrapAppState extends State<QilvBootstrapApp> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = '$error';
+        _error = friendlyError(error, fallback: '本地音乐核心启动失败，请重试。');
         _loading = false;
       });
     }

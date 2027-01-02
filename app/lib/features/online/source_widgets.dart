@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import '../../core/user_error.dart';
 import '../shared/mobile_ui.dart';
 import '../shared/qilv_layout.dart';
 import '../shared/source_logo.dart';
@@ -261,7 +262,10 @@ class SourceAccountCard extends StatelessWidget {
             if (source.status.lastError.isNotEmpty) ...[
               const SizedBox(height: 5),
               Text(
-                source.status.lastError,
+                friendlyError(
+                  source.status.lastError,
+                  fallback: '音源暂时不可用，请稍后重试。',
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(

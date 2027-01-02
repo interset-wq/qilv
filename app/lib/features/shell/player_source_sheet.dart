@@ -183,7 +183,7 @@ class _PlayerSourceSheetState extends State<PlayerSourceSheet> {
         setState(() => _qualitiesError = exception.friendlyMessage);
       }
     } catch (exception) {
-      if (mounted) setState(() => _qualitiesError = '$exception');
+      if (mounted) setState(() => _qualitiesError = friendlyError(exception));
     } finally {
       if (mounted) setState(() => _loadingQualities = false);
     }
@@ -292,7 +292,7 @@ class _PlayerSourceSheetState extends State<PlayerSourceSheet> {
     } on ApiException catch (exception) {
       failure = '搜索 ${source.name} 失败：${exception.friendlyMessage}';
     } catch (exception) {
-      failure = '切换到 ${source.name} 失败：$exception';
+      failure = '切换到 ${source.name} 失败：${friendlyError(exception)}';
     }
     if (!mounted) return;
     setState(() {

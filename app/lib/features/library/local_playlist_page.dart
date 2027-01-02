@@ -110,7 +110,7 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = '$error';
+        _error = friendlyError(error);
         _loading = false;
       });
     }
@@ -149,7 +149,9 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
       setState(() => _tracks = previous);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('调整顺序失败：$error')));
+        ..showSnackBar(
+          SnackBar(content: Text('调整顺序失败：${friendlyError(error)}')),
+        );
     }
   }
 

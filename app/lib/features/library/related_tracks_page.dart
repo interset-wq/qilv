@@ -237,7 +237,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
           .where((track) => !track.isRemote && _matchesLocal(track))
           .toList();
     } catch (error) {
-      localError = '$error';
+      localError = friendlyError(error);
     }
 
     final remoteBySource = <String, List<RemoteTrack>>{};
@@ -273,7 +273,7 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
       } on ApiException catch (error) {
         remoteErrors[''] = error.friendlyMessage;
       } catch (error) {
-        remoteErrors[''] = '$error';
+        remoteErrors[''] = friendlyError(error);
       }
     }
     if (!mounted) return;

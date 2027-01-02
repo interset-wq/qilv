@@ -40,7 +40,7 @@ func TestDetectSource(t *testing.T) {
 func TestParseLinkRequiresLink(t *testing.T) {
 	svc := NewService()
 	_, err := svc.ParseLink(context.Background(), "netease", "   ", "")
-	if err == nil || err.Error() != "link is required" {
+	if err == nil || err.Error() != "请粘贴要解析的分享链接。" {
 		t.Fatalf("expected link required error, got %v", err)
 	}
 }
@@ -51,7 +51,7 @@ func TestParseLinkDetectsSource(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected error")
 	}
-	if err.Error() != "could not detect source from link; please select a source" {
+	if err.Error() != "无法从链接识别音源，请手动选择音源后重试。" {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }

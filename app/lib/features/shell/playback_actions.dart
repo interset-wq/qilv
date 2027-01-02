@@ -90,7 +90,7 @@ Future<bool> downloadPlaybackTrack(
     showMessage('下载失败：${exception.friendlyMessage}');
     return false;
   } catch (exception) {
-    showMessage('下载失败：$exception');
+    showMessage('下载失败：${friendlyError(exception)}');
     return false;
   }
 }

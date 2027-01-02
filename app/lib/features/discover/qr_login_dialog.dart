@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/models.dart';
 import '../../core/online_controller.dart';
+import '../../core/user_error.dart';
 
 Future<void> showQRLoginDialog(
   BuildContext context,
@@ -82,7 +83,7 @@ class _QRLoginDialogState extends State<QRLoginDialog> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = '$e';
+        _error = friendlyError(e);
       });
     }
   }
@@ -128,7 +129,7 @@ class _QRLoginDialogState extends State<QRLoginDialog> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _status = '轮询失败：$e');
+      setState(() => _status = '轮询失败：${friendlyError(e)}');
     }
   }
 

@@ -61,7 +61,7 @@ class _StatsPageState extends State<StatsPage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
                 QilvErrorBanner(
-                  message: '读取听歌统计失败：${snapshot.error}',
+                  message: '读取听歌统计失败：${friendlyError(snapshot.error!)}',
                   onRetry: _refresh,
                 ),
               ],

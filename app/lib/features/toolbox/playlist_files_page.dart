@@ -63,7 +63,7 @@ class _PlaylistFilesPageState extends State<PlaylistFilesPage> {
             : '已导入 $imported 首曲目',
       );
     } catch (error) {
-      _showMessage('导入 M3U 失败：$error');
+      _showMessage('导入 M3U 失败：${friendlyError(error)}');
     } finally {
       if (mounted) setState(() => _importing = false);
     }
@@ -86,7 +86,7 @@ class _PlaylistFilesPageState extends State<PlaylistFilesPage> {
       );
       if (uri != null) _showMessage('歌单「${playlist.name}」已导出');
     } catch (error) {
-      _showMessage('导出歌单失败：$error');
+      _showMessage('导出歌单失败：${friendlyError(error)}');
     }
   }
 

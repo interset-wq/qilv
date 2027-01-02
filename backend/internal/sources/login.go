@@ -64,7 +64,7 @@ func (s *Service) CheckQRLogin(ctx context.Context, sourceID, key, loginType str
 	}
 	key = strings.TrimSpace(key)
 	if key == "" {
-		return nil, errors.New("login key is required")
+		return nil, errors.New("缺少登录会话标识，请重新获取二维码。")
 	}
 	rt, err := s.beginSourceCall(ctx, source.ID)
 	if err != nil {

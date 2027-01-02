@@ -97,8 +97,8 @@ func TestCapabilityMatrixListsTruthfulProviderRequirements(t *testing.T) {
 			t.Fatalf("%s must be previewOnly", id)
 		}
 	}
-	if !strings.Contains(OnlineNotice, "DRM") {
-		t.Fatalf("online notice should mention DRM policy: %q", OnlineNotice)
+	if !strings.Contains(OnlineNotice, "DRM") || !strings.Contains(OnlineNotice, "在线") {
+		t.Fatalf("online notice should explain online policy in Chinese: %q", OnlineNotice)
 	}
 }
 
@@ -120,7 +120,8 @@ func TestSearchWithCredentialsTracksStatusAndPartialFailures(t *testing.T) {
 	if seenCookie != "session=abc" {
 		t.Fatalf("provider cookie = %q", seenCookie)
 	}
-	if result.Groups[0].Error != "" || result.Groups[1].Error != "provider offline" {
+	if result.Groups[0].Error != "" || result.Groups[1].Error == "" ||
+		strings.Contains(result.Groups[1].Error, "provider offline") {
 		t.Fatalf("group errors = %#v", result.Groups)
 	}
 	statuses := map[string]SourceStatus{}

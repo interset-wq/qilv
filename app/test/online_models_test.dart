@@ -154,7 +154,22 @@ void main() {
     expect(onlineErrorText('copyright_restricted'), contains('版权'));
     expect(onlineErrorText('provider_unavailable'), contains('暂时不可用'));
     expect(onlineErrorText('quality_unavailable'), contains('音质'));
-    expect(const ApiException('raw error').friendlyMessage, 'raw error');
+    expect(onlineErrorText('provider_cooldown'), contains('冷却'));
+    expect(onlineErrorText('source_not_found'), contains('音源'));
+    expect(
+      onlineErrorText('provider_error', 'raw provider detail'),
+      contains('音源返回异常'),
+    );
+    expect(const ApiException('raw error').friendlyMessage, genericErrorText);
+    expect(
+      const ApiException('音源未返回可用的播放地址。').friendlyMessage,
+      '音源未返回可用的播放地址。',
+    );
+    expect(
+      friendlyError(StateError('socket exception'), fallback: '操作失败'),
+      '操作失败',
+    );
+    expect(friendlyError('TimeoutException after 0:00:30'), contains('超时'));
   });
 
   test('qr login, account status, playlist models parse server payloads', () {

@@ -6,25 +6,13 @@ import 'package:http/http.dart' as http;
 
 import 'api_response_cache.dart';
 import 'models.dart';
+import 'user_error.dart';
+
+export 'user_error.dart';
 import 'play_history.dart';
 import 'stats.dart';
 
 part 'api_assistant.dart';
-
-class ApiException implements Exception {
-  const ApiException(this.message, {this.status = 0, this.code = ''});
-
-  final String message;
-  final int status;
-  final String code;
-
-  @override
-  String toString() => message;
-
-  /// Returns a user-facing message that prefers known API error codes.
-  String get friendlyMessage =>
-      code.isEmpty ? message : onlineErrorText(code, message);
-}
 
 class ApiClient {
   ApiClient({String? baseUrl, String? token, http.Client? client})
@@ -803,7 +791,7 @@ class ApiClient {
           .get(uri, headers: {'Accept': '*/*', 'X-Qilv-Token': token})
           .timeout(const Duration(minutes: 5));
     } catch (error) {
-      throw ApiException('无法连接栖律核心：$error');
+      throw const ApiException('无法连接栖律核心，请确认服务正在运行后重试。');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       String message = '请求失败 (${response.statusCode})';
@@ -904,7 +892,7 @@ class ApiClient {
         response = await _client.get(uri, headers: headers).timeout(timeout);
       }
     } catch (error) {
-      throw ApiException('无法连接栖律核心：$error');
+      throw const ApiException('无法连接栖律核心，请确认服务正在运行后重试。');
     }
     dynamic decoded;
     if (response.bodyBytes.isNotEmpty) {
@@ -938,7 +926,7 @@ class ApiClient {
           .get(uri, headers: {'Accept': '*/*', 'X-Qilv-Token': token})
           .timeout(const Duration(seconds: 30));
     } catch (error) {
-      throw ApiException('无法连接栖律核心：$error');
+      throw const ApiException('无法连接栖律核心，请确认服务正在运行后重试。');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       String message = '请求失败 (${response.statusCode})';

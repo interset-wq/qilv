@@ -153,7 +153,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _checkingUpdate = false;
         _updateStatus = '检查更新失败';
       });
-      _toast('$error');
+      _toast(friendlyError(error));
     }
   }
 
@@ -232,7 +232,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _toast('扫描完成，本次索引 $count 首');
       }
     } catch (error) {
-      if (mounted) _toast('扫描失败：$error');
+      if (mounted) _toast('扫描失败：${friendlyError(error)}');
     }
   }
 
@@ -263,7 +263,7 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() => _cache = Future.value(info));
       _toast('播放缓存已清理');
     } catch (error) {
-      if (mounted) _toast('清理缓存失败：$error');
+      if (mounted) _toast('清理缓存失败：${friendlyError(error)}');
     } finally {
       if (mounted) setState(() => _clearingCache = false);
     }

@@ -39,7 +39,7 @@ class DownloadsPage extends StatelessWidget {
     } catch (exception) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('操作失败：$exception')));
+          .showSnackBar(SnackBar(content: Text(friendlyError(exception))));
     }
   }
 
@@ -78,7 +78,7 @@ class DownloadsPage extends StatelessWidget {
     } catch (exception) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('导出失败：$exception')));
+          .showSnackBar(SnackBar(content: Text(friendlyError(exception))));
     }
   }
 
@@ -97,7 +97,7 @@ class DownloadsPage extends StatelessWidget {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('打开目录失败：$e')));
+          .showSnackBar(SnackBar(content: Text('打开目录失败：${friendlyError(e)}')));
     }
   }
 

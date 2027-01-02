@@ -81,7 +81,7 @@ class DiscoveryController extends ChangeNotifier {
       );
       error = null;
     } on ApiException catch (exception) {
-      error = exception.message;
+      error = exception.friendlyMessage;
     }
     notifyListeners();
   }
@@ -292,7 +292,7 @@ class DiscoveryController extends ChangeNotifier {
       }
     } catch (exception) {
       if (generation == _linkGeneration) {
-        linkError = '$exception';
+        linkError = friendlyError(exception);
       }
     } finally {
       if (generation == _linkGeneration) {

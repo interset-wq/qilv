@@ -172,7 +172,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
     } catch (exception) {
       if (!mounted) return;
       setState(() {
-        _error = '$exception';
+        _error = friendlyError(exception);
         _loading = false;
       });
     }

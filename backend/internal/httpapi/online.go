@@ -176,7 +176,7 @@ func (s *Server) sourceLyrics(w http.ResponseWriter, r *http.Request) {
 
 func writeSourceError(w http.ResponseWriter, err error) {
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-		writeError(w, http.StatusGatewayTimeout, "provider_unavailable", "The provider request timed out. Try again later.")
+		writeError(w, http.StatusGatewayTimeout, "provider_unavailable", "音源请求超时，请稍后重试。")
 		return
 	}
 	code, message := sources.ClassifyError(err)

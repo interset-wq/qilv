@@ -8,6 +8,7 @@ import '../../core/player_controller.dart';
 import '../shared/cover_art.dart';
 import '../shared/playlist_batch_page.dart';
 import 'playlist_actions.dart';
+import '../../core/user_error.dart';
 
 /// Opens the shared checkbox batch page for any local playlist-like view
 /// (local playlist, favorites, recent, all songs, search results, queue).
@@ -136,7 +137,7 @@ List<PlaylistBatchAction<LocalTrack>> _actionsFor(MusicPlaylist playlist) {
             return favoritesView && updated > 0;
           } catch (error) {
             if (actionContext.mounted) {
-              _toast(actionContext, '更新收藏失败：$error');
+              _toast(actionContext, '更新收藏失败：${friendlyError(error)}');
             }
             return false;
           }
@@ -160,7 +161,7 @@ List<PlaylistBatchAction<LocalTrack>> _actionsFor(MusicPlaylist playlist) {
             return removed > 0;
           } catch (error) {
             if (actionContext.mounted) {
-              _toast(actionContext, '移出歌单失败：$error');
+              _toast(actionContext, '移出歌单失败：${friendlyError(error)}');
             }
             return false;
           }

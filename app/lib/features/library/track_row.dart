@@ -294,7 +294,9 @@ class TrackRow extends StatelessWidget {
                       return const Center(child: CircularProgressIndicator());
                     }
                     if (snapshot.hasError) {
-                      return Center(child: Text('读取歌词失败：${snapshot.error}'));
+                      return Center(
+                        child: Text('读取歌词失败：${friendlyError(snapshot.error!)}'),
+                      );
                     }
                     final lyrics = (snapshot.data ?? '').trim();
                     if (lyrics.isEmpty) {

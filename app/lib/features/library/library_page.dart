@@ -619,8 +619,9 @@ class _LibraryPageState extends State<LibraryPage> {
       _playAll(context, tracks, shuffle: false, playlist: playlist);
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('无法播放歌单：$error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('无法播放歌单：${friendlyError(error)}')),
+        );
       }
     }
   }
@@ -822,8 +823,9 @@ class _LibraryPageState extends State<LibraryPage> {
       }
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('添加文件夹失败：$error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('添加文件夹失败：${friendlyError(error)}')),
+        );
       }
     }
   }
@@ -836,8 +838,9 @@ class _LibraryPageState extends State<LibraryPage> {
       await const AndroidLibraryBridge().cancelScan();
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('取消扫描失败：$error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('取消扫描失败：${friendlyError(error)}')),
+        );
       }
     }
   }
@@ -854,8 +857,9 @@ class _LibraryPageState extends State<LibraryPage> {
       }
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('扫描失败：$error')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('扫描失败：${friendlyError(error)}')));
       }
     }
   }

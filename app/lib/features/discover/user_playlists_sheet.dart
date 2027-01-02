@@ -7,6 +7,7 @@ import '../../core/online_controller.dart';
 import 'qr_login_dialog.dart';
 import '../online/remote_collection_page.dart';
 import '../shared/cover_art.dart';
+import '../../core/user_error.dart';
 
 Future<void> showUserPlaylistsSheet(
   BuildContext context,
@@ -65,7 +66,7 @@ class _UserPlaylistsSheetState extends State<UserPlaylistsSheet> {
       setState(() => _playlists = items);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = '$e');
+      setState(() => _error = friendlyError(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

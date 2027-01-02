@@ -140,7 +140,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
     } catch (exception) {
       if (mounted && token == _request) {
         setState(() {
-          _error = '$exception';
+          _error = friendlyError(exception);
           _loading = false;
         });
       }
@@ -183,7 +183,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
       }
     } catch (exception) {
       if (mounted && token == _request) {
-        setState(() => _error = '$exception');
+        setState(() => _error = friendlyError(exception));
       }
     } finally {
       if (mounted && token == _request) {
@@ -253,7 +253,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
       }
     } catch (exception) {
       if (mounted && token == _request) {
-        setState(() => _loadMoreError = '$exception');
+        setState(() => _loadMoreError = friendlyError(exception));
       }
     } finally {
       if (mounted && token == _request) {

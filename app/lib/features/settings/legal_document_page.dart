@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/project_info.dart';
 import '../shared/state_views.dart';
+import '../../core/user_error.dart';
 
 /// Full-screen selectable legal document backed by a bundled asset.
 class LegalDocumentPage extends StatelessWidget {
@@ -46,7 +47,7 @@ class LegalDocumentPage extends StatelessWidget {
                 return QilvEmptyState(
                   icon: Icons.description_outlined,
                   title: '无法读取文档',
-                  message: '${snapshot.error}',
+                  message: friendlyError(snapshot.error!),
                 );
               }
               return ListView(
