@@ -419,3 +419,50 @@ func TestPreviewOnlySourceRejectsFullQuality(t *testing.T) {
 		t.Fatalf("unexpected preview result: %#v", res)
 	}
 }
+
+func TestStreamFormatUsesURLSuffixOverCatalogHint(t *testing.T) {
+	cases := []struct {
+		name   string
+		song   model.Song
+		stream string
+		want   string
+	}{
+		{
+			name:   "qq ogg URL without catalog suffix",
+			song:   model.Song{ID: "q1", Source: "mock"},
+			stream: "https://ws.stream.qqmusic.qq.com/O801q1q1.ogg?vkey=abc",
+			want:   "ogg",
+		},
+		{
+			name:   "URL suffix overrides generic mp3 hint",
+			song:   model.Song{ID: "q2", Source: "mock", Ext: "mp3"},
+			stream: "https://provider.example/audio/track.ogg?token=1",
+			want:   "ogg",
+		},
+		{
+			name:   "extensionless URL falls back to catalog suffix",
+			song:   model.Song{ID: "q3", Source: "mock", Ext: ".flac"},
+			stream: "https://provider.example/stream",
+			want:   "flac",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			provider := fakeProvider{
+				stream: func(song *model.Song, quality, cookie string) (string, error) {
+					return tc.stream, nil
+				},
+			}
+			service := NewWithSources([]Source{
+				{ID: "mock", Name: "Mock", Provider: provider, Capabilities: fullCapability("mock", "Mock")},
+			})
+			result, err := service.Stream(context.Background(), "mock", tc.song, "auto", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Format != tc.want {
+				t.Fatalf("format = %q, want %q", result.Format, tc.want)
+			}
+		})
+	}
+}

@@ -305,3 +305,30 @@ func TestRenderFilenameTemplate(t *testing.T) {
 		t.Fatalf("empty artist filename = %q, want Song", got)
 	}
 }
+
+func TestDownloadRenamesToDetectedAudioFormat(t *testing.T) {
+	payload := append([]byte("OggS"), bytes.Repeat([]byte{0x01, 0x02}, 2048)...)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, "track.mp3", time.Now(), bytes.NewReader(payload))
+	}))
+	defer server.Close()
+	manager, err := NewManager(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := manager.Enqueue(Request{
+		Source: "qq", SongID: "song-ogg", Name: "Track", Artist: "Artist",
+		Quality: "ultra", Format: "mp3", URL: server.URL + "/track.ogg",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job = waitJob(t, manager, job.ID, func(job Job) bool { return job.Status == StatusCompleted })
+	if job.Format != "ogg" || !strings.HasSuffix(job.FilePath, ".ogg") {
+		t.Fatalf("completed format/path = %q, %q; want ogg suffix", job.Format, job.FilePath)
+	}
+	data, err := os.ReadFile(job.FilePath)
+	if err != nil || !bytes.Equal(data, payload) {
+		t.Fatalf("downloaded ogg content mismatch, err = %v", err)
+	}
+}

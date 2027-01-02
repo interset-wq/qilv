@@ -3,6 +3,8 @@ package sources
 import (
 	"context"
 	"errors"
+	"net/url"
+	"path"
 	"strings"
 
 	"github.com/guohuiyuan/music-lib/bilibili"
@@ -126,10 +128,37 @@ func (s *Service) Stream(ctx context.Context, sourceID string, song model.Song, 
 		Source:  source.ID,
 		SongID:  song.ID,
 		Quality: quality,
-		Format:  strings.ToLower(strings.TrimPrefix(strings.TrimSpace(song.Ext), ".")),
+		Format:  resolveStreamFormat(song.Ext, url),
 		URL:     url,
 		Headers: streamRequestHeaders(source.ID),
 	}, nil
+}
+
+// resolveStreamFormat prefers the real filename suffix returned by the
+// provider over the catalog hint, which is often empty or generic (for
+// example QQ Music reports no ext while its stream URL ends in .ogg).
+func resolveStreamFormat(songExt, streamURL string) string {
+	if parsed, err := url.Parse(streamURL); err == nil {
+		if ext := normalizedAudioFormat(path.Ext(parsed.Path)); ext != "" {
+			return ext
+		}
+		for _, key := range []string{"filename", "file", "name", "ext"} {
+			if ext := normalizedAudioFormat(path.Ext(parsed.Query().Get(key))); ext != "" {
+				return ext
+			}
+		}
+	}
+	return normalizedAudioFormat(songExt)
+}
+
+func normalizedAudioFormat(value string) string {
+	ext := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(value), "."))
+	switch ext {
+	case "mp3", "flac", "m4a", "mp4", "m4b", "ogg", "oga", "opus", "aac",
+		"wav", "ape", "wma", "mgg", "mflac", "tkm":
+		return ext
+	}
+	return ""
 }
 
 func streamRequestHeaders(sourceID string) map[string]string {

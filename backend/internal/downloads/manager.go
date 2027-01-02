@@ -609,6 +609,7 @@ func (m *Manager) run(id string) {
 		return
 	}
 	checksum := hex.EncodeToString(hasher.Sum(nil))
+	detectedFormat := detectAudioFormat(partPath)
 
 	m.mu.Lock()
 	current, exists := m.jobs[id]
@@ -616,6 +617,13 @@ func (m *Manager) run(id string) {
 		m.mu.Unlock()
 		_ = os.Remove(partPath)
 		return
+	}
+	if detectedFormat != "" && detectedFormat != sanitizeFormat(current.Format) {
+		delete(m.reserved, filepath.Clean(finalPath))
+		current.Format = detectedFormat
+		current.partPath = partPath
+		finalPath = m.uniqueFinalPathLocked(current)
+		current.finalPath = finalPath
 	}
 	duplicateOf := ""
 	for _, other := range m.jobs {
@@ -635,6 +643,7 @@ func (m *Manager) run(id string) {
 		current.Bytes = other.Bytes
 		current.Total = other.Bytes
 		current.FilePath = other.FilePath
+		current.Format = other.Format
 		current.Checksum = checksum
 		current.Duplicate = true
 		current.DuplicateOf = duplicateOf
