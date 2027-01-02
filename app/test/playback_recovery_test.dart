@@ -118,6 +118,58 @@ void main() {
     },
   );
 
+  test(
+    'alternate source advances to the next provider as sources are excluded',
+    () async {
+      final api = _RecoveryApi();
+      final online = OnlineController(api)
+        ..sources = [
+          _source('netease', '网易云音乐'),
+          _source('qq', 'QQ 音乐'),
+          _source('migu', '咪咕音乐'),
+          _source('kugou', '酷狗音乐'),
+        ]
+        ..online = const OnlineState(enabled: true, acceptedAt: '', notice: '');
+      const track = LocalTrack(
+        path: 'https://cdn.example/old',
+        title: '夜曲',
+        artist: '歌手',
+        album: '专辑',
+        format: 'mp3',
+        size: 0,
+        duration: 202,
+        favorite: false,
+        remoteSource: 'netease',
+        remoteId: 'n1',
+        remotePayload: {
+          'id': 'n1',
+          'name': '夜曲',
+          'artist': '歌手',
+          'source': 'netease',
+        },
+      );
+
+      final first = await online.findAlternateSource(track);
+      expect(first?.remoteSource, 'qq');
+      final second = await online.findAlternateSource(
+        track,
+        excludedSources: {'netease', 'qq'},
+      );
+      expect(second?.remoteSource, 'migu');
+      final third = await online.findAlternateSource(
+        track,
+        excludedSources: {'netease', 'qq', 'migu'},
+      );
+      expect(third?.remoteSource, 'kugou');
+      final exhausted = await online.findAlternateSource(
+        track,
+        excludedSources: {'netease', 'qq', 'migu', 'kugou'},
+      );
+      expect(exhausted, isNull);
+      expect(api.searchedSources, ['qq', 'migu', 'kugou']);
+    },
+  );
+
   test('alternate source requires online mode and remote tracks', () async {
     final api = _RecoveryApi();
     final online = OnlineController(api)

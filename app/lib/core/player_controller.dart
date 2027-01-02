@@ -70,7 +70,8 @@ class PlayerController extends ChangeNotifier {
   final Future<RemoteStream> Function(LocalTrack track)? remoteResolver;
 
   /// Resolves a replacement from another provider when the current remote
-  /// track cannot be played. Returning null skips to the next queue item.
+  /// track cannot be played. The player retries with failed providers excluded
+  /// before finally skipping to the next queue item.
   final Future<LocalTrack?> Function(
     LocalTrack track, {
     required Set<String> excludedSources,
@@ -586,13 +587,19 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  /// Number of alternate provider attempts allowed for one queue item before
+  /// it is skipped. Each attempt excludes providers that already failed.
+  static const int _maxSourceSwitchAttempts = 4;
+
   /// Recovers the current track in place: refresh a remote stream URL, then
-  /// switch to another provider, then skip forward. This keeps playback moving
-  /// instead of stopping on a single unplayable track.
+  /// try multiple alternate providers, and only skip forward after they are
+  /// exhausted. This keeps playback moving instead of stopping on a single
+  /// unplayable track or a bad alternate candidate.
   Future<void> _recoverOrSkip() async {
     final failedIndices = <int>{};
     var sameSourceTried = false;
-    var alternateTried = false;
+    var sourceSwitchAttempts = 0;
+    var excludedSources = <String>{};
     while (!_disposed && queue.isNotEmpty) {
       final track = current;
       final currentIndex = index;
@@ -615,18 +622,30 @@ class PlayerController extends ChangeNotifier {
           return;
         }
       }
-      if (!alternateTried && track.isRemote && sourceSwitchResolver != null) {
-        alternateTried = true;
-        LocalTrack? replacement;
-        try {
-          replacement = await sourceSwitchResolver!(
-            track,
-            excludedSources: {track.remoteSource},
-          );
-        } catch (_) {
-          replacement = null;
+      if (sourceSwitchAttempts < _maxSourceSwitchAttempts &&
+          track.isRemote &&
+          sourceSwitchResolver != null) {
+        if (excludedSources.isEmpty) {
+          excludedSources.add(track.remoteSource);
         }
-        if (!_disposed && replacement != null && index == currentIndex) {
+        while (!_disposed &&
+            index == currentIndex &&
+            sourceSwitchAttempts < _maxSourceSwitchAttempts) {
+          LocalTrack? replacement;
+          try {
+            replacement = await sourceSwitchResolver!(
+              track,
+              excludedSources: Set<String>.unmodifiable(excludedSources),
+            );
+          } catch (_) {
+            replacement = null;
+          }
+          if (_disposed || index != currentIndex || replacement == null) break;
+          final replacementSource = replacement.remoteSource.trim();
+          if (replacementSource.isNotEmpty) {
+            excludedSources.add(replacementSource);
+          }
+          sourceSwitchAttempts++;
           final updated = List<LocalTrack>.from(queue);
           updated[currentIndex] = replacement;
           queue = List.unmodifiable(updated);
@@ -658,6 +677,7 @@ class PlayerController extends ChangeNotifier {
               tracks: queue,
               trackCount: queue.length,
             );
+            _notify();
           }
         }
       }
@@ -675,7 +695,8 @@ class PlayerController extends ChangeNotifier {
       }
       index = nextIndex;
       sameSourceTried = false;
-      alternateTried = false;
+      sourceSwitchAttempts = 0;
+      excludedSources = <String>{};
       position = Duration.zero;
       error = null;
       resolvedQuality = '';
