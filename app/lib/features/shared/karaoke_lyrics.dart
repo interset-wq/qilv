@@ -202,6 +202,61 @@ class _KaraokeLyricsViewState extends State<KaraokeLyricsView> {
   Color get _inactiveColor =>
       widget.inactiveColor ?? widget.activeColor.withValues(alpha: .46);
 
+  Widget _buildLine(LyricLine line, int index, int active) {
+    final isActive = index == active;
+    final prefs = _prefs;
+    final translation = prefs.showTranslation ? line.translation : '';
+    final romanization = prefs.showRomanization ? line.romanization : '';
+    return GestureDetector(
+      key: _keys[index],
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onSeek == null ? null : () => _seekTo(line),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          children: [
+            _lineText(line, active: isActive),
+            if (translation.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  translation,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: isActive
+                        ? widget.translationActiveColor
+                        : widget.translationInactiveColor ??
+                              Colors.white.withValues(alpha: .36),
+                    fontSize: (isActive ? 12.8 : 12.0) * prefs.fontScale,
+                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            if (romanization.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  romanization,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: isActive
+                        ? widget.romanizationActiveColor ??
+                              Colors.white.withValues(alpha: .62)
+                        : widget.romanizationInactiveColor ??
+                              Colors.white.withValues(alpha: .26),
+                    fontSize: 11.5 * prefs.fontScale,
+                    fontStyle: FontStyle.italic,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final parsed = widget.parsed;
@@ -211,7 +266,6 @@ class _KaraokeLyricsViewState extends State<KaraokeLyricsView> {
       _active = active;
       if (_following) _scheduleScrollAfterFrame();
     }
-    final prefs = _prefs;
     return Stack(
       children: [
         Positioned.fill(
@@ -226,7 +280,7 @@ class _KaraokeLyricsViewState extends State<KaraokeLyricsView> {
                   52.0,
                   220.0,
                 );
-                return ListView.builder(
+                return SingleChildScrollView(
                   controller: _scroll,
                   padding: EdgeInsets.fromLTRB(
                     widget.padding.left,
@@ -234,75 +288,12 @@ class _KaraokeLyricsViewState extends State<KaraokeLyricsView> {
                     widget.padding.right,
                     verticalInset + widget.padding.bottom,
                   ),
-                  itemCount: parsed.lines.length,
-                  itemBuilder: (context, index) {
-                    final line = parsed.lines[index];
-                    final isActive = index == active;
-                    final translation = prefs.showTranslation
-                        ? line.translation
-                        : '';
-                    final romanization = prefs.showRomanization
-                        ? line.romanization
-                        : '';
-                    return GestureDetector(
-                      key: _keys[index],
-                      behavior: HitTestBehavior.opaque,
-                      onTap: widget.onSeek == null ? null : () => _seekTo(line),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Column(
-                          children: [
-                            _lineText(line, active: isActive),
-                            if (translation.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 3),
-                                child: Text(
-                                  translation,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: isActive
-                                        ? widget.translationActiveColor
-                                        : widget.translationInactiveColor ??
-                                              Colors.white.withValues(
-                                                alpha: .36,
-                                              ),
-                                    fontSize:
-                                        (isActive ? 12.8 : 12.0) *
-                                        prefs.fontScale,
-                                    fontWeight: isActive
-                                        ? FontWeight.w600
-                                        : FontWeight.w400,
-                                    height: 1.4,
-                                  ),
-                                ),
-                              ),
-                            if (romanization.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text(
-                                  romanization,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: isActive
-                                        ? widget.romanizationActiveColor ??
-                                              Colors.white.withValues(
-                                                alpha: .62,
-                                              )
-                                        : widget.romanizationInactiveColor ??
-                                              Colors.white.withValues(
-                                                alpha: .26,
-                                              ),
-                                    fontSize: 11.5 * prefs.fontScale,
-                                    fontStyle: FontStyle.italic,
-                                    height: 1.35,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+                  child: Column(
+                    children: [
+                      for (var index = 0; index < parsed.lines.length; index++)
+                        _buildLine(parsed.lines[index], index, active),
+                    ],
+                  ),
                 );
               },
             ),

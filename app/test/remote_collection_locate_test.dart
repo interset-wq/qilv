@@ -6,6 +6,7 @@ import 'package:qilv/core/models.dart';
 import 'package:qilv/core/music_playlist.dart';
 import 'package:qilv/core/online_controller.dart';
 import 'package:qilv/core/player_controller.dart';
+import 'package:qilv/features/discover/discover_widgets.dart';
 import 'package:qilv/features/online/remote_collection_page.dart';
 import 'package:qilv/theme/app_theme.dart';
 
@@ -143,4 +144,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'playlist locate button finds first row after scrolling to bottom',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final api = ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test');
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ApiClient>.value(value: api),
+            ChangeNotifierProvider<OnlineController>.value(
+              value: OnlineController(api),
+            ),
+            ChangeNotifierProvider<PlayerController>.value(
+              value: _SwitchedPlayerController(_switchedTrack),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: RemoteCollectionPage(
+              playlist: MusicPlaylist.fromRemotePlaylist(
+                const RemotePlaylist(id: 'p1', name: '歌单', source: 'netease'),
+              ),
+              initialTracks: [
+                const RemoteTrack(
+                  id: '9001',
+                  name: '晴天',
+                  artist: '周杰伦',
+                  album: '叶惠美',
+                  source: 'qq',
+                  duration: 270,
+                ),
+                for (var i = 2; i <= 30; i++)
+                  RemoteTrack(
+                    id: '$i',
+                    name: '歌曲$i',
+                    artist: '歌手',
+                    album: '专辑',
+                    source: 'netease',
+                    duration: 200,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -6000));
+      await tester.pumpAndSettle();
+      expect(find.text('歌曲30'), findsOneWidget);
+      final firstRow = find.descendant(
+        of: find.byType(RemoteTrackRow),
+        matching: find.text('晴天'),
+      );
+      expect(firstRow, findsNothing);
+
+      await tester.tap(find.byTooltip('定位当前播放'));
+      await tester.pumpAndSettle();
+      expect(firstRow, findsOneWidget);
+    },
+  );
 }

@@ -206,6 +206,9 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
         ))
           (i, _tracks[i]),
     ];
+    final contentWidth =
+        MediaQuery.sizeOf(context).width.clamp(0.0, 860.0) - 32;
+    final rowHeight = contentWidth < 560 ? 72.0 : 61.0;
     final filtering = _filterQuery.trim().isNotEmpty;
     final showStatusCard =
         _loading || _error != null || _tracks.isEmpty || visibleTracks.isEmpty;
@@ -592,8 +595,29 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                               right: 16,
                               bottom: 16,
                               child: PlaylistLocateButton(
-                                keyForCurrent: _currentIndex,
-                                onLocate: _locator.locate,
+                                keyForCurrent: (player) {
+                                  final index = _currentIndex(player);
+                                  if (index == null) return null;
+                                  return visibleTracks.any(
+                                        (entry) => entry.$1 == index,
+                                      )
+                                      ? index
+                                      : null;
+                                },
+                                onLocate: (key) {
+                                  final visibleIndex = visibleTracks.indexWhere(
+                                    (entry) => entry.$1 == key,
+                                  );
+                                  if (visibleIndex < 0) return;
+                                  _locator.locateInList(
+                                    key,
+                                    index: visibleIndex,
+                                    itemCount: visibleTracks.length,
+                                    itemExtent: rowHeight,
+                                    separatorExtent: 1,
+                                    trailingExtent: 112,
+                                  );
+                                },
                               ),
                             ),
                           ],

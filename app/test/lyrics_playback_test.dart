@@ -100,6 +100,22 @@ class _SeekPlayer extends ChangeNotifier implements PlayerController {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _LongLyricsApi extends ApiClient {
+  _LongLyricsApi() : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
+
+  @override
+  Future<String> trackLyrics(String path) async {
+    final buffer = StringBuffer('[ti:测试歌曲]\n');
+    for (var i = 1; i <= 80; i++) {
+      final seconds = i * 3;
+      final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
+      final rest = (seconds % 60).toString().padLeft(2, '0');
+      buffer.writeln('[$minutes:$rest.00]Line $i');
+    }
+    return buffer.toString();
+  }
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -194,5 +210,43 @@ void main() {
     await tester.tap(find.text('回到当前'));
     await tester.pumpAndSettle();
     expect(find.text('回到当前'), findsNothing);
+  });
+
+  testWidgets('return to current line works after scrolling lyrics to bottom', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = _LongLyricsApi();
+    final online = OnlineController(api);
+    final player = _SeekPlayer();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: api),
+          ChangeNotifierProvider<OnlineController>.value(value: online),
+          ChangeNotifierProvider<PlayerController>.value(value: player),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(body: NowPlayingLyrics(track: _track)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Line 1'), findsOneWidget);
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -8000),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Line 80'), findsOneWidget);
+    expect(find.text('Line 1').hitTestable(), findsNothing);
+    expect(find.text('回到当前'), findsOneWidget);
+
+    await tester.tap(find.text('回到当前'));
+    await tester.pumpAndSettle();
+    expect(find.text('回到当前'), findsNothing);
+    expect(find.text('Line 1').hitTestable(), findsOneWidget);
   });
 }

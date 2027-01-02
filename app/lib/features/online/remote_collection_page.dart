@@ -662,8 +662,29 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                               right: 16,
                               bottom: 16,
                               child: PlaylistLocateButton(
-                                keyForCurrent: _currentIndex,
-                                onLocate: _locator.locate,
+                                keyForCurrent: (player) {
+                                  final index = _currentIndex(player);
+                                  if (index == null) return null;
+                                  return visibleSongs.any(
+                                        (entry) => entry.$1 == index,
+                                      )
+                                      ? index
+                                      : null;
+                                },
+                                onLocate: (key) {
+                                  final visibleIndex = visibleSongs.indexWhere(
+                                    (entry) => entry.$1 == key,
+                                  );
+                                  if (visibleIndex < 0) return;
+                                  _locator.locateInList(
+                                    key,
+                                    index: visibleIndex,
+                                    itemCount: visibleSongs.length,
+                                    itemExtent: 60,
+                                    separatorExtent: 1,
+                                    trailingExtent: 112,
+                                  );
+                                },
                               ),
                             ),
                           ],

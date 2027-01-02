@@ -354,6 +354,15 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
         hasSourceErrors ||
         total == 0 ||
         showSourceFilter;
+    final localRows = _visibleLocalTracks;
+    final remoteRows = _visibleRemoteTracks;
+    final contentWidth =
+        MediaQuery.sizeOf(context).width.clamp(0.0, 860.0) - 32;
+    final localRowHeight = contentWidth < 560 ? 72.0 : 61.0;
+    final remoteTrailingExtent = 36.0 + 76.0;
+    final localTrailingExtent = remoteRows.isEmpty
+        ? 76.0
+        : 14.0 + 28.0 + remoteRows.length * 60.0 + remoteTrailingExtent;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -552,7 +561,45 @@ class _RelatedTracksPageState extends State<_RelatedTracksPage> {
                               bottom: 16,
                               child: PlaylistLocateButton(
                                 keyForCurrent: _currentRowKey,
-                                onLocate: _locator.locate,
+                                onLocate: (key) {
+                                  final text = key.toString();
+                                  if (text.startsWith('local:')) {
+                                    final index = int.tryParse(
+                                      text.substring(6),
+                                    );
+                                    if (index == null ||
+                                        index < 0 ||
+                                        index >= localRows.length) {
+                                      return;
+                                    }
+                                    _locator.locateInList(
+                                      key,
+                                      index: index,
+                                      itemCount: localRows.length,
+                                      itemExtent: localRowHeight,
+                                      separatorExtent: 1,
+                                      trailingExtent: localTrailingExtent,
+                                    );
+                                    return;
+                                  }
+                                  if (text.startsWith('remote:')) {
+                                    final index = int.tryParse(
+                                      text.substring(7),
+                                    );
+                                    if (index == null ||
+                                        index < 0 ||
+                                        index >= remoteRows.length) {
+                                      return;
+                                    }
+                                    _locator.locateInList(
+                                      key,
+                                      index: index,
+                                      itemCount: remoteRows.length,
+                                      itemExtent: 60,
+                                      trailingExtent: remoteTrailingExtent,
+                                    );
+                                  }
+                                },
                               ),
                             ),
                           ],

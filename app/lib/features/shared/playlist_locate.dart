@@ -43,12 +43,7 @@ class PlaylistRowLocator {
   Future<void> locate(Object id) async {
     var target = _rowKeys[id]?.currentContext;
     if (target == null && scroll.hasClients) {
-      final position = scroll.position;
-      if (position.hasContentDimensions && position.maxScrollExtent > 0) {
-        scroll.jumpTo(position.maxScrollExtent);
-        await WidgetsBinding.instance.endOfFrame;
-        target = _rowKeys[id]?.currentContext;
-      }
+      target = await _scanForRow(id);
     }
     if (target == null || !target.mounted) return;
     await Scrollable.ensureVisible(
@@ -57,6 +52,38 @@ class PlaylistRowLocator {
       duration: const Duration(milliseconds: 320),
       curve: Curves.easeOutCubic,
     );
+  }
+
+  /// Scrolls through lazily built slivers until the row's key is attached.
+  /// Scanning from the top avoids the old dead end of jumping to the bottom,
+  /// where a row near the start is still not built.
+  Future<BuildContext?> _scanForRow(Object id) async {
+    final position = scroll.position;
+    if (!position.hasContentDimensions) return null;
+    final original = position.pixels;
+    final step = (position.viewportDimension * .72).clamp(
+      240.0,
+      double.infinity,
+    );
+    var offset = 0.0;
+    while (true) {
+      final maxExtent = position.maxScrollExtent;
+      final candidate = offset.clamp(0.0, maxExtent).toDouble();
+      if ((position.pixels - candidate).abs() > 1) {
+        scroll.jumpTo(candidate);
+      }
+      await WidgetsBinding.instance.endOfFrame;
+      final target = _rowKeys[id]?.currentContext;
+      if (target != null && target.mounted) return target;
+      if (candidate >= maxExtent) {
+        if ((position.pixels - original).abs() > 1) {
+          scroll.jumpTo(original.clamp(0.0, position.maxScrollExtent));
+          await WidgetsBinding.instance.endOfFrame;
+        }
+        return null;
+      }
+      offset += step;
+    }
   }
 
   /// Locates a row in a lazily built list by first estimating its offset from

@@ -268,4 +268,62 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('第十首'), findsOneWidget);
   });
+
+  testWidgets('locate FAB returns to the active track from the list bottom', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(380, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test');
+    final tracks = [
+      for (var i = 1; i <= 30; i++)
+        LocalTrack(
+          path: '/music/$i.flac',
+          title: '歌曲$i',
+          artist: '歌手',
+          album: '专辑',
+          format: 'flac',
+          size: 1024,
+          duration: 200,
+          favorite: false,
+        ),
+    ];
+    final library = LibraryController(api)..tracks = tracks;
+    final search = TextEditingController();
+    addTearDown(search.dispose);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: api),
+          ChangeNotifierProvider<LibraryController>.value(value: library),
+          ChangeNotifierProvider<PlayerController>.value(
+            value: _CurrentTrackPlayer(tracks[9]),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: MobileLibraryView(
+              library: library,
+              section: LibrarySection.songs,
+              search: search,
+              onScan: () {},
+              onCancelScan: () {},
+              onAddFolder: () {},
+              onCreatePlaylist: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -5000));
+    await tester.pumpAndSettle();
+    expect(find.text('歌曲30'), findsOneWidget);
+    expect(find.text('歌曲10'), findsNothing);
+
+    await tester.tap(find.byTooltip('定位当前播放'));
+    await tester.pumpAndSettle();
+    expect(find.text('歌曲10'), findsOneWidget);
+  });
 }
